@@ -140,7 +140,7 @@ struct CardWebView: UIViewRepresentable {
         webView.isInspectable = inspectCardContent
         #endif
         context.coordinator.webView = webView
-        context.coordinator.updateHostConfig(CardHostConfig(
+        context.coordinator.updateHostConfig(Coordinator.CardHostConfig(
             theme: theme,
             language: glyphStyle.cardLanguage(appLanguage: CardGlyphStyle.appLanguage),
             zoom: zoom,
@@ -154,7 +154,7 @@ struct CardWebView: UIViewRepresentable {
         context.coordinator.onEvent = onEvent
         context.coordinator.onTemplateRequest = onTemplateRequest
         context.coordinator.allowsExternalApps = allowsExternalApps
-        context.coordinator.updateHostConfig(CardHostConfig(
+        context.coordinator.updateHostConfig(Coordinator.CardHostConfig(
             theme: theme,
             language: glyphStyle.cardLanguage(appLanguage: CardGlyphStyle.appLanguage),
             zoom: zoom,
