@@ -22,6 +22,7 @@ struct ThemePicker: View {
             }
         }
         .accessibilityElement(children: .contain)
+        .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
@@ -33,9 +34,9 @@ private struct ThemeCard: View {
         VStack(spacing: 6) {
             preview
                 .aspectRatio(1.3, contentMode: .fit)
-                .clipShape(.rect(cornerRadius: 12))
+                .clipShape(.rect(cornerRadius: 12, style: .continuous))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 12)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .strokeBorder(isSelected ? theme.accent : Color.secondary.opacity(0.3),
                                       lineWidth: isSelected ? 3 : 1)
                 }
@@ -43,11 +44,13 @@ private struct ThemeCard: View {
                     if isSelected {
                         Image(systemName: "checkmark.circle.fill")
                             .symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, theme.accent)
+                            .foregroundStyle(theme.onAccent, theme.accent)
                             .font(.body)
                             .padding(6)
+                            .transition(.scale.combined(with: .opacity))
                     }
                 }
+                .animation(.snappy(duration: 0.2), value: isSelected)
             theme.theme.title
                 .font(.footnote)
                 .fontWeight(isSelected ? .semibold : .regular)

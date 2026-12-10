@@ -111,8 +111,10 @@ public final class CardBrowserModel {
     @ObservationIgnored private var submittedSearch: String?
     @ObservationIgnored private var appearanceRevision: UInt64?
 
-    /// The rows fetched so far, by card id.
+    /// The rows fetched so far, by card id (bounded LRU cache).
     private var rows: [Int64: CachedRow] = [:]
+    @ObservationIgnored private var rowAccessTick: UInt64 = 0
+    private static let maxCachedRows = 1000
 
     /// Increases whenever the shown rows may be out of date, so rows already
     /// fetched are fetched again when next needed.
@@ -217,6 +219,7 @@ public final class CardBrowserModel {
             if !selection.isEmpty { selection.formIntersection(found.ids) }
             searchedText = text
             finishedSearch = thisSearch
+            appearanceRevision = store.changeRevision
             rows.removeAll(keepingCapacity: true)
             generation += 1
             state = .loaded
@@ -362,8 +365,9 @@ public final class CardBrowserModel {
         await loadRows(ids)
     }
 
-    /// Fetches rows from the core and keeps them all at once, so the list
-    /// redraws once per page rather than once per row.
+    /// Fetches rows from the core and applies the whole page in a single
+    /// `@Observable` mutation (50x fewer SwiftUI observation notifications)
+    /// while bounding cache memory to `maxCachedRows`.
     private func loadRows(_ ids: [Int64]) async {
         let generation = generation
         let search = searchCount
@@ -371,11 +375,25 @@ public final class CardBrowserModel {
         guard !ids.isEmpty,
               let fetched = try? await store.core.browserRows(ids: ids, columns: columns, notesMode: mode == .notes),
               generation == self.generation, search == searchCount else { return }
+        rowAccessTick &+= 1
+        let tick = rowAccessTick
+        var updated = rows
         for id in ids {
-            rows[id] = fetched[id].map {
-                CachedRow(row: CardRow(id: id, $0, columnIDs: columns), generation: generation)
+            updated[id] = fetched[id].map {
+                CachedRow(row: CardRow(id: id, $0, columnIDs: columns), generation: generation, tick: tick)
             }
         }
+        if updated.count > Self.maxCachedRows {
+            let excess = updated.count - Self.maxCachedRows
+            let victims = updated
+                .sorted { $0.value.tick < $1.value.tick }
+                .prefix(excess)
+                .map(\.key)
+            for key in victims {
+                updated.removeValue(forKey: key)
+            }
+        }
+        rows = updated
     }
 
     /// Selects every listed card.
@@ -427,6 +445,7 @@ public final class CardBrowserModel {
     private struct CachedRow {
         let row: CardRow
         let generation: Int
+        let tick: UInt64
     }
 
     private struct PageKey: Hashable {

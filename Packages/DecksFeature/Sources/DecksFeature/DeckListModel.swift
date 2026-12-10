@@ -108,6 +108,7 @@ public final class DeckListModel {
     }
 
     @ObservationIgnored let store: CollectionStore
+    @ObservationIgnored private var refreshedRevision: UInt64?
 
     /// Changes after which the decks or their counts may differ.
     private static let relevantChanges: CollectionChange = [.deck, .card, .config, .deckConfig, .studyQueues]
@@ -118,6 +119,7 @@ public final class DeckListModel {
 
     /// Reads the deck list and today's counts from the core.
     public func refresh() async {
+        let revision = store.changeRevision
         do {
             let root = try await store.dueDeckTree()
             let currentDeck = try await store.core.getCurrentDeck()
@@ -127,6 +129,7 @@ public final class DeckListModel {
             decks = root.children.map { DeckNode($0) }
             studiedToday = Int(graphs.today.answerCount)
             currentDeckID = currentDeck.id
+            refreshedRevision = revision
             state = .loaded
         } catch {
             guard !Task.isCancelled else { return }
@@ -144,6 +147,8 @@ public final class DeckListModel {
         let changes = store.changes()
         await refresh()
         for await change in changes where !change.isDisjoint(with: Self.relevantChanges) {
+            // Skip duplicate refresh when a management action just refreshed this exact revision.
+            if refreshedRevision == store.changeRevision, state == .loaded { continue }
             await refresh()
         }
     }

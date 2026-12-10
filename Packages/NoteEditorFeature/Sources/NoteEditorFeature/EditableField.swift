@@ -96,7 +96,11 @@ enum FieldMarkup {
             .replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
-        if quotes { result = result.replacingOccurrences(of: "\"", with: "&quot;") }
+        if quotes {
+            result = result
+                .replacingOccurrences(of: "\"", with: "&quot;")
+                .replacingOccurrences(of: "'", with: "&#39;")
+        }
         return result
     }
 

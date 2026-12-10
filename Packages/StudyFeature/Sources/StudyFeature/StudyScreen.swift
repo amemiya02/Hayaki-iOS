@@ -530,7 +530,7 @@ public struct StudyScreen: View {
     private var navigationDetail: some View {
         HStack(spacing: 8) {
             if model.showsRemainingCounts {
-                StudyCountsView(counts: model.counts)
+                StudyCountsView(counts: model.counts, activeQueue: model.activeQueue)
             }
             if model.showsAnswerTimer {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
@@ -542,19 +542,30 @@ public struct StudyScreen: View {
             }
         }
         .hayakiNumeric()
+        .contentTransition(.numericText())
+        .animation(.snappy(duration: 0.2), value: model.counts)
         .lineLimit(1)
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// A thin line along the bottom edge of the navigation bar.
+    /// A crisp 3pt continuous progress line along the bottom edge of the navigation bar.
     @ViewBuilder
     private var progressLine: some View {
         if showsNavigationBar, preferences.showProgress, model.showsRemainingCounts, model.hasStudyProgress {
-            ProgressView(value: model.progress)
-                .progressViewStyle(.linear)
-                .labelsHidden()
-                .scaleEffect(x: 1, y: 0.5, anchor: .top)
-                .accessibilityLabel(reviewerLocalized("Study Progress"))
+            GeometryReader { geometry in
+                let fraction = min(max(model.progress, 0), 1)
+                ZStack(alignment: .leading) {
+                    Rectangle()
+                        .fill(theme.accent.opacity(0.16))
+                    Capsule()
+                        .fill(theme.accent.gradient)
+                        .frame(width: max(0, geometry.size.width * fraction))
+                }
+            }
+            .frame(height: 3)
+            .animation(.spring(duration: 0.3, bounce: 0), value: model.progress)
+            .accessibilityLabel(reviewerLocalized("Study Progress"))
+            .accessibilityValue(Text(model.progress, format: .percent.precision(.fractionLength(0))))
         }
     }
 
@@ -625,10 +636,10 @@ public struct StudyScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(preferences.cardFrame ? 8 : 0)
             .background(preferences.cardFrame ? theme.surface : Color.clear)
-            .clipShape(.rect(cornerRadius: preferences.cardFrame ? 18 : 0))
+            .clipShape(.rect(cornerRadius: preferences.cardFrame ? 18 : 0, style: .continuous))
             .overlay {
                 if preferences.cardFrame {
-                    RoundedRectangle(cornerRadius: 18).strokeBorder(.secondary.opacity(0.2))
+                    RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.secondary.opacity(0.2))
                         .allowsHitTesting(false)
                 }
             }
@@ -897,28 +908,40 @@ private struct SideShown: Equatable {
     }
 }
 
-/// The new, learning and due counts left today, as `12 · 3 · 40` in Anki's
-/// blue, red and green.
+/// The new, learning and due counts left today in Anki's blue, red and green,
+/// with a subtle tinted capsule around the queue the current card came from.
 private struct StudyCountsView: View {
     let counts: StudyCounts
+    let activeQueue: StudySessionModel.ActiveQueue?
 
     var body: some View {
-        let new = Text(counts.new, format: .number).foregroundStyle(SemanticColor.new.color)
-        let learning = Text(counts.learning, format: .number).foregroundStyle(SemanticColor.learning.color)
-        let due = Text(counts.due, format: .number).foregroundStyle(SemanticColor.due.color)
-        let separator = Text(verbatim: "·").foregroundStyle(.tertiary)
+        HStack(spacing: 4) {
+            countChip(counts.new, color: SemanticColor.new.color, isActive: activeQueue == .new)
+            countChip(counts.learning, color: SemanticColor.learning.color, isActive: activeQueue == .learning)
+            countChip(counts.due, color: SemanticColor.due.color, isActive: activeQueue == .due)
+        }
+        .layoutPriority(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(
+            "\(counts.new) new, \(counts.learning) learning, \(counts.due) due left",
+            bundle: .module
+        ))
+        .accessibilityIdentifier("study-counts")
+    }
 
-        // Give the counts room before the optional timer uses spare width.
-        Text("\(new) \(separator) \(learning) \(separator) \(due)")
-            .font(.subheadline.weight(.semibold))
+    private func countChip(_ value: Int, color: Color, isActive: Bool) -> some View {
+        Text(value, format: .number)
+            .font(.subheadline.weight(value > 0 ? .semibold : .regular))
+            .foregroundStyle(value > 0 ? color : Color.secondary)
+            .padding(.horizontal, isActive ? 7 : 4)
+            .padding(.vertical, 1)
+            .background {
+                if isActive {
+                    Capsule().fill(color.opacity(0.16))
+                }
+            }
             .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .layoutPriority(1)
-            .accessibilityLabel(Text(
-                "\(counts.new) new, \(counts.learning) learning, \(counts.due) due left",
-                bundle: .module
-            ))
-            .accessibilityIdentifier("study-counts")
+            .minimumScaleFactor(0.7)
     }
 }
 

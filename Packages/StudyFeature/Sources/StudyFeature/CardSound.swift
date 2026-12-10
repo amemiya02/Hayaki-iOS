@@ -28,14 +28,30 @@ public enum CardSound: Equatable, Sendable {
         }
     }
 
-    init(_ tag: Anki_CardRendering_AVTag, mediaFolder: URL) {
+    /// Whether `name` is a plain single-segment media filename (no traversal).
+    static func isSafeMediaName(_ name: String) -> Bool {
+        !name.isEmpty
+            && name != "."
+            && name != ".."
+            && !name.contains("/")
+            && !name.contains("\\")
+            && !name.contains("\0")
+    }
+
+    init?(_ tag: Anki_CardRendering_AVTag, mediaFolder: URL) {
         switch tag.value {
-        case .soundOrVideo(let name):
-            self = .file(mediaFolder.appendingPathComponent(name, isDirectory: false))
+        case .soundOrVideo(let raw):
+            let name = raw.precomposedStringWithCanonicalMapping
+            guard Self.isSafeMediaName(name) else { return nil }
+            let candidate = mediaFolder.appendingPathComponent(name, isDirectory: false).standardizedFileURL
+            let root = mediaFolder.standardizedFileURL.path(percentEncoded: false)
+            let path = candidate.path(percentEncoded: false)
+            guard path.hasPrefix(root.hasSuffix("/") ? root : root + "/") else { return nil }
+            self = .file(candidate)
         case .tts(let tts):
             self = .speech(Speech(text: tts.fieldText, language: tts.lang, voices: tts.voices, speed: tts.speed))
         case nil:
-            self = .speech(Speech(text: "", language: "", voices: [], speed: 1))
+            return nil
         }
     }
 }

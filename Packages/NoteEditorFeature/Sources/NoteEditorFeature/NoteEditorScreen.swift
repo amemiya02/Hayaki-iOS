@@ -6,6 +6,9 @@ import AVFoundation
 import UIKit
 #endif
 import PhotosUI
+#if canImport(UIKit)
+import ImageIO
+#endif
 import SwiftUI
 
 public enum NoteEditorPreferences {
@@ -880,6 +883,9 @@ private struct ImageRow: View {
     let fieldName: String
     let open: () -> Void
     let remove: () -> Void
+    #if canImport(UIKit)
+    @State private var loadedImage: UIImage?
+    #endif
 
     var body: some View {
         HStack {
@@ -901,23 +907,56 @@ private struct ImageRow: View {
             }
             .buttonStyle(.borderless)
         }
+        #if canImport(UIKit)
+        .task(id: file) {
+            guard let file else {
+                loadedImage = nil
+                return
+            }
+            let image = await Task.detached(priority: .userInitiated) {
+                Self.decodeThumbnail(at: file, maxPixelSize: 480)
+            }.value
+            if !Task.isCancelled {
+                loadedImage = image
+            }
+        }
+        #endif
     }
 
     @ViewBuilder
     private var thumbnail: some View {
         #if canImport(UIKit)
-        if let file, let image = UIImage(contentsOfFile: file.path) {
-            Image(uiImage: image)
+        if let loadedImage {
+            Image(uiImage: loadedImage)
                 .resizable()
                 .scaledToFit()
-                .clipShape(.rect(cornerRadius: 6))
+                .clipShape(.rect(cornerRadius: 6, style: .continuous))
         } else {
             Image(systemName: "photo")
+                .foregroundStyle(.secondary)
         }
         #else
         Image(systemName: "photo")
         #endif
     }
+
+    #if canImport(UIKit)
+    private nonisolated static func decodeThumbnail(at url: URL, maxPixelSize: Int) -> UIImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else {
+            return nil
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+        ]
+        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            return nil
+        }
+        return UIImage(cgImage: cgImage)
+    }
+    #endif
 }
 
 /// The note's tags, each removable, and a field to add more.

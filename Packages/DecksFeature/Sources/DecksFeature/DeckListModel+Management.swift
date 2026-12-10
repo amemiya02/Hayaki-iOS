@@ -189,8 +189,9 @@ extension DeckListModel {
     /// message the learner can act on.
     @discardableResult
     private func available(_ fullName: String, for id: DeckNode.ID? = nil) throws(CoreError) -> String {
-        let leafName = fullName.components(separatedBy: "::").last ?? fullName
-        if Self.isBlank(leafName) {
+        let parts = fullName.components(separatedBy: "::")
+        let leafName = parts.last ?? fullName
+        if parts.contains(where: Self.isBlank) {
             throw CoreError(
                 kind: .invalidInput,
                 message: String(localized: "Enter a name for the deck.", bundle: .module)

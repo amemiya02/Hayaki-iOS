@@ -101,9 +101,17 @@ public final class StudySessionModel {
         }
     }
 
+    /// Which queue the current card came from, to highlight its counter in the
+    /// study bar.
+    public enum ActiveQueue: Equatable, Sendable {
+        case new, learning, due
+    }
+
     public private(set) var state: State = .loading
     /// The new, learning and due cards left in the deck today.
     public private(set) var counts = StudyCounts(new: 0, learning: 0, due: 0)
+    /// The queue of the card currently on screen, or nil when finished.
+    public private(set) var activeQueue: ActiveQueue?
     private var largestQueueSize = 0
     public var hasStudyProgress: Bool { largestQueueSize > 0 }
     public var progress: Double {
@@ -163,6 +171,9 @@ public final class StudySessionModel {
     /// The audio options of the shown card's home deck.
     @ObservationIgnored private var audioOptions = AudioOptions()
 
+    @ObservationIgnored private var prefetched: (id: Int64, states: Anki_Scheduler_SchedulingStates, card: StudyCard, options: CardOptions)?
+    @ObservationIgnored private var prefetchTask: Task<Void, Never>?
+
     public init(store: CollectionStore, deckID: Int64) {
         self.store = store
         self.deckID = deckID
@@ -201,7 +212,14 @@ public final class StudySessionModel {
         }
     }
 
+    private func invalidatePrefetch() {
+        prefetchTask?.cancel()
+        prefetchTask = nil
+        prefetched = nil
+    }
+
     private func redrawShownCard() async {
+        invalidatePrefetch()
         guard let card = state.card else { return }
         do {
             let redrawn = try await card.redrawn(core: store.core)
@@ -228,6 +246,7 @@ public final class StudySessionModel {
 
     func refreshAfterExternalChanges() async {
         guard store.allowsNewProfileWork else { return }
+        invalidatePrefetch()
         await runAction { () async throws(CoreError) in
             let current = try await store.core.getCurrentDeck()
             if current.id != deckID {
@@ -239,16 +258,45 @@ public final class StudySessionModel {
         }
     }
 
-    private func loadQueue(keepingVisibleSide: Bool) async {
+    private func loadQueue(keepingVisibleSide: Bool, undoStatus: Anki_Collection_UndoStatus? = nil) async {
         customSchedulingRequest = nil
-        await refreshUndoStatus()
+        if let undoStatus {
+            applyUndoStatus(undoStatus)
+        } else {
+            await refreshUndoStatus()
+        }
         do {
-            let queued = try await store.core.getQueuedCards(.with { $0.fetchLimit = 1 })
+            let queued = try await store.core.getQueuedCards(.with { $0.fetchLimit = 2 })
             counts = StudyCounts(queued)
+            activeQueue = queued.cards.first.flatMap { card in
+                switch card.queue {
+                case .new: .new
+                case .learning: .learning
+                case .review: .due
+                case .UNRECOGNIZED: nil
+                }
+            }
             largestQueueSize = max(largestQueueSize, counts.new + counts.learning + counts.due)
             if let next = queued.cards.first {
-                let card = try await StudyCard.render(next, core: store.core)
-                let settings = try await options(for: card)
+                let card: StudyCard
+                let settings: CardOptions
+                if let cached = prefetched, cached.id == next.card.id, cached.states == next.states {
+                    card = cached.card
+                    settings = cached.options
+                    prefetched = nil
+                } else {
+                    invalidatePrefetch()
+                    card = try await StudyCard.render(next, core: store.core)
+                    settings = try await options(for: card)
+                }
+                if queued.cards.count > 1 {
+                    let upcoming = queued.cards[1]
+                    if prefetched?.id != upcoming.card.id || prefetched?.states != upcoming.states {
+                        schedulePrefetch(upcoming)
+                    }
+                } else {
+                    invalidatePrefetch()
+                }
                 activeOptions = settings
                 audioOptions = settings.audio
                 showsAnswerTimer = settings.showsAnswerTimer
@@ -269,10 +317,23 @@ public final class StudySessionModel {
                 presentationNumber += 1
                 state = .question(card)
             } else {
+                invalidatePrefetch()
                 state = .finished(try await summary())
             }
         } catch {
             state = .failed(message: error.message)
+        }
+    }
+
+    private func schedulePrefetch(_ upcoming: Anki_Scheduler_QueuedCards.QueuedCard) {
+        prefetchTask?.cancel()
+        let core = store.core
+        prefetchTask = Task { [weak self] in
+            guard let card = try? await StudyCard.render(upcoming, core: core),
+                  !Task.isCancelled, let self,
+                  let settings = try? await self.options(for: card),
+                  !Task.isCancelled else { return }
+            self.prefetched = (upcoming.card.id, upcoming.states, card, settings)
         }
     }
 
@@ -368,19 +429,22 @@ public final class StudySessionModel {
             reviewedCount += 1
             count(review, sign: 1)
             previousCardID = card.id
-            if (try? await store.core.stateIsLeech(newState).val) == true {
+            var undoStatus: Anki_Collection_UndoStatus?
+            if rating == .again, (try? await store.core.stateIsLeech(newState).val) == true {
                 let updated = try? await store.core.getCard(.with { $0.cid = card.id })
                 leechFeedback = updated?.queue == -1 ? .suspended : .tagged
             }
-            if let status = try? await store.core.getUndoStatus(), !status.undo.isEmpty {
-                appliedReviews[status.lastStep] = review
+            if let status = try? await store.core.getUndoStatus() {
+                undoStatus = status
+                if !status.undo.isEmpty {
+                    appliedReviews[status.lastStep] = review
+                }
             }
             revertedReviews.removeAll()
+            await loadQueue(keepingVisibleSide: false, undoStatus: undoStatus)
         } catch {
             state = .failed(message: error.message)
-            return
         }
-        await showNextCard()
     }
 
     /// Runs a command that acts on the study session or changes the collection.
@@ -424,6 +488,7 @@ public final class StudySessionModel {
 
     public func undo() async {
         guard canUndo else { return }
+        invalidatePrefetch()
         await runAction { () async throws(CoreError) in
             let result = try await store.modify(.undo())
             if let review = appliedReviews.removeValue(forKey: result.counter) {
@@ -437,6 +502,7 @@ public final class StudySessionModel {
 
     public func redo() async {
         guard canRedo else { return }
+        invalidatePrefetch()
         await runAction { () async throws(CoreError) in
             let result = try await store.modify(.redo())
             if let review = revertedReviews.removeValue(forKey: result.counter) {
@@ -583,7 +649,10 @@ public final class StudySessionModel {
     }
 
     private func refreshUndoStatus() async {
-        let status = try? await store.core.getUndoStatus()
+        applyUndoStatus(try? await store.core.getUndoStatus())
+    }
+
+    private func applyUndoStatus(_ status: Anki_Collection_UndoStatus?) {
         canUndo = status?.undo.isEmpty == false
         canRedo = status?.redo.isEmpty == false
         if !canRedo { revertedReviews.removeAll() }
@@ -738,7 +807,7 @@ public final class StudySessionModel {
     }
 
     private func sounds(_ tags: [Anki_CardRendering_AVTag]) -> [CardSound] {
-        tags.map { CardSound($0, mediaFolder: store.location.mediaFolder) }
+        tags.compactMap { CardSound($0, mediaFolder: store.location.mediaFolder) }
     }
 }
 

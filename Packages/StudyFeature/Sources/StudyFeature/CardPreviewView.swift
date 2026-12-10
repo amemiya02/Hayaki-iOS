@@ -91,8 +91,9 @@ public struct CardPreviewView: View {
                 handleWebInput(input)
             } else if case .play(let id) = event, let button = PlayButtons.parse(id) {
                 let sounds = button.isQuestion ? content.question.audio : content.answer.audio
-                if sounds.indices.contains(button.index) {
-                    audio.play([CardSound(sounds[button.index], mediaFolder: mediaFolder)])
+                if sounds.indices.contains(button.index),
+                   let sound = CardSound(sounds[button.index], mediaFolder: mediaFolder) {
+                    audio.play([sound])
                 }
             }
         }
@@ -190,7 +191,7 @@ public struct CardPreviewView: View {
     private func playSide() {
         templateSpeech.stop()
         let side = showsAnswer ? content.answer : content.question
-        audio.play(side.audio.map { CardSound($0, mediaFolder: mediaFolder) })
+        audio.play(side.audio.compactMap { CardSound($0, mediaFolder: mediaFolder) })
     }
     #endif
 

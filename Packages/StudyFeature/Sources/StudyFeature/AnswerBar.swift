@@ -18,7 +18,10 @@ struct AnswerBar: View {
     let onRate: (Rating) -> Void
     @State private var lastPress: ContinuousClock.Instant?
     @State private var rated: RatedPress?
+    @State private var revealTrigger = 0
+    @Namespace private var answerMorph
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GlassEffectContainer(spacing: 8) {
@@ -36,7 +39,12 @@ struct AnswerBar: View {
             } else {
                 ReviewerPressButton(
                     minimumPress: minimumPress,
-                    action: { guarded(onShowAnswer) },
+                    action: {
+                        guarded {
+                            revealTrigger += 1
+                            onShowAnswer()
+                        }
+                    },
                     onShortPress: onShortPress
                 ) {
                     Text("Show Answer", bundle: .module)
@@ -44,11 +52,14 @@ struct AnswerBar: View {
                         .frame(maxWidth: .infinity, minHeight: buttonHeight)
                 }
                 .answerBarStyle(prominent: true)
+                .glassEffectID("answer-bar", in: answerMorph)
                 .disabled(isAnswering)
                 .accessibilityIdentifier("show-answer")
             }
         }
         .frame(minHeight: 60)
+        .animation(reduceMotion ? .default : .spring(duration: 0.22, bounce: 0.12), value: showingAnswer)
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.7), trigger: revealTrigger)
         .sensoryFeedback(trigger: rated) { _, press in press?.rating.feedback }
     }
 
@@ -62,6 +73,7 @@ struct AnswerBar: View {
                     onRate(rating)
                 }
             }
+            .glassEffectID(rating, in: answerMorph)
         }
     }
 
@@ -103,6 +115,7 @@ private struct RatingButton: View {
                 if let interval {
                     Text(interval)
                         .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
                         .hayakiNumeric()
                 }
                 rating.title
@@ -114,6 +127,13 @@ private struct RatingButton: View {
         }
         .answerBarStyle(prominent: false)
         .tint(rating.semanticColor.color)
+        .overlay {
+            if rating == .good {
+                Capsule()
+                    .strokeBorder(rating.semanticColor.color.opacity(0.32), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+        }
         .accessibilityLabel(rating.title)
         .accessibilityValue(Text(interval ?? ""))
         .accessibilityIdentifier("rating-\(rating)")

@@ -43,6 +43,8 @@ public final class AppModel {
     var packageLinkError: String?
     @ObservationIgnored private var isRouting = false
 
+    var isStudying = false
+
     var collectionIsIdle: Bool {
         store?.isExportingPackage == false && !isSwitchingProfile && sync?.isBusy == false
             && packageImport?.isBusy == false && textImport?.isWorking == false && backups?.isBusy == false

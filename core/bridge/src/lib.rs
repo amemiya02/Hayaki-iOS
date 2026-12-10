@@ -86,13 +86,17 @@ pub unsafe extern "C" fn hayaki_backend_open(
     let result = catch_unwind(|| init_backend(init));
     let failure = match result {
         Ok(Ok(backend)) => {
-            *error = HayakiBuffer::empty();
+            if !error.is_null() {
+                *error = HayakiBuffer::empty();
+            }
             return Box::into_raw(Box::new(HayakiBackend(backend)));
         }
         Ok(Err(message)) => encoded_error(Kind::InvalidInput, message),
         Err(payload) => encoded_error(Kind::AnkidroidPanicError, panic_message(&*payload)),
     };
-    *error = HayakiBuffer::from_vec(failure);
+    if !error.is_null() {
+        *error = HayakiBuffer::from_vec(failure);
+    }
     ptr::null_mut()
 }
 
@@ -108,6 +112,15 @@ pub unsafe extern "C" fn hayaki_backend_run(
     input_len: usize,
     output: *mut HayakiBuffer,
 ) -> i32 {
+    if backend.is_null() {
+        if !output.is_null() {
+            *output = HayakiBuffer::from_vec(encoded_error(
+                Kind::InvalidInput,
+                "null backend handle".into(),
+            ));
+        }
+        return 1;
+    }
     let backend = &(*backend).0;
     let input = input_slice(input, input_len);
     let result = catch_unwind(AssertUnwindSafe(|| {
@@ -121,7 +134,9 @@ pub unsafe extern "C" fn hayaki_backend_run(
             encoded_error(Kind::AnkidroidPanicError, panic_message(&*payload)),
         ),
     };
-    *output = HayakiBuffer::from_vec(bytes);
+    if !output.is_null() {
+        *output = HayakiBuffer::from_vec(bytes);
+    }
     status
 }
 

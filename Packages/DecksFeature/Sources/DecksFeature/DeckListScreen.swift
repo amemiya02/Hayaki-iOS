@@ -35,16 +35,19 @@ public struct DeckListScreen<SyncControl: View>: View {
     @Environment(\.scenePhase) private var scenePhase
     private let store: CollectionStore
     private let profileID: UUID?
+    private let onStudyingChange: (Bool) -> Void
     private let syncControl: SyncControl
 
     public init(
         store: CollectionStore,
         profileID: UUID? = nil,
         presentation: Binding<DeckPresentation?> = .constant(nil),
+        onStudyingChange: @escaping (Bool) -> Void = { _ in },
         @ViewBuilder syncControl: () -> SyncControl
     ) {
         self.store = store
         self.profileID = profileID
+        self.onStudyingChange = onStudyingChange
         self.syncControl = syncControl()
         _presentation = presentation
         _model = State(initialValue: DeckListModel(store: store))
@@ -81,7 +84,7 @@ public struct DeckListScreen<SyncControl: View>: View {
             if !Task.isCancelled { backgroundImage = image }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
+            if phase == .active, studying == nil {
                 Task { await model.refresh() }
             }
         }
@@ -91,6 +94,7 @@ public struct DeckListScreen<SyncControl: View>: View {
         .onChange(of: presentation, initial: true) { _, _ in openRequestedDeck() }
         .onChange(of: model.state) { _, _ in openRequestedDeck() }
         .onChange(of: studying) { closed, now in
+            onStudyingChange(now != nil)
             if let closed, now == nil {
                 Task { await continueStudyAll(after: closed) }
             }
@@ -273,29 +277,42 @@ private struct TodayDeckSummary: View {
     let onStudyAll: () -> Void
     let onStudy: (DeckNode) -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.hayakiTheme) private var theme
+    @State private var studyTrigger = 0
 
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: isCompact ? 8 : 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Group {
-                        if counts.isEmpty {
-                            Text("Nothing due today", bundle: .module)
-                        } else {
-                            Text("\(counts.total) due today", bundle: .module)
-                        }
+                HStack(alignment: .center, spacing: 14) {
+                    if !isCompact {
+                        DailyProgressRing(studied: studied, remaining: counts.total)
                     }
-                    .font(.headline)
-                    .accessibilityIdentifier("due-today")
-                    Text("\(studied) studied today", bundle: .module)
-                        .font(isCompact ? .footnote : .subheadline)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("studied-today")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Group {
+                            if counts.isEmpty {
+                                Text("Nothing due today", bundle: .module)
+                            } else {
+                                Text("\(counts.total) due today", bundle: .module)
+                            }
+                        }
+                        .font(.headline)
+                        .contentTransition(.numericText())
+                        .accessibilityIdentifier("due-today")
+                        Text("\(studied) studied today", bundle: .module)
+                            .font(isCompact ? .footnote : .subheadline)
+                            .foregroundStyle(.secondary)
+                            .contentTransition(.numericText())
+                            .accessibilityIdentifier("studied-today")
+                    }
                 }
                 totals
+                if !counts.isEmpty {
+                    QueueProportionBar(counts: counts)
+                }
                 buttons
             }
             .padding(.vertical, isCompact ? 2 : 6)
+            .sensoryFeedback(.impact(weight: .light), trigger: studyTrigger)
         }
     }
 
@@ -340,6 +357,8 @@ private struct TodayDeckSummary: View {
             Text(value, format: .number)
                 .font(.title.weight(.semibold))
                 .hayakiNumeric()
+                .contentTransition(.numericText())
+                .animation(.snappy(duration: 0.22), value: value)
                 .foregroundStyle(value == 0 ? Color.secondary : color)
             label
                 .font(.caption)
@@ -364,7 +383,10 @@ private struct TodayDeckSummary: View {
     @ViewBuilder
     private var buttons: some View {
         if canStudyAll {
-            Button(action: onStudyAll) {
+            Button {
+                studyTrigger += 1
+                onStudyAll()
+            } label: {
                 Text("Study All", bundle: .module)
                     .frame(maxWidth: .infinity)
             }
@@ -378,6 +400,7 @@ private struct TodayDeckSummary: View {
         // selected deck's row below starts that deck.
         if let deck, !(isCompact && canStudyAll) {
             Button {
+                studyTrigger += 1
                 onStudy(deck)
             } label: {
                 Text("Study Now · \(deck.name)", bundle: .module)
@@ -388,6 +411,79 @@ private struct TodayDeckSummary: View {
             .controlSize(isCompact ? .regular : .large)
             .accessibilityIdentifier("study-selected-deck")
         }
+    }
+}
+
+/// Compact circular progress ring showing share of today's workload completed.
+private struct DailyProgressRing: View {
+    let studied: Int
+    let remaining: Int
+    @Environment(\.hayakiTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var done: Bool { remaining == 0 }
+    private var fraction: Double {
+        if done { return 1 }
+        let total = studied + remaining
+        guard total > 0 else { return 0 }
+        return min(max(Double(studied) / Double(total), 0), 1)
+    }
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(theme.accent.opacity(0.16), lineWidth: 4.5)
+            Circle()
+                .trim(from: 0, to: fraction)
+                .stroke(
+                    done ? AnyShapeStyle(SemanticColor.due.color.gradient) : AnyShapeStyle(theme.accent.gradient),
+                    style: StrokeStyle(lineWidth: 4.5, lineCap: .round)
+                )
+                .rotationEffect(.degrees(-90))
+                .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.05), value: fraction)
+            if done {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(SemanticColor.due.color)
+            } else {
+                Text(fraction, format: .percent.precision(.fractionLength(0)))
+                    .font(.caption2.weight(.semibold))
+                    .hayakiNumeric()
+                    .foregroundStyle(.primary)
+                    .contentTransition(.numericText())
+            }
+        }
+        .frame(width: 46, height: 46)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Three-segment capsule visualizing today's New, Learning and Due balance.
+private struct QueueProportionBar: View {
+    let counts: DeckCounts
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let total = max(counts.total, 1)
+        GeometryReader { geometry in
+            let segments: [(Int, Color)] = [
+                (counts.new, SemanticColor.new.color),
+                (counts.learning, SemanticColor.learning.color),
+                (counts.due, SemanticColor.due.color),
+            ].filter { $0.0 > 0 }
+            let gaps = CGFloat(max(segments.count - 1, 0)) * 3
+            let usable = max(geometry.size.width - gaps, 0)
+            HStack(spacing: 3) {
+                ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
+                    Capsule()
+                        .fill(segment.1.gradient)
+                        .frame(width: max(6, usable * CGFloat(segment.0) / CGFloat(total)))
+                }
+            }
+            .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0), value: counts)
+        }
+        .frame(height: 6)
+        .accessibilityHidden(true)
     }
 }
 
@@ -527,6 +623,9 @@ private struct DeckRow: View {
     let isSelected: Bool
     let study: (DeckNode) -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.hayakiTheme) private var theme
+
+    private var isTopLevel: Bool { !deck.fullName.contains("::") }
 
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
@@ -536,18 +635,28 @@ private struct DeckRow: View {
             study(deck)
         } label: {
             layout {
-                HStack {
+                HStack(spacing: 6) {
                     Text(verbatim: deck.name)
+                        .font(isTopLevel ? .body.weight(.medium) : .body)
+                        .foregroundStyle(deck.isFiltered ? theme.accent : Color.primary)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                     if isSelected {
                         Image(systemName: "checkmark")
+                            .font(.footnote.weight(.semibold))
                             .foregroundStyle(.tint)
                             .accessibilityHidden(true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                CountsView(counts: deck.counts)
-                    .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
+                if deck.counts.isEmpty && deck.totalCards > 0 {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(SemanticColor.due.color.opacity(0.85))
+                        .accessibilityLabel(Text("Done today", bundle: .module))
+                } else {
+                    CountsView(counts: deck.counts)
+                        .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
+                }
             }
             .contentShape(.rect)
             .accessibilityElement(children: .combine)
@@ -591,6 +700,7 @@ private struct CountPill: View {
         Text(value, format: .number)
             .font(.subheadline.weight(.semibold))
             .hayakiNumeric()
+            .contentTransition(.numericText())
             .foregroundStyle(color)
             .padding(.horizontal, 8)
             .padding(.vertical, 2)

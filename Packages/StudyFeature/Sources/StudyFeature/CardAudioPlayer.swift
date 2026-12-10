@@ -42,7 +42,7 @@ final class CardAudioPlayer {
         guard queue == nil else { return }
         queue = Task { [weak self] in
             guard let self, !Task.isCancelled else { return }
-            activateSession()
+            await activateSession()
             while !pending.isEmpty, !Task.isCancelled {
                 let sound = pending.removeFirst()
                 await playOne(sound)
@@ -125,17 +125,27 @@ final class CardAudioPlayer {
 
     /// Card audio plays even with the ring/silent switch on silent, as the
     /// learner asked for it by studying, and lowers other apps' audio while
-    /// it plays.
-    private func activateSession() {
-        holdsSession = true
-        do {
-            try Self.sessionQueue.sync {
-                let session = AVAudioSession.sharedInstance()
-                try session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
-                try session.setActive(true)
+    /// it plays. Runs off the main actor so audio hardware startup never stalls UI.
+    private func activateSession() async {
+        guard !holdsSession else { return }
+        let activated = await withCheckedContinuation { continuation in
+            Self.sessionQueue.async {
+                do {
+                    let session = AVAudioSession.sharedInstance()
+                    try session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+                    try session.setActive(true)
+                    continuation.resume(returning: true)
+                } catch {
+                    Self.log.error("The audio session could not start: \(error, privacy: .public)")
+                    continuation.resume(returning: false)
+                }
             }
-        } catch {
-            Self.log.error("The audio session could not start: \(error, privacy: .public)")
+        }
+        if activated {
+            holdsSession = true
+            if Task.isCancelled {
+                releaseSession()
+            }
         }
     }
 

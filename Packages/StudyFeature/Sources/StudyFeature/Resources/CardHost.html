@@ -39,7 +39,7 @@
     }
     :root.night-mode {
         --canvas: var(--hayaki-night-canvas, #000000);
-        --fg: #ffffff;
+        --fg: #f2f2f7;
         --border: #38383a;
         --replay-fill: #2c2c2e;
         --replay-ink: #e5e5ea;
@@ -86,14 +86,14 @@
     .reviewer-hide-audio .replay-button {
         display: none;
     }
-    /* The answer fades in below the question; with Reduce Motion it appears at once. */
+    /* The answer fades in crisp and fast below the question; with Reduce Motion it appears at once. */
     @keyframes hayaki-answer-in {
-        from { opacity: 0; }
-        to { opacity: 1; }
+        from { opacity: 0; transform: translateY(4px); }
+        to { opacity: 1; transform: translateY(0); }
     }
     .hayaki-answer-side:not(.hayaki-preparing-side) > #answer,
     .hayaki-answer-side:not(.hayaki-preparing-side) > #answer ~ * {
-        animation: hayaki-answer-in 0.25s ease-out;
+        animation: hayaki-answer-in 0.14s cubic-bezier(0.16, 1, 0.3, 1);
     }
     @media (prefers-reduced-motion: reduce) {
         .hayaki-answer-side:not(.hayaki-preparing-side) > #answer,
@@ -148,9 +148,10 @@
     }
     input#typeans {
         font: inherit;
-        padding: 4px 8px;
+        min-height: 44px;
+        padding: 8px 12px;
         border: 1px solid var(--border);
-        border-radius: 8px;
+        border-radius: 10px;
         color: var(--fg);
         background: transparent;
         caret-color: var(--hayaki-accent, auto);
@@ -165,16 +166,34 @@
         font-variant-ligatures: none;
     }
     .typeGood {
-        background: #afa;
-        color: black;
+        background: #d4f4dd;
+        color: #103b1d;
+        border-radius: 3px;
+        padding: 0 2px;
     }
     .typeBad {
-        color: black;
-        background: #faa;
+        color: #5c1313;
+        background: #fdd8d8;
+        border-radius: 3px;
+        padding: 0 2px;
     }
     .typeMissed {
-        color: black;
-        background: #ccc;
+        color: #3a3a3c;
+        background: #e5e5ea;
+        border-radius: 3px;
+        padding: 0 2px;
+    }
+    :root.night-mode .typeGood {
+        background: rgba(52, 199, 89, 0.24);
+        color: #8ce99a;
+    }
+    :root.night-mode .typeBad {
+        background: rgba(255, 69, 58, 0.24);
+        color: #ffa8a8;
+    }
+    :root.night-mode .typeMissed {
+        background: rgba(174, 174, 178, 0.22);
+        color: #d1d1d6;
     }
     /* Replay buttons, as in Anki. */
     .replay-button {
@@ -272,6 +291,15 @@
         document.documentElement.style.setProperty("--hayaki-night-canvas", canvas);
         if (accent) document.documentElement.style.setProperty("--hayaki-accent", accent);
         applyColorScheme();
+    }
+
+    // Applies appearance, language, zoom, and bottom inset in a single IPC call.
+    function configure(cfg) {
+        if (!cfg) return;
+        if (cfg.lang !== undefined) language(cfg.lang);
+        if (cfg.zoom !== undefined) zoom(cfg.zoom);
+        if (cfg.bottomInset !== undefined) bottomInset(cfg.bottomInset);
+        if (cfg.canvas !== undefined) appearance(cfg.canvas, !!cfg.legacyDark, cfg.accent);
     }
 
     // Scripts inserted with innerHTML do not run; replace each with a fresh
@@ -414,7 +442,7 @@
         post("tap");
     });
 
-    window.hayaki = { show, appearance, language, zoom, bottomInset };
+    window.hayaki = { show, appearance, language, zoom, bottomInset, configure };
 })();
 </script>
 </body>

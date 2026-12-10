@@ -140,23 +140,26 @@ struct CardWebView: UIViewRepresentable {
         webView.isInspectable = inspectCardContent
         #endif
         context.coordinator.webView = webView
-        context.coordinator.updateZoom(zoom)
-        context.coordinator.updateAppearance(theme)
-        context.coordinator.updateLanguage(glyphStyle.cardLanguage(appLanguage: CardGlyphStyle.appLanguage))
+        context.coordinator.updateHostConfig(CardHostConfig(
+            theme: theme,
+            language: glyphStyle.cardLanguage(appLanguage: CardGlyphStyle.appLanguage),
+            zoom: zoom,
+            bottomInset: bottomInset
+        ))
         context.coordinator.loadHostPage()
         return webView
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
         context.coordinator.onEvent = onEvent
-        context.coordinator.updateAppearance(theme)
-        context.coordinator.updateLanguage(glyphStyle.cardLanguage(appLanguage: CardGlyphStyle.appLanguage))
         context.coordinator.onTemplateRequest = onTemplateRequest
         context.coordinator.allowsExternalApps = allowsExternalApps
-        context.coordinator.updateZoom(zoom)
-        // The page adds the room below the card itself, so a card that fits
-        // above the controls does not scroll into blank space.
-        context.coordinator.updateBottomInset(bottomInset)
+        context.coordinator.updateHostConfig(CardHostConfig(
+            theme: theme,
+            language: glyphStyle.cardLanguage(appLanguage: CardGlyphStyle.appLanguage),
+            zoom: zoom,
+            bottomInset: bottomInset
+        ))
         if webView.scrollView.verticalScrollIndicatorInsets.bottom != bottomInset {
             webView.scrollView.verticalScrollIndicatorInsets.bottom = bottomInset
         }
@@ -207,13 +210,7 @@ struct CardWebView: UIViewRepresentable {
         private var renderDeadline: Task<Void, Never>?
         private var retries = 0
         private var hostFailed = false
-        private var theme: HayakiTheme?
-        /// The card page's `<html lang>` (Card Kanji/Hanzi Style).
-        private var language: String?
-        /// The card's zoom, which follows the learner's text size.
-        private var zoom: CGFloat?
-        /// The height of the controls floating over the bottom of the card.
-        private var bottomInset: CGFloat?
+        private var hostConfig: CardHostConfig?
 
         func loadHostPage() {
             pageLoaded = false
@@ -294,67 +291,40 @@ struct CardWebView: UIViewRepresentable {
             }
         }
 
-        func updateAppearance(_ theme: HayakiTheme) {
-            guard self.theme != theme else { return }
-            self.theme = theme
-            webView?.overrideUserInterfaceStyle = theme.appearance == .light ? .light : .dark
-            sendAppearance()
+        struct CardHostConfig: Equatable {
+            let theme: HayakiTheme
+            let language: String
+            let zoom: CGFloat
+            let bottomInset: CGFloat
         }
 
-        private func sendAppearance() {
-            guard pageLoaded, let theme, let webView else { return }
-            let canvas = String(format: "#%06X", theme.canvasRGB)
-            let accent = String(format: "#%06X", theme.accentRGB)
-            // The template's own styling can supply --canvas or style .nightMode.
+        /// Applies appearance, language, CSS zoom, and bottom inset in a single
+        /// `WKWebView` IPC call instead of four separate round-trips.
+        func updateHostConfig(_ config: CardHostConfig) {
+            guard hostConfig != config else { return }
+            let themeChanged = hostConfig?.theme != config.theme
+            hostConfig = config
+            if themeChanged {
+                webView?.overrideUserInterfaceStyle = config.theme.appearance == .light ? .light : .dark
+            }
+            sendHostConfig()
+        }
+
+        private func sendHostConfig() {
+            guard pageLoaded, let config = hostConfig, let webView else { return }
+            let canvas = String(format: "#%06X", config.theme.canvasRGB)
+            let accent = String(format: "#%06X", config.theme.accentRGB)
             webView.callAsyncJavaScript(
-                "window.hayaki.appearance(canvas, legacyDark, accent)",
-                arguments: ["canvas": canvas, "legacyDark": theme.appearance == .dark, "accent": accent],
+                "window.hayaki.configure({ canvas, legacyDark, accent, lang, zoom, bottomInset });",
+                arguments: [
+                    "canvas": canvas,
+                    "legacyDark": config.theme.appearance == .dark,
+                    "accent": accent,
+                    "lang": config.language,
+                    "zoom": Double(config.zoom),
+                    "bottomInset": Double(config.bottomInset),
+                ],
                 in: nil, in: .page, completionHandler: nil
-            )
-        }
-
-        /// Scales the card with CSS `zoom` on the page rather than
-        /// `WKWebView.pageZoom`: on iOS, page zoom keeps the layout width of
-        /// `width=device-width`, so at large text sizes lines ran off the
-        /// right edge instead of wrapping, and the page was drawn at up to
-        /// nine times the screen scale.
-        func updateZoom(_ zoom: CGFloat) {
-            guard self.zoom != zoom else { return }
-            self.zoom = zoom
-            sendZoom()
-        }
-
-        private func sendZoom() {
-            guard pageLoaded, let zoom, let webView else { return }
-            webView.callAsyncJavaScript(
-                "window.hayaki.zoom(zoom)", arguments: ["zoom": Double(zoom)], in: nil, in: .page, completionHandler: nil
-            )
-        }
-
-        func updateBottomInset(_ inset: CGFloat) {
-            guard bottomInset != inset else { return }
-            bottomInset = inset
-            sendBottomInset()
-        }
-
-        private func sendBottomInset() {
-            guard pageLoaded, let bottomInset, let webView else { return }
-            webView.callAsyncJavaScript(
-                "window.hayaki.bottomInset(points)", arguments: ["points": Double(bottomInset)], in: nil, in: .page,
-                completionHandler: nil
-            )
-        }
-
-        func updateLanguage(_ language: String) {
-            guard self.language != language else { return }
-            self.language = language
-            sendLanguage()
-        }
-
-        private func sendLanguage() {
-            guard pageLoaded, let language, let webView else { return }
-            webView.callAsyncJavaScript(
-                "window.hayaki.language(lang)", arguments: ["lang": language], in: nil, in: .page, completionHandler: nil
             )
         }
 
@@ -397,10 +367,7 @@ struct CardWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             guard self.navigation === navigation, !hostFailed else { return }
             pageLoaded = true
-            sendAppearance()
-            sendLanguage()
-            sendZoom()
-            sendBottomInset()
+            sendHostConfig()
             if wanted == nil {
                 renderDeadline?.cancel()
                 renderDeadline = nil

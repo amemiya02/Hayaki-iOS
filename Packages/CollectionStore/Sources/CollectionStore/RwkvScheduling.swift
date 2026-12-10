@@ -23,13 +23,26 @@ public enum RwkvScheduling {
             && SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() == weights.sha256
     }
 
+    static func isValidFile(_ file: URL, _ weights: Anki_ZzHayaki_RwkvWeights) -> Bool {
+        guard let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              UInt64(size) == weights.size,
+              let handle = try? FileHandle(forReadingFrom: file) else {
+            return false
+        }
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while let chunk = try? handle.read(upToCount: 256 * 1024), !chunk.isEmpty {
+            hasher.update(data: chunk)
+        }
+        let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        return digest == weights.sha256
+    }
+
     /// Downloads the chosen model's weights here rather than in the core, so
     /// the download never holds the core's worker thread.
     static func ensureWeights(_ weights: Anki_ZzHayaki_RwkvWeights) async throws {
         let file = weightsDirectory.appending(path: weights.fileName)
-        // The backend verifies the cached bytes when loading the model.
-        if let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-           UInt64(size) == weights.size { return }
+        if isValidFile(file, weights) { return }
         guard let url = URL(string: weights.url) else {
             throw CoreError(kind: .invalidInput, message: "RWKV weights: invalid URL")
         }
@@ -38,12 +51,17 @@ public enum RwkvScheduling {
             throw CoreError(kind: .invalidInput, message: "RWKV weights: size or SHA-256 does not match")
         }
         try FileManager.default.createDirectory(at: weightsDirectory, withIntermediateDirectories: true)
-        let part = file.appendingPathExtension("part")
-        try data.write(to: part)
-        if FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) {
-            _ = try FileManager.default.replaceItemAt(file, withItemAt: part)
-        } else {
-            try FileManager.default.moveItem(at: part, to: file)
+        let part = file.appendingPathExtension("\(UUID().uuidString).part")
+        do {
+            try data.write(to: part, options: .atomic)
+            if FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) {
+                _ = try FileManager.default.replaceItemAt(file, withItemAt: part)
+            } else {
+                try FileManager.default.moveItem(at: part, to: file)
+            }
+        } catch {
+            try? FileManager.default.removeItem(at: part)
+            throw error
         }
     }
 }
@@ -58,8 +76,12 @@ extension CollectionStore {
     @discardableResult
     @MainActor public func prepareRwkv() async throws -> Anki_ZzHayaki_RwkvStatusResponse {
         let status = try await core.rwkvStatus()
-        if let current = preparingRwkv, current.model == status.model {
-            return try await current.task.value
+        if let current = preparingRwkv {
+            if current.model == status.model {
+                return try await current.task.value
+            }
+            current.task.cancel()
+            preparingRwkv = nil
         }
         let task = Task {
             try await RwkvScheduling.ensureWeights(status.weights)
@@ -126,7 +148,8 @@ extension CollectionStore {
     public func dueDeckTree() async throws -> Anki_Decks_DeckTreeNode {
         var status = try await startRwkvIfNeeded()
         var pollDelayMs = 16
-        while true {
+        var prepareRetries = 0
+        for _ in 0..<480 {
             try Task.checkCancellation()
             if !status.enabled || status.state == .ready {
                 let tree = try await core.deckTree(.with { $0.now = Int64(Date().timeIntervalSince1970) })
@@ -137,11 +160,13 @@ extension CollectionStore {
                 try await Task.sleep(for: .milliseconds(pollDelayMs))
                 pollDelayMs = min(pollDelayMs * 2, 250)
                 status = try await rwkvStatus()
-            } else if status.state == .notPrepared {
+            } else if status.state == .notPrepared, prepareRetries < 2 {
+                prepareRetries += 1
                 status = try await prepareRwkv()
             } else {
-                throw CoreError(kind: .invalidInput, message: status.error)
+                throw CoreError(kind: .invalidInput, message: status.error.isEmpty ? "RWKV preparation did not become ready" : status.error)
             }
         }
+        return try await core.deckTree(.with { $0.now = Int64(Date().timeIntervalSince1970) })
     }
 }

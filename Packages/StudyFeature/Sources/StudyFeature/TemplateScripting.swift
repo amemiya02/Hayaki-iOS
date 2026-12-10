@@ -80,7 +80,8 @@ extension StudySessionModel {
             guard let stored = try? await store.core.getCard(.with { $0.cid = cardID }),
                   let deck = try? await store.core.getDeck(.with { $0.did = stored.deckID })
             else { return .unavailable }
-            return .value(.text(deck.name.components(separatedBy: "::").last ?? deck.name))
+            let normalized = deck.name.replacingOccurrences(of: "\u{1F}", with: "::")
+            return .value(.text(normalized.components(separatedBy: "::").last ?? normalized))
         }
         if request.command == "getNoteTags" {
             guard let note = try? await store.core.getNote(.with { $0.nid = card.noteID }),

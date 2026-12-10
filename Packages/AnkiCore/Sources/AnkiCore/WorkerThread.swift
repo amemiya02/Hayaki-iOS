@@ -6,8 +6,28 @@ import Synchronization
 /// concurrency pool.
 final class WorkerThread: Sendable {
     private struct Queue {
-        var jobs: [@Sendable () -> Void] = []
+        var jobs: [(@Sendable () -> Void)?] = []
+        var head = 0
         var stopped = false
+
+        mutating func push(_ job: @escaping @Sendable () -> Void) {
+            jobs.append(job)
+        }
+
+        mutating func pop() -> (@Sendable () -> Void)? {
+            guard head < jobs.count else { return nil }
+            let job = jobs[head]
+            jobs[head] = nil
+            head += 1
+            if head >= 64 && head * 2 >= jobs.count {
+                jobs.removeFirst(head)
+                head = 0
+            } else if head == jobs.count {
+                jobs.removeAll(keepingCapacity: true)
+                head = 0
+            }
+            return job
+        }
     }
 
     private let queue = Mutex(Queue())
@@ -24,20 +44,27 @@ final class WorkerThread: Sendable {
         thread.start()
     }
 
-    /// Queues a job. Jobs submitted after `stop()` are dropped.
-    func submit(_ job: @escaping @Sendable () -> Void) {
+    /// Queues a job. Returns false if the worker was already stopped.
+    @discardableResult
+    func submit(_ job: @escaping @Sendable () -> Void) -> Bool {
         let accepted = queue.withLock { queue in
             guard !queue.stopped else { return false }
-            queue.jobs.append(job)
+            queue.push(job)
             return true
         }
         if accepted { wakeUp.signal() }
+        return accepted
     }
 
     /// Runs `body` on this thread and returns its result to the awaiting task.
+    /// If `stop()` raced with submission, runs `body` directly so the
+    /// continuation is guaranteed to resume and never leaks.
     func run<T: Sendable>(_ body: @escaping @Sendable () -> T) async -> T {
         await withCheckedContinuation { continuation in
-            submit { continuation.resume(returning: body()) }
+            let accepted = submit { continuation.resume(returning: body()) }
+            if !accepted {
+                continuation.resume(returning: body())
+            }
         }
     }
 
@@ -50,9 +77,7 @@ final class WorkerThread: Sendable {
     private func runLoop() {
         while true {
             wakeUp.wait()
-            let job = queue.withLock { queue in
-                queue.jobs.isEmpty ? nil : queue.jobs.removeFirst()
-            }
+            let job = queue.withLock { $0.pop() }
             // Only the stop signal finds the queue empty.
             guard let job else { return }
             autoreleasepool { job() }

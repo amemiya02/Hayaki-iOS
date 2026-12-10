@@ -257,8 +257,13 @@ private struct ReadyView: View {
         .task(id: sync.policy.showsStatusBadge) {
             guard sync.policy.showsStatusBadge else { return }
             for await change in store.changes() where change.contains(.mtime) {
-                if scenePhase == .active, model.collectionIsIdle { await sync.refreshBadge() }
+                if scenePhase == .active, model.collectionIsIdle, !model.isStudying {
+                    await sync.refreshBadge()
+                }
             }
+        }
+        .onChange(of: model.isStudying) { wasStudying, nowStudying in
+            if wasStudying && !nowStudying { refreshSyncBadge() }
         }
         .onChange(of: sync.account?.hostKey) { _, _ in refreshSyncBadge() }
         .onChange(of: sync.account?.server) { _, _ in refreshSyncBadge() }

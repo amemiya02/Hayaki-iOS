@@ -122,11 +122,17 @@ struct FinishedView: View {
 
     private var header: some View {
         VStack(spacing: 12) {
-            Image(systemName: summary.reason == .done ? "checkmark.seal.fill" : "clock.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(summary.reason == .done ? Color.green : Color.secondary)
-                .symbolEffect(.bounce, value: reduceMotion ? false : appeared)
-                .accessibilityHidden(true)
+            let sealColor = summary.reason == .done ? Color.green : Color.secondary
+            ZStack {
+                Circle()
+                    .fill(sealColor.opacity(0.12))
+                    .frame(width: 92, height: 92)
+                Image(systemName: summary.reason == .done ? "checkmark.seal.fill" : "clock.fill")
+                    .font(.system(size: 54))
+                    .foregroundStyle(sealColor.gradient)
+                    .symbolEffect(.bounce, value: reduceMotion ? false : appeared)
+            }
+            .accessibilityHidden(true)
             title
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
@@ -214,6 +220,7 @@ private struct SessionCard: View {
             value
                 .font(.largeTitle.weight(.semibold))
                 .hayakiNumeric()
+                .contentTransition(.numericText())
             label()
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
