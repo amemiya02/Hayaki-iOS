@@ -134,12 +134,14 @@ struct ReviewerToolbar: View {
         .buttonStyle(.plain)
     }
 
-    /// One icon button for each action shown in the bar.
+    /// One icon button for each action shown in the bar. Undo keeps its
+    /// place and is enabled whenever there is something to undo, so it is
+    /// still there after the study bar's Undo chip has gone.
     var barButtons: some View {
         ForEach(layout.bar) { action in
             item(action)
                 .labelStyle(.iconOnly)
-                .disabled(model.isBusy)
+                .disabled(model.isBusy || !isEnabled(action))
         }
     }
 
@@ -148,7 +150,9 @@ struct ReviewerToolbar: View {
     var menu: some View {
         let flag = StudyFlag(rawValue: model.state.card?.flag ?? 0) ?? .clear
         return Menu {
-            ForEach(layout.menu) { action in item(action) }
+            ForEach(layout.menu) { action in
+                item(action).disabled(!isEnabled(action))
+            }
             Divider()
             Button(reviewerLocalized("Reviewer Settings"), systemImage: "gear", action: onSettings)
         } label: {
@@ -167,13 +171,19 @@ struct ReviewerToolbar: View {
 
     private func isAvailable(_ action: ReviewerToolbarAction) -> Bool {
         switch action {
-        case .undo: model.canUndo
+        // Always shown, enabled only when there is something to undo.
+        case .undo: true
         case .redo: model.canRedo
         case .edit: showsEditNote && model.state.card != nil
-        case .browse, .statistics, .deckOptions, .addNote: true
+        case .statistics, .deckOptions, .addNote: true
         case .previousCardInfo: model.previousCardID != nil
+        // Browse opens on the card shown, so it needs one; as do the rest.
         default: model.state.card != nil
         }
+    }
+
+    private func isEnabled(_ action: ReviewerToolbarAction) -> Bool {
+        action == .undo ? model.canUndo : true
     }
 
     @ViewBuilder

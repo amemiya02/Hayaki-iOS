@@ -464,12 +464,12 @@ private struct StatusRowView<Title: View>: View {
             .foregroundStyle(.secondary)
     }
 
+    /// Only a problem gets a colour. Synced is a neutral check (green means
+    /// Due), and the accent never marks a status.
     private var iconStyle: Color {
         switch row.kind {
-        case .synced: .green
-        case .syncing: .accentColor
         case .failed, .oneWay: .orange
-        case .notSynced, .cancelled, .interrupted: .secondary
+        case .synced, .syncing, .notSynced, .cancelled, .interrupted: .secondary
         }
     }
 }

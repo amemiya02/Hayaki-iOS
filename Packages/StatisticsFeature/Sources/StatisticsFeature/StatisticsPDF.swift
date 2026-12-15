@@ -30,7 +30,7 @@ struct StatisticsPDF: FileDocument {
         let sections: [AnyView] = [
             AnyView(TodaySection(graphs: graphs)),
             AnyView(ForecastSection(graphs: graphs, includeBacklog: .constant(preferences.includeBacklog))),
-            AnyView(CalendarSection(graphs: graphs, firstWeekday: .constant(preferences.firstWeekday))),
+            AnyView(CalendarSection(graphs: graphs, firstWeekday: preferences.firstWeekday)),
             AnyView(ReviewHistorySection(graphs: graphs)),
             AnyView(ReviewHistorySection(graphs: graphs, reportReviewTime: true)),
             AnyView(CardCountsSection(

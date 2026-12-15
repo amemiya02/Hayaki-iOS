@@ -4,6 +4,21 @@ import SwiftUI
 import UIKit
 #endif
 
+/// The daily reminder's scheduled time when enabled, or empty when off, for More's Reminders row.
+public struct DailyReminderSummary: View {
+    @AppStorage(ReminderPreferences.Key.isOn) private var isOn = false
+    @AppStorage(ReminderPreferences.Key.hour) private var hour = ReminderPreferences().hour
+    @AppStorage(ReminderPreferences.Key.minute) private var minute = ReminderPreferences().minute
+
+    public init() {}
+
+    public var body: some View {
+        if isOn, let time = Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: .now) {
+            Text(time, format: .dateTime.hour().minute())
+        }
+    }
+}
+
 /// The Settings row that leads to the reminder screen, showing the reminder's
 /// time or that it is off.
 public struct ReminderSettingsRow: View {

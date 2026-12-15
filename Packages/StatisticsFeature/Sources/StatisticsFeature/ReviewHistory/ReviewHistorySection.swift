@@ -6,7 +6,6 @@ struct ReviewHistorySection: View {
     let graphs: StatisticsGraphs
     @Environment(\.locale) private var locale
     @Environment(\.statisticsReportPeriod) private var reportPeriod
-    @Environment(\.hayakiTheme) private var theme
     private var displayedPeriod: StatisticsPeriod { reportPeriod ?? graphs.period }
 
     var reportReviewTime: Bool? = nil
@@ -20,16 +19,10 @@ struct ReviewHistorySection: View {
         let days = graphs.displaying(displayedPeriod).reviewDays
         let firstDay = displayedPeriod == .allTime ? days.first?.offset ?? 0 : displayedPeriod.earliestReviewDay
         Section {
-            if reportPeriod == nil {
-                Toggle(isOn: $showTime) { Text("Review Time", bundle: .module) }
-            }
             if days.isEmpty {
                 Text("There are no reviews in this period.", bundle: .module)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SemanticColor.secondaryInk)
             } else {
-                if reportPeriod == nil {
-                    Toggle(isOn: $showCumulative) { Text("Running Total", bundle: .module) }
-                }
                 chart(days, firstDay: firstDay)
                 summary(days, firstDay: firstDay)
             }
@@ -41,7 +34,12 @@ struct ReviewHistorySection: View {
                     bundle: .module,
                     comment: "Reviews card reading: days with reviews, out of the days in the period."
                 )
-            )
+            ) {
+                Toggle(isOn: $showTime) { Text("Review Time", bundle: .module) }
+                if !days.isEmpty {
+                    Toggle(isOn: $showCumulative) { Text("Running Total", bundle: .module) }
+                }
+            }
         }
     }
 
@@ -71,9 +69,14 @@ struct ReviewHistorySection: View {
             domain: StatisticsReviewKind.allCases.map(\.title),
             range: StatisticsReviewKind.allCases.map(\.color)
         )
-        .chartLegend(showCumulative ? .hidden : .visible)
+        .chartLegend {
+            if !showCumulative {
+                InkChartLegend(entries: StatisticsReviewKind.allCases.map { ($0.title, $0.color) })
+            }
+        }
+        .inkChartAxes()
         .chartXSelection(value: $position)
-        .chartYAxisLabel { metric }
+        .chartYAxisLabel { metric.foregroundStyle(SemanticColor.secondaryInk) }
         .frame(height: 210)
         .onChange(of: graphs.period) { position = nil }
     }
@@ -86,10 +89,10 @@ struct ReviewHistorySection: View {
         ForEach(days.indices, id: \.self) { index in
             let day = days[index]
             LineMark(x: .value("Day", Double(day.offset)), y: .value(metric, chartValue(totals[index])))
-                .foregroundStyle(theme.accent)
+                .foregroundStyle(.primary)
                 .accessibilityHidden(true)
             PointMark(x: .value("Day", Double(day.offset)), y: .value(metric, chartValue(totals[index])))
-                .foregroundStyle(theme.accent)
+                .foregroundStyle(.primary)
                 .accessibilityLabel(relativeDay(day.offset))
                 .accessibilityValue(valueText(totals[index]))
         }

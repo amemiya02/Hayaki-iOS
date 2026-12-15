@@ -66,23 +66,58 @@ struct DeckListModelTests {
         }
     }
 
-    @Test("A collection without cards counts as empty, so the first screen can offer an import")
-    func emptyUntilCardsArrive() async throws {
+    @Test("The list has one row per deck: child decks follow an expanded parent, one level deeper, and hide under a collapsed one")
+    func rowsFollowExpansion() async throws {
         try await withTemporaryCollection { store in
+            let kanji = try await store.addDeck(named: "Languages::Japanese::Kanji")
+            try await store.addDeck(named: "Geography")
+            try await store.addBasicNotes(count: 1, toDeck: kanji)
+            let languages = try await store.deckID(named: "Languages")
+            let japanese = try await store.deckID(named: "Languages::Japanese")
+
             let model = DeckListModel(store: store)
             await model.refresh()
-            #expect(model.hasNoCards)
+            try await model.setCollapsed(false, deck: languages)
+            try await model.setCollapsed(false, deck: japanese)
+            #expect(model.rows.map { "\($0.depth) \($0.deck.name)" } == [
+                "0 Geography", "0 Languages", "1 Japanese", "2 Kanji",
+            ])
 
-            // Decks alone do not make it a collection to study.
-            try await store.addDeck(named: "Spanish")
+            try await model.setCollapsed(true, deck: languages)
+            #expect(model.rows.map(\.deck.name) == ["Geography", "Languages"])
             await model.refresh()
-            #expect(model.hasNoCards)
+            #expect(model.rows.map(\.deck.name) == ["Geography", "Languages"])
+        }
+    }
 
+    @Test("Only an empty Default deck means no decks; any deck of the learner's, or a card in Default, does not")
+    func noDecks() async throws {
+        try await withTemporaryCollection { store in
+            let model = DeckListModel(store: store)
+            // Not known yet, so no welcome flashes up while decks load.
+            #expect(!model.hasNoDecks)
+            await model.refresh()
+            #expect(model.hasNoDecks)
+
+            let spanish = try await store.addDeck(named: "Spanish")
+            await model.refresh()
+            #expect(!model.hasNoDecks)
+
+            // Deleting the last deck brings the welcome back.
+            try await store.modify(.removeDecks(.with { $0.dids = [spanish] }))
+            await model.refresh()
+            #expect(model.hasNoDecks)
+
+            try await store.addDeck(named: "Default::Inside")
+            await model.refresh()
+            #expect(!model.hasNoDecks)
+        }
+        try await withTemporaryCollection { store in
             // Suspended cards still count: they are the learner's cards.
-            let spanish = try await store.deckID(named: "Spanish")
-            try await store.suspend(store.addBasicNotes(count: 1, toDeck: spanish))
+            try await store.suspend(store.addBasicNotes(count: 1, toDeck: store.deckID(named: "Default")))
+            let model = DeckListModel(store: store)
             await model.refresh()
-            #expect(!model.hasNoCards)
+            #expect(!model.hasNoDecks)
         }
     }
 
@@ -96,7 +131,7 @@ struct DeckListModelTests {
 
             try await store.importFixture(.basicDeck)
             try await eventually("the imported decks shown") {
-                model.outline.first?.hasPrefix("Languages:") == true && !model.hasNoCards
+                model.outline.first?.hasPrefix("Languages:") == true
             }
 
             try await store.importFixture(.collection)

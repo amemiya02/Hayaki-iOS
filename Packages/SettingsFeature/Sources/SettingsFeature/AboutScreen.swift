@@ -21,12 +21,12 @@ struct AboutScreen: View {
         List {
             Section {
                 LabeledContent {
-                    Text(verbatim: bundleValue("CFBundleShortVersionString"))
+                    Text(verbatim: Self.bundleValue("CFBundleShortVersionString"))
                 } label: {
                     Text("App Version", bundle: .module)
                 }
                 LabeledContent {
-                    Text(verbatim: bundleValue("CFBundleVersion"))
+                    Text(verbatim: Self.bundleValue("CFBundleVersion"))
                 } label: {
                     Text("Build", bundle: .module)
                 }
@@ -106,7 +106,7 @@ struct AboutScreen: View {
     }
 
     private func copyDiagnostics() {
-        let app = "\(bundleValue("CFBundleShortVersionString")) (\(bundleValue("CFBundleVersion")))"
+        let app = "\(Self.bundleValue("CFBundleShortVersionString")) (\(Self.bundleValue("CFBundleVersion")))"
         var details = ["Hayaki \(app)", "Anki Core \(CoreClient.embeddedVersion)"]
         if let info = Self.buildInfo {
             details.append("FSRS \(info.fsrsVersion)")
@@ -139,7 +139,9 @@ struct AboutScreen: View {
         }
     }
 
-    private func bundleValue(_ key: String) -> String {
+    static var appVersion: String { bundleValue("CFBundleShortVersionString") }
+
+    private static func bundleValue(_ key: String) -> String {
         Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "—"
     }
 }

@@ -11,7 +11,7 @@
     {play: "q:0"}       a tap on a replay button
     {typed: "…"}        the text typed into a typed-answer field, as it changes
     {submit: true}      Return pressed in that field
-    {rendered: token}   the requested side's HTML is installed
+    {rendered: token}   the requested side is drawn and visible
   The classes on <html> and <body> follow desktop Anki's reviewer, so card
   styling written for Anki applies here too: <body class="card card1"> and,
   in dark mode, "nightMode night_mode" on <body> and "night-mode" on <html>.
@@ -379,7 +379,6 @@
         qa.classList.add("hayaki-preparing-side");
         qa.classList.toggle("hayaki-answer-side", side.isAnswer);
         qa.innerHTML = side.html;
-        post({ rendered: token });
         window.hayakiTemplate?.begin(token);
         runScripts(qa);
         if (hasMaths) {
@@ -398,6 +397,9 @@
         }
         qa.classList.remove("hayaki-preparing-side");
         qa.style.opacity = "1";
+        // Only now can the learner read the side, so only now may the study
+        // screen offer Show Answer.
+        post({ rendered: token });
         const typeans = document.querySelector("input#typeans");
         if (typeans) {
             typeans.addEventListener("input", function () {

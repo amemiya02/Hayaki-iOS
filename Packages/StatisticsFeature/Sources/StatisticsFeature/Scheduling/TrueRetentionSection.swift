@@ -1,3 +1,4 @@
+import HayakiAppearance
 import SwiftUI
 
 struct TrueRetentionSection: View {
@@ -23,7 +24,7 @@ struct TrueRetentionSection: View {
                 DisclosureGroup {
                     Text("True retention measures correct answers on cards with review intervals of at least one day.", bundle: .module)
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SemanticColor.secondaryInk)
                 } label: {
                     Text("About True Retention", bundle: .module)
                 }

@@ -1,9 +1,43 @@
 import Foundation
 
-/// Search terms for the feature screens linked from More.
+/// The groups of More, in order. The search field filters every row with
+/// them, and a group without rows left is not shown.
+enum SettingsGroup: CaseIterable {
+    /// The account card, which leads to both of its topics.
+    case account
+    case study, collection, app, help
+
+    var topics: [SettingsTopic] {
+        switch self {
+        case .account: return [.profiles, .sync]
+        case .study: return [.reviewer, .reminders, .noteTypes]
+        case .collection: return [.importing, .exporting, .backups, .storage, .transfer]
+        case .app: return [.appearance, .accessibility, .general, .advanced]
+        case .help:
+            #if DEBUG
+            return [.help, .about, .developer]
+            #else
+            return [.help, .about]
+            #endif
+        }
+    }
+
+    /// The groups and rows a search leaves; all of them without one.
+    static func matching(_ query: String, locale: Locale) -> [(group: SettingsGroup, topics: [SettingsTopic])] {
+        allCases.compactMap { group in
+            let topics = group.topics.filter { $0.matches(query, locale: locale) }
+            return topics.isEmpty ? nil : (group, topics)
+        }
+    }
+}
+
+/// A row of More, with the search terms for what its screen holds.
 enum SettingsTopic: CaseIterable {
-    case profiles, general, appearance, accessibility, reviewer, sync, reminders, backups
-    case storage, noteTypes, advanced, transfer, help, about
+    case profiles, sync
+    case reviewer, reminders, noteTypes
+    case importing, exporting, backups, storage, transfer
+    case appearance, accessibility, general, advanced
+    case help, about
     #if DEBUG
     case developer
     #endif
@@ -24,13 +58,15 @@ enum SettingsTopic: CaseIterable {
     private var searchKey: String {
         switch self {
         case .profiles: "Profiles switch profile rename delete"
-        case .general: "General language editing deck for new cards paste clipboard images PNG show media filenames in browse"
+        case .general: "General language editing deck for new cards paste clipboard images PNG show media filenames in browse first day of the week calendar statistics"
         case .appearance: "Appearance theme system light dark black night deck list background image wallpaper"
         case .accessibility: "Accessibility dynamic type voiceover browse font scaling text size animations"
         case .reviewer: "Reviewer studying controls gestures keyboard controller toolbar action tap timebox rollover start next day learn ahead zoom image answer size rating time hold double tap interval speech frame card"
         case .sync: "Sync AnkiWeb account server timeout media internet certificate network automatic one-way"
         case .reminders: "Daily Reminder Deck Review Reminders notifications schedule alerts permission"
         case .backups: "Backups retention automatic daily weekly monthly restore recovery"
+        case .importing: "Import deck collection package apkg colpkg text file CSV"
+        case .exporting: "Export deck collection package apkg colpkg text file share"
         case .storage: "Manage Space storage collection media check database delete unused"
         case .noteTypes: "Note Types fields card template layout"
         case .advanced: "Advanced script permissions security audio recording external links focus type in answer replace newlines HTML"

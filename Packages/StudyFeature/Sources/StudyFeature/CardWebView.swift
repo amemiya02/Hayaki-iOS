@@ -33,6 +33,11 @@ struct CardDisplay: Equatable, Encodable {
         self.presentation = presentation
     }
 
+    /// Which side of which showing of the card this is.
+    var side: ShownSide {
+        ShownSide(cardID: cardID, isAnswer: isAnswer, presentation: presentation)
+    }
+
     /// The page reads only these.
     private enum CodingKeys: String, CodingKey {
         case html, css, bodyClass, isAnswer
@@ -512,11 +517,11 @@ struct CardWebView: UIViewRepresentable {
             } else if message.name == Self.messageHandler,
                       let body = message.body as? [String: Any],
                       let token = body["rendered"] as? String {
-                guard token == templateToken else { return }
+                guard token == templateToken, let shown else { return }
                 renderDeadline?.cancel()
                 renderDeadline = nil
                 retries = 0
-                onEvent(.rendered)
+                onEvent(.rendered(shown))
             } else if let event = CardPageEvent(message: message.body) {
                 onEvent(event)
             }
@@ -545,7 +550,8 @@ struct CardHostFailure: View {
 
 /// What the learner does on the card host page.
 enum CardPageEvent: Equatable {
-    case rendered
+    /// The side is drawn and visible on the page.
+    case rendered(CardDisplay)
     case unavailable
     /// A tap on the card, not on a link or control.
     case tap

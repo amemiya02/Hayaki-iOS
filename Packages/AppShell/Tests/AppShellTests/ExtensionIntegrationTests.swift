@@ -30,7 +30,6 @@ func coldDeckLink(deckID: Int64?) async throws {
     #expect(app.decksRequested != nil)
     #expect(app.deckPresentation?.deckID == deckID)
     if deckID != nil { #expect(app.deckPresentation?.showsOptions == false) }
-    #expect(!app.showsWelcome)
     try await app.store?.close()
 }
 

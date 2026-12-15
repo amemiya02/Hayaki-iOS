@@ -65,6 +65,10 @@ public final class CardBrowserModel {
 
     /// The search in Anki's search syntax. Empty finds every card.
     public var searchText = ""
+    /// The searches the learner submitted, most recent first, offered while
+    /// the search field is empty. Kept for the profile across launches.
+    public internal(set) var recentSearches: [String] = []
+    @ObservationIgnored let savedRecentSearches: RecentSearches
     var filterSelection: (query: String, filters: [QuickFilter], builtQuery: String)?
 
     /// The order of the results. Change it with `setSort(_:)`.
@@ -110,6 +114,11 @@ public final class CardBrowserModel {
     @ObservationIgnored private var finishedSearch = 0
     @ObservationIgnored private var submittedSearch: String?
     @ObservationIgnored private var appearanceRevision: UInt64?
+    /// When the collection's next day begins, after which the rows' relative
+    /// due labels are a day off.
+    @ObservationIgnored private var nextStudyDay = Date.distantFuture
+    @ObservationIgnored var hasLoadedChoices = false
+    @ObservationIgnored var hasLoadedFlagNames = false
 
     /// The rows fetched so far, by card id (bounded LRU cache).
     private var rows: [Int64: CachedRow] = [:]
@@ -120,9 +129,25 @@ public final class CardBrowserModel {
     /// fetched are fetched again when next needed.
     public private(set) var generation = 0
 
+    /// Whether the listed cards come from more than one Card Template, so a
+    /// row names its card's template. Set once the fetched rows show two.
+    public private(set) var showsTemplateNames = false
+    @ObservationIgnored private var listedTemplates: Set<String> = []
+    @ObservationIgnored private var listedTemplatesSearch: (text: String, mode: Mode)?
+
     /// The pages of rows being fetched, so a page is fetched once even when
     /// many of its rows appear at the same time.
     @ObservationIgnored private var pagesLoading: Set<PageKey> = []
+    /// Earliest time a displayed `"in Xm"` learning due label ages by a minute.
+    @ObservationIgnored private var nextTimedLabelRefresh: Date?
+    /// How many calls of `run()` keep the list current.
+    @ObservationIgnored private var runs = 0
+    /// Refresh waiting for a study-day rollover or a timed learning due label.
+    @ObservationIgnored private var timedRefresh: Task<Void, Never>?
+
+    var nextLabelRefresh: Date {
+        min(nextStudyDay, nextTimedLabelRefresh ?? nextStudyDay)
+    }
 
     @ObservationIgnored let store: CollectionStore
 
@@ -137,8 +162,10 @@ public final class CardBrowserModel {
     /// still fetches only what is shown.
     public static let pageSize = 50
 
-    public init(store: CollectionStore) {
+    /// - Parameter defaults: Where the recent searches are kept.
+    public init(store: CollectionStore, defaults: UserDefaults = .standard) {
         self.store = store
+        savedRecentSearches = RecentSearches(folder: store.location.folder, defaults: defaults)
     }
 
     /// Runs the current search in the current sort order.
@@ -199,7 +226,9 @@ public final class CardBrowserModel {
             }
             let found = try await (mode == .cards ? store.core.searchCards(request) : store.core.searchNotes(request))
             let undo = try await store.core.getUndoStatus()
+            let timing = try await store.core.schedTimingToday()
             guard thisSearch == searchCount, !Task.isCancelled else { return }
+            nextStudyDay = Date(timeIntervalSince1970: TimeInterval(timing.nextDayAt))
             availableUndo = undo.undo.isEmpty ? nil : (undo.undo, undo.lastStep)
             sorts[mode] = order
             sort = order
@@ -217,12 +246,19 @@ public final class CardBrowserModel {
                 rowIndices = Dictionary(uniqueKeysWithValues: found.ids.enumerated().map { ($1, $0) })
             }
             if !selection.isEmpty { selection.formIntersection(found.ids) }
+            if listedTemplatesSearch.map({ $0.text != text || $0.mode != mode }) ?? true {
+                listedTemplatesSearch = (text, mode)
+                listedTemplates = []
+                if showsTemplateNames { showsTemplateNames = false }
+            }
             searchedText = text
             finishedSearch = thisSearch
             appearanceRevision = store.changeRevision
             rows.removeAll(keepingCapacity: true)
+            nextTimedLabelRefresh = nil
             generation += 1
             state = .loaded
+            scheduleTimedRefresh()
         } catch where error.kind == .searchError {
             guard thisSearch == searchCount, !Task.isCancelled else { return }
             rowIDs = []
@@ -372,16 +408,34 @@ public final class CardBrowserModel {
         let generation = generation
         let search = searchCount
         let columns = rowColumnIDs
+        let notesMode = mode == .notes
         guard !ids.isEmpty,
-              let fetched = try? await store.core.browserRows(ids: ids, columns: columns, notesMode: mode == .notes),
+              let fetched = try? await store.core.browserRows(ids: ids, columns: columns, notesMode: notesMode),
               generation == self.generation, search == searchCount else { return }
+        let labels = await dueLabels(for: ids, notesMode: notesMode)
+        guard generation == self.generation, search == searchCount else { return }
         rowAccessTick &+= 1
         let tick = rowAccessTick
         var updated = rows
+        var hasTimedLabel = false
         for id in ids {
             updated[id] = fetched[id].map {
-                CachedRow(row: CardRow(id: id, $0, columnIDs: columns), generation: generation, tick: tick)
+                var row = CardRow(id: id, $0, columnIDs: columns)
+                row.dueLabel = labels[id]
+                if case .inSeconds = row.dueLabel?.timing { hasTimedLabel = true }
+                return CachedRow(row: row, generation: generation, tick: tick)
             }
+        }
+        if hasTimedLabel {
+            let nextTick = Date.now.addingTimeInterval(60)
+            nextTimedLabelRefresh = min(nextTimedLabelRefresh ?? nextTick, nextTick)
+            scheduleTimedRefresh()
+        }
+        if !notesMode, !showsTemplateNames, let column = columns.firstIndex(of: CardRow.templateColumn) {
+            for row in fetched.values where column < row.cells.count {
+                listedTemplates.insert(row.cells[column].text)
+            }
+            if listedTemplates.count > 1 { showsTemplateNames = true }
         }
         if updated.count > Self.maxCachedRows {
             let excess = updated.count - Self.maxCachedRows
@@ -410,8 +464,18 @@ public final class CardBrowserModel {
     /// whenever the collection changes in a way that could alter it, until the
     /// calling task is cancelled. The browse screen runs this in its `.task`.
     public func run() async {
+        runs += 1
+        defer {
+            runs -= 1
+            if runs == 0 {
+                timedRefresh?.cancel()
+                timedRefresh = nil
+            }
+        }
         let changes = store.changes()
+        loadRecentSearches()
         await refreshOnAppearance()
+        scheduleTimedRefresh()
         for await change in changes where !change.isDisjoint(with: Self.relevantChanges) {
             guard !Task.isCancelled else { return }
             if change == .everything {
@@ -429,17 +493,38 @@ public final class CardBrowserModel {
         }
     }
 
-    func refreshOnAppearance() async {
+    private func scheduleTimedRefresh() {
+        timedRefresh?.cancel()
+        timedRefresh = nil
+        guard runs > 0, state == .loaded else { return }
+        let target = nextLabelRefresh
+        guard target < .distantFuture else { return }
+        timedRefresh = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(target.timeIntervalSinceNow, 1)))
+            guard !Task.isCancelled, let self, store.allowsNewProfileWork else { return }
+            await refreshResults()
+        }
+    }
+
+    func refreshOnAppearance(now: Date = .now) async {
+        guard !Task.isCancelled else { return }
         // SwiftUI restarts the view task on return to the tab. Keep the list and
-        // its fetched pages if the collection hasn't changed while away.
+        // its fetched pages if neither the collection nor its due labels aged
+        // while away.
         let revision = store.changeRevision
-        guard !Task.isCancelled, appearanceRevision != revision || finishedSearch != searchCount else { return }
+        let isStale = appearanceRevision != revision || finishedSearch != searchCount || now >= nextLabelRefresh
+        if isStale { await refreshResults() }
+        // The learner may have left last time before these were loaded.
+        if isStale || !hasLoadedChoices { await loadChoices() }
+        if isStale || !hasLoadedFlagNames { await loadFlagNames() }
+        if isStale, !Task.isCancelled, finishedSearch == searchCount { appearanceRevision = revision }
+    }
+
+    /// Refreshes the rows' relative due labels if the collection's next day
+    /// began or a learning due label aged while the app was in the background.
+    func refreshOnReturnToForeground(now: Date = .now) async {
+        guard now >= nextLabelRefresh else { return }
         await refreshResults()
-        guard !Task.isCancelled else { return }
-        await loadChoices()
-        guard !Task.isCancelled else { return }
-        await loadFlagNames()
-        if !Task.isCancelled, finishedSearch == searchCount { appearanceRevision = revision }
     }
 
     private struct CachedRow {

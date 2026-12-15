@@ -1,6 +1,6 @@
 # iOS UI/UX redesign
 
-Status: agreed design, not yet implemented. Decided in a design review on 2026-11-20. [ADR 0006](../adr/0006-ios-native-visual-design.md) records the rule behind it: Android parity covers what a learner can do, while the look follows iOS.
+Status: implemented (shipped by 0.4.2), and superseded in part by the [Ink & Signal redesign](ink-and-signal.md) (December 2026; see the [ADR 0006 amendment](../adr/0006-ios-native-visual-design.md#amendment-december-2026-ink--signal)). Where the two differ, Ink & Signal wins: signal colours (Color), SF Rounded (Typography), the bottom accessory, which now carries the Study action when no sync runs (Sync), the study screen's counts, progress bar and glass Rating buttons (Study screen), the green finish check (Finished screen), count pills (Decks screen), the streak (Statistics screen) and coloured settings icons (Other screens). Decided in a design review on 2026-11-20. [ADR 0006](../adr/0006-ios-native-visual-design.md) records the rule behind it: Android parity covers what a learner can do, while the look follows iOS.
 
 Current-state screenshots: [`docs/assets/ui-audit-2026-11/`](../assets/ui-audit-2026-11/).
 

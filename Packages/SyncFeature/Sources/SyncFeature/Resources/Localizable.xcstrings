@@ -1,6 +1,40 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Not signed in" : {
+      "comment" : "More, account card: sync is not set up.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログインしていません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未登录"
+          }
+        }
+      }
+    },
+    "Synced %@" : {
+      "comment" : "More, account card: when the collection last synced, as in \"Synced 2 min. ago\".",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に同期"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@同步"
+          }
+        }
+      }
+    },
     "Allow Sync on Metered Connections" : {
       "localizations" : {
         "ja" : {
@@ -317,22 +351,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示同步状态徽标"
-          }
-        }
-      }
-    },
-    "Signed Out" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未ログイン"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未登录"
           }
         }
       }

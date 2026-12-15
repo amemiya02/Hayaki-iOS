@@ -27,8 +27,6 @@ public final class AppModel {
     /// Importing packages into the open collection, once it is ready.
     public private(set) var packageImport: PackageImportModel?
     public private(set) var textImport: TextImportModel?
-    /// Whether the learner should choose how to start the empty collection.
-    public private(set) var showsWelcome = false
 
     struct LinkRequest: Identifiable, Equatable {
         let id = UUID()
@@ -60,7 +58,6 @@ public final class AppModel {
     @ObservationIgnored private let preferences: UserDefaults
     @ObservationIgnored private let accountStorage: @Sendable (UUID?) -> any SyncAccountStorage
     @ObservationIgnored private var isOpening = false
-    private static let welcomeCompletedKey = "hayakiWelcomeCompleted"
     private static let profilesKey = "hayakiProfiles"
     private struct ImportRequest {
         let profileID: UUID
@@ -151,8 +148,7 @@ public final class AppModel {
         defer { isOpening = false }
         do {
             let (store, folder) = try await openCollection(for: activeProfile, recordRecovery: true)
-            let welcome = await shouldShowWelcome(for: activeProfile, in: store)
-            showCollection(store, backupFolder: folder, welcome: welcome)
+            showCollection(store, backupFolder: folder)
             await routeWaitingImport()
             for id in pendingProfileDeletions {
                 try? await finishDeletingProfile(id)
@@ -211,7 +207,6 @@ public final class AppModel {
             }
             try storage.remove()
         }.value
-        preferences.removeObject(forKey: welcomeCompletedKey(for: id))
         SyncModel.removePolicy(in: preferences, profileID: profileID)
         try saveProfiles(profiles, active: activeProfile, pendingDeletions: pendingProfileDeletions.subtracting([id]))
     }
@@ -232,10 +227,8 @@ public final class AppModel {
 
         let next: CollectionStore
         let folder: URL
-        let welcome: Bool
         do {
             (next, folder) = try await openCollection(for: target)
-            welcome = await shouldShowWelcome(for: target, in: next)
             do {
                 try await previous.close()
             } catch {
@@ -263,7 +256,7 @@ public final class AppModel {
         decksRequested = nil
         deckPresentation = nil
         activeProfile = target
-        showCollection(next, backupFolder: folder, welcome: welcome)
+        showCollection(next, backupFolder: folder)
         switchDestination = nil
         await routeWaitingImport()
     }
@@ -310,35 +303,18 @@ public final class AppModel {
         return (store, backups)
     }
 
-    private func shouldShowWelcome(for profile: CollectionProfile, in store: CollectionStore) async -> Bool {
-        let key = welcomeCompletedKey(for: profile.id)
-        guard !preferences.bool(forKey: key) else { return false }
-        // Existing collections with cards or user-created decks skip Welcome.
-        let names = try? await store.core.getDeckNames(.with {
-            $0.skipEmptyDefault = true
-            $0.includeFiltered = true
-        })
-        if names?.entries.isEmpty == false { preferences.set(true, forKey: key) }
-        return names?.entries.isEmpty == true
-    }
-
-    private func showCollection(_ store: CollectionStore, backupFolder: URL, welcome: Bool) {
+    private func showCollection(_ store: CollectionStore, backupFolder: URL) {
         let importer = PackageImportModel(store: store, backupFolder: backupFolder)
         let profileID = activeProfile.usesLegacyStorage ? nil : activeProfile.id
         sync = SyncModel(
             store: store,
             storage: accountStorage(profileID),
             preferences: preferences,
-            profileID: profileID,
-            onCollectionDownloaded: { [weak self] in
-                guard let self, self.store === store, self.showsWelcome else { return }
-                self.completeWelcome()
-            }
+            profileID: profileID
         )
         backups = BackupModel(store: store, folder: backupFolder, importer: importer)
         packageImport = importer
         textImport = TextImportModel(store: store)
-        showsWelcome = welcome
         state = .ready(store)
     }
 
@@ -353,7 +329,6 @@ public final class AppModel {
                     try await switchProfile(to: profileID)
                 }
                 guard request == waitingDeckLink else { continue }
-                completeWelcome()
                 if case .deck(_, let id, let action) = request.link {
                     deckPresentation = DeckPresentation(deckID: id, showsOptions: action == .options)
                 } else {
@@ -408,16 +383,6 @@ public final class AppModel {
             isOpening = false
             state = .failed(message: error.localizedDescription)
         }
-    }
-
-    /// Continues to Decks and remembers the choice on the next launch.
-    public func completeWelcome() {
-        preferences.set(true, forKey: welcomeCompletedKey(for: activeProfile.id))
-        showsWelcome = false
-    }
-
-    private func welcomeCompletedKey(for id: UUID) -> String {
-        id == CollectionProfile.legacyID ? Self.welcomeCompletedKey : "\(Self.welcomeCompletedKey).\(id.uuidString)"
     }
 
     /// Routes an import file into the profile being opened, or the active profile.

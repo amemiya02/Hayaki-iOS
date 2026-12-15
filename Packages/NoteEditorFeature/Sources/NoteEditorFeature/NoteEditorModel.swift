@@ -18,6 +18,12 @@ public struct AddedNote: Equatable, Sendable {
     public let noteID: Int64
     /// How many cards its note type made from it.
     public let cardCount: Int
+    /// The full name of the deck its cards went into.
+    public let deckName: String
+    /// The core's undo step that removes the note again, if it has one.
+    let undoStep: UInt32?
+
+    public var canUndo: Bool { undoStep != nil }
 }
 
 /// Why the core's check refuses a note.
@@ -36,6 +42,14 @@ public enum AddWarning: Equatable, Sendable {
     case duplicate
     /// A cloze note without any cloze deletion.
     case noClozeDeletions
+}
+
+/// Text the editor keeps aside until the learner restores or discards it.
+public enum KeptText: Equatable, Sendable {
+    /// Of an added note that was undone after the editor had moved on.
+    case removedNote
+    /// Of the draft that restoring a kept text replaced.
+    case replacedDraft
 }
 
 public enum AddOutcome: Equatable, Sendable {
@@ -90,6 +104,12 @@ public final class NoteEditorModel {
     public var occlusionImageData: Data? { pendingOcclusionImage?.data ?? existingOcclusionImage }
     public private(set) var occludesInactiveMasks = false
     public private(set) var occlusionMasks: [ImageOcclusionMask] = []
+    /// What the learner had written when the last note was added, to give it
+    /// back if they undo.
+    @ObservationIgnored private var lastAdded: (noteID: Int64, draft: Draft)?
+    private var keptDrafts: [(kind: KeptText, draft: Draft)] = []
+    /// The kept text offered to the learner: the one put aside last.
+    public var keptText: KeptText? { keptDrafts.last?.kind }
     public var isImageOcclusion: Bool { occlusionFields != nil }
 
     public init(store: CollectionStore, editingNoteID: Int64? = nil, homeDeckID: Int64? = nil) {
@@ -113,6 +133,28 @@ public final class NoteEditorModel {
 
     public var notetypeName: String? { notetype.name.isEmpty ? nil : notetype.name }
     public var deckName: String? { decks.first { $0.id == deckID }?.name }
+
+    /// Whether the first field has text or media, without which the core
+    /// refuses a note. For an image occlusion note that field is its masks.
+    public var firstFieldHasContent: Bool {
+        if isImageOcclusion { return occlusionMasks.contains { $0.ordinal > 0 } }
+        guard let field = fields.first else { return false }
+        return !field.images.isEmpty || !field.sounds.isEmpty
+            || !field.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// The cards this note makes, by name: the note type's card templates,
+    /// or one for each cloze number the fields use so far.
+    public var cardNames: [String] {
+        guard isCloze else { return notetype.templates.map(\.name) }
+        // A deletion may belong to several cards: {{c1,2::text}}.
+        let numbers = fields.flatMap { field in
+            field.content.matches(of: /\{\{c([0-9,]+)::/).flatMap { match in
+                match.output.1.split(separator: ",").compactMap { Int($0) }
+            }
+        }
+        return Set(numbers.filter { $0 > 0 }).sorted().map { String(localized: "Card \($0)", bundle: .module) }
+    }
 
     /// Where the collection keeps a media file, to show an attached image.
     public func mediaFile(named name: String) -> URL {
@@ -438,6 +480,8 @@ public final class NoteEditorModel {
         guard let indexes = occlusionFields, let image = pendingOcclusionImage,
               occlusionMasks.contains(where: { $0.ordinal > 0 }) else { throw needsOcclusionMask }
         _ = try await currentTypeWithSameFields()
+        let typeID = notetypeID
+        let next = try await store.core.newNote(.with { $0.ntid = typeID })
         let name = try await store.core.addMediaFile(.with {
             $0.desiredName = image.fileName
             $0.data = image.data
@@ -451,8 +495,9 @@ public final class NoteEditorModel {
             $0.note = candidate
             $0.deckID = deckID
         }))
-        discardDraft()
-        return AddedNote(noteID: response.noteID, cardCount: Int(response.changes.count))
+        let added = await addedNote(response)
+        startNextNote(next)
+        return added
     }
 
     // MARK: Editing
@@ -753,20 +798,115 @@ public final class NoteEditorModel {
             case .warning(let warning): return .needsConfirmation(warning)
             }
             _ = try await currentTypeWithSameFields()
-            var next = try await store.core.newNote(.with { $0.ntid = candidate.notetypeID })
+            let next = try await store.core.newNote(.with { $0.ntid = candidate.notetypeID })
             let response = try await store.modify(.addNote(.with {
                 $0.note = candidate
                 $0.deckID = deckID
             }))
-            next.tags = candidate.tags
-            note = next
-            fields = fields.enumerated().map { index, field in
-                EditableField(name: field.name, storedContent: isSticky(index) ? candidate.fields[index] : "")
-            }
-            return .added(AddedNote(noteID: response.noteID, cardCount: Int(response.changes.count)))
+            let added = await addedNote(response)
+            startNextNote(next)
+            return .added(added)
         } catch {
             return .failed(message: error.message)
         }
+    }
+
+    /// Empties the editor for the next note, except for the tags and the
+    /// pinned fields.
+    private func startNextNote(_ next: Anki_Notes_Note) {
+        note = next
+        note.tags = tags
+        fields = fields.enumerated().map { index, field in
+            let isKept = isSticky(index) && showsEditor(forField: index)
+            return EditableField(name: field.name, storedContent: isKept ? field.content : "")
+        }
+        pendingOcclusionImage = nil
+        occlusionMasks = []
+        occludesInactiveMasks = false
+    }
+
+    /// Describes the note just added, with the undo step that removes it,
+    /// and keeps its draft.
+    private func addedNote(_ response: Anki_Notes_AddNoteResponse) async -> AddedNote {
+        lastAdded = (response.noteID, currentDraft)
+        let undo = try? await store.core.getUndoStatus()
+        return AddedNote(
+            noteID: response.noteID, cardCount: Int(response.changes.count), deckName: deckName ?? "",
+            undoStep: undo.flatMap { $0.undo.isEmpty ? nil : $0.lastStep }
+        )
+    }
+
+    /// Takes the added note out of the collection again through the core's
+    /// undo, unless something else has changed the collection since, and
+    /// gives the learner back what they wrote: in the editor if it is still
+    /// empty, else as `keptText`.
+    public func undoAdding(_ added: AddedNote) async throws(CoreError) {
+        guard let step = added.undoStep, try await store.undo(ifLastStep: step) else {
+            throw CoreError(kind: .undoEmpty, message: String(
+                localized: "The collection changed since the note was added. You can delete the note in Browse.", bundle: .module
+            ))
+        }
+        guard let last = lastAdded, last.noteID == added.noteID else { return }
+        lastAdded = nil
+        if last.draft.notetypeID == notetypeID, !hasChanges {
+            show(last.draft)
+        } else {
+            keptDrafts.append((.removedNote, last.draft))
+        }
+    }
+
+    /// Puts the kept text back in the editor, with its note type and deck. A
+    /// draft it replaces is kept in turn.
+    public func restoreKeptText() async throws(CoreError) {
+        guard let kept = keptDrafts.last?.draft else { return }
+        let replaced = currentDraft
+        // Tags carried over from the added note are not something to keep.
+        let replacesText = pendingOcclusionImage != nil || fields.contains(where: \.isEdited)
+            || (tags != note.tags && tags != kept.tags)
+        if kept.notetypeID != notetypeID { try await startNote(notetypeID: kept.notetypeID) }
+        keptDrafts.removeLast()
+        if replacesText { keptDrafts.append((.replacedDraft, replaced)) }
+        show(kept)
+        if decks.contains(where: { $0.id == kept.deckID }) { deckID = kept.deckID }
+    }
+
+    /// Forgets the text `keptText` offers.
+    public func discardKeptText() {
+        _ = keptDrafts.popLast()
+    }
+
+    /// Fills the editor, already at the draft's note type, with the draft.
+    private func show(_ draft: Draft) {
+        if draft.fields.map(\.name) == notetype.fields.map(\.name) {
+            fields = draft.fields
+        } else {
+            // The note type was changed since: fill its fields in order.
+            for (index, old) in draft.fields.enumerated() { setMarkup(old.content, ofField: index) }
+        }
+        tags = draft.tags
+        occlusionFields = draft.occlusionFields
+        pendingOcclusionImage = draft.image
+        occlusionMasks = draft.masks
+        occludesInactiveMasks = draft.occludesInactive
+    }
+
+    private var currentDraft: Draft {
+        Draft(
+            notetypeID: notetypeID, deckID: deckID, fields: fields, tags: tags, occlusionFields: occlusionFields,
+            image: pendingOcclusionImage, masks: occlusionMasks, occludesInactive: occludesInactiveMasks
+        )
+    }
+
+    /// What the editor holds for a note not added yet.
+    private struct Draft {
+        let notetypeID: Int64
+        let deckID: Int64
+        let fields: [EditableField]
+        let tags: [String]
+        let occlusionFields: Anki_ImageOcclusion_ImageOcclusionFieldIndexes?
+        let image: ImageMedia?
+        let masks: [ImageOcclusionMask]
+        let occludesInactive: Bool
     }
 
     private enum Validation {

@@ -1,4 +1,5 @@
 import Charts
+import HayakiAppearance
 import SwiftUI
 
 /// How a daily chart scrolls: a chart longer than `visibleDays` shows that
@@ -29,7 +30,7 @@ struct ChartCallout: View {
         VStack(alignment: .leading, spacing: 2) {
             title
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SemanticColor.secondaryInk)
             value
                 .font(.headline)
                 .monospacedDigit()
@@ -39,7 +40,7 @@ struct ChartCallout: View {
                     details[index].value.monospacedDigit()
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SemanticColor.secondaryInk)
             }
         }
         .padding(.horizontal, 10)

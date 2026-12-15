@@ -6,7 +6,6 @@ import SwiftUI
 /// count and share listed below it.
 struct CardCountsSection: View {
     let counts: CardCounts
-    @Environment(\.statisticsReportPeriod) private var reportPeriod
     @Binding var separateInactive: Bool
     @State private var angle: Int?
 
@@ -21,12 +20,9 @@ struct CardCountsSection: View {
 
     var body: some View {
         Section {
-            if reportPeriod == nil {
-                Toggle(isOn: $separateInactive) { Text("Separate Suspended and Buried Cards", bundle: .module) }
-            }
             if counts.isEmpty {
                 Text("There are no cards here yet.", bundle: .module)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SemanticColor.secondaryInk)
             } else {
                 chart
                 ForEach(shownRows) { entry in
@@ -41,7 +37,9 @@ struct CardCountsSection: View {
                     bundle: .module,
                     comment: "Card Counts card reading: all cards, and the share of mature cards."
                 )
-            )
+            ) {
+                Toggle(isOn: $separateInactive) { Text("Separate Suspended and Buried Cards", bundle: .module) }
+            }
         }
         .onChange(of: counts) { angle = nil }
     }
@@ -76,7 +74,7 @@ struct CardCountsSection: View {
                     }
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SemanticColor.secondaryInk)
             }
             .accessibilityHidden(true)
         }

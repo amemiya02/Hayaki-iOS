@@ -57,7 +57,7 @@ struct SyncPolicyTests {
                 store: local, storage: MemoryAccountStorage(),
                 network: { network }, now: { now }
             )
-            #expect(model.badge == .signedOut)
+            #expect(model.badge == nil)
             model.selectDestination(.selfHosted)
             model.serverAddress = server.address
             model.userName = "alice"

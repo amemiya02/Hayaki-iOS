@@ -1,6 +1,377 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ Options" : {
+      "comment" : "VoiceOver label of a chart's menu in Statistics: the chart's name, then Options.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のオプション"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@选项"
+          }
+        }
+      }
+    },
+    "%lld cards added" : {
+      "comment" : "Added card reading when less than one card was added a day: the cards added in the period.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card added"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards added"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld枚のカードを追加"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加了 %lld 张卡片"
+          }
+        }
+      }
+    },
+    "%lld cards due over the next %lld days" : {
+      "comment" : "Future Due card reading when less than one card is due a day: all the cards due, and the number of days ahead.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@cards@ due over the next %#@days@"
+          },
+          "substitutions" : {
+            "cards" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg card"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg cards"
+                    }
+                  }
+                }
+              }
+            },
+            "days" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg day"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg days"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今後%2$lld日間に%1$lld枚が期日"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未来 %2$lld 天共 %1$lld 张到期"
+          }
+        }
+      }
+    },
+    "%lld of %lld" : {
+      "comment" : "Today in Statistics, above \"Days studied\": the days with reviews, out of the last 30 days, as in \"18 of 30\".",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld日"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld 天"
+          }
+        }
+      }
+    },
+    "All Decks" : {
+      "comment" : "Statistics: the cards of every deck, the choice made until another is.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのデッキ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有牌组"
+          }
+        }
+      }
+    },
+    "Days studied" : {
+      "comment" : "Today in Statistics: under the number of days with reviews in the last 30 days.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "学習日数"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "学习天数"
+          }
+        }
+      }
+    },
+    "Deck Life" : {
+      "comment" : "Statistics period: the whole review history, Anki's \"deck life\".",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全期間"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部"
+          }
+        }
+      }
+    },
+    "Details" : {
+      "comment" : "Today in Statistics: opens the figures behind the tiles.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "详情"
+          }
+        }
+      }
+    },
+    "No cards due in this period" : {
+      "comment" : "Future Due card reading when nothing is due.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この期間に復習予定のカードはありません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此时段内没有到期卡片"
+          }
+        }
+      }
+    },
+    "Review" : {
+      "comment" : "Today in Statistics, By Kind: reviews of cards in review, as against learning, relearning and filtered.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復習"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复习"
+          }
+        }
+      }
+    },
+    "%lld days" : {
+      "comment" : "Review Intervals and Card Stability: a number of days, such as the median.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 日"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 天"
+          }
+        }
+      }
+    },
+    "Half of these cards are at %lld days or less" : {
+      "comment" : "Review Intervals and Card Stability card reading: the median in days.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Half of these cards are at %lld day or less"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Half of these cards are at %lld days or less"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "半数のカードが%lld日以下"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一半卡片不超过 %lld 天"
+          }
+        }
+      }
+    },
+    "About %lld cards due per day over the next %lld days" : {
+      "comment" : "Future Due card reading: the average number of cards due each day, and the number of days ahead.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About %#@cards@ due per day over the next %#@days@"
+          },
+          "substitutions" : {
+            "cards" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg card"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg cards"
+                    }
+                  }
+                }
+              }
+            },
+            "days" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg day"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg days"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今後%2$lld日間、1日あたり約%1$lld枚が期日"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未来 %2$lld 天平均每天约 %1$lld 张到期"
+          }
+        }
+      }
+    },
     "%@ (%@)" : {
       "comment" : "A number and its share of the whole: in the card counts list, a state's cards; in the ratings list, a rating's reviews. E.g. \"12 (40%)\".",
       "localizations" : {
@@ -31,23 +402,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@正确率"
-          }
-        }
-      }
-    },
-    "%@ learning, %@ review, %@ relearning, %@ filtered" : {
-      "comment" : "Today's summary: reviews of learning, review, relearning and filtered-deck cards.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "学習 %@、復習 %@、再学習 %@、フィルター %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "学习 %@，复习 %@，重新学习 %@，筛选 %@"
           }
         }
       }
@@ -738,7 +1092,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "学習画面"
+            "value" : "復習"
           }
         },
         "zh-Hans" : {
@@ -902,23 +1256,6 @@
         }
       }
     },
-    "Whole Collection" : {
-      "comment" : "Choice in the statistics deck picker: every deck together.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コレクション全体"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整个集合"
-          }
-        }
-      }
-    },
     "Young" : {
       "comment" : "Card state: in review with an interval under 21 days.",
       "localizations" : {
@@ -948,22 +1285,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ / %@"
-          }
-        }
-      }
-    },
-    "%@ days" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 日"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 天"
           }
         }
       }
@@ -2040,22 +2361,6 @@
         }
       }
     },
-    "There are no cards due in this period." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この期間に復習予定のカードはありません。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此时段内没有到期卡片。"
-          }
-        }
-      }
-    },
     "There are no cards in this range." : {
       "localizations" : {
         "ja" : {
@@ -2169,25 +2474,47 @@
         }
       }
     },
-    "%@ cards added, about %@ per day" : {
+    "%lld cards added, about %lld per day" : {
       "comment" : "Added card reading: cards added in the period, and the average per day.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ cards added, about %2$@ per day"
+            "state" : "translated",
+            "value" : "%#@cards@ added, about %2$lld per day"
+          },
+          "substitutions" : {
+            "cards" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg card"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg cards"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@枚のカードを追加、1日あたり約%2$@枚"
+            "value" : "%1$lld枚のカードを追加、1日あたり約%2$lld枚"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新增 %1$@ 张卡片，平均每天约 %2$@ 张"
+            "value" : "新增 %1$lld 张卡片，平均每天约 %2$lld 张"
           }
         }
       }
@@ -2255,46 +2582,6 @@
         }
       }
     },
-    "%@+" : {
-      "comment" : "A streak at least this many days long, e.g. \"31+\".",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@+"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@+"
-          }
-        }
-      }
-    },
-    "About %@ cards due per day over the next %@ days" : {
-      "comment" : "Future Due card reading: the average number of cards due each day, and the number of days ahead.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "About %1$@ cards due per day over the next %2$@ days"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今後%2$@日間、1日あたり約%1$@枚が期日"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未来 %2$@ 天平均每天约 %1$@ 张到期"
-          }
-        }
-      }
-    },
     "Average retrievability is %@" : {
       "comment" : "Card Retrievability card reading: the average chance of recalling a card.",
       "localizations" : {
@@ -2308,23 +2595,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "平均可提取性为 %@"
-          }
-        }
-      }
-    },
-    "days" : {
-      "comment" : "Unit after the number of days in the study streak.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "日"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "天"
           }
         }
       }
@@ -2346,23 +2616,6 @@
         }
       }
     },
-    "Half of these cards are at %@ days or less" : {
-      "comment" : "Review Intervals and Card Stability card reading: the median in days.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "半数のカードが%@日以下"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一半卡片不超过 %@ 天"
-          }
-        }
-      }
-    },
     "min" : {
       "comment" : "Unit after a number of minutes in the Today card.",
       "localizations" : {
@@ -2376,23 +2629,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分钟"
-          }
-        }
-      }
-    },
-    "Streak" : {
-      "comment" : "Today card: the number of days in a row with reviews.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "連続日数"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "连续天数"
           }
         }
       }

@@ -238,6 +238,182 @@ struct AddNoteTests {
         }
     }
 
+    @Test("The cards are named after the note type's templates, or after the cloze numbers in use")
+    func cardNames() async throws {
+        try await withTemporaryCollection { store in
+            let model = NoteEditorModel(store: store)
+            await model.load()
+            #expect(model.cardNames == ["Card 1"])
+
+            await model.selectNotetype(named: "Basic (and reversed card)")
+            #expect(model.cardNames == ["Card 1", "Card 2"])
+
+            await model.selectNotetype(named: "Cloze")
+            #expect(model.cardNames.isEmpty)
+            model.setText("{{c3::Lima}} and {{c1::Quito}}, {{c1,2::Cusco}}", ofField: 0)
+            #expect(model.cardNames == ["Card 1", "Card 2", "Card 3"])
+        }
+    }
+
+    @Test("A note can be added once its first field has text")
+    func firstFieldHasContent() async throws {
+        try await withTemporaryCollection { store in
+            let model = NoteEditorModel(store: store)
+            await model.load()
+            #expect(!model.firstFieldHasContent)
+
+            model.setText("to have", ofField: 1)
+            #expect(!model.firstFieldHasContent)
+            model.setText("  \n", ofField: 0)
+            #expect(!model.firstFieldHasContent)
+            model.setText("tener", ofField: 0)
+            #expect(model.firstFieldHasContent)
+
+            model.setText("", ofField: 0)
+            let gif = try #require(Data(base64Encoded: "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"))
+            try await model.attachImage(gif, toField: 0)
+            #expect(model.firstFieldHasContent, "An image alone is enough")
+        }
+    }
+
+    @Test("Undo takes the added note out again and gives back its text, with pinned fields kept")
+    func undoAdding() async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            let model = NoteEditorModel(store: store)
+            await model.load()
+            model.selectDeck(spanish)
+            try await model.setSticky(true, ofField: 1)
+            model.setText("tener", ofField: 0)
+            model.setText("to have", ofField: 1)
+            model.addTags("verbs")
+
+            let added = try #require(await model.add().addedNote)
+            #expect(added.deckName == "Spanish")
+            #expect(added.canUndo)
+            #expect(model.fields.map(\.text) == ["", "to have"])
+            #expect(try await store.noteCount() == 1)
+
+            try await model.undoAdding(added)
+
+            #expect(try await store.noteCount() == 0)
+            #expect(model.fields.map(\.text) == ["tener", "to have"])
+            #expect(model.tags == ["verbs"])
+        }
+    }
+
+    @Test("Undo leaves what has been typed since alone")
+    func undoKeepsNewDraft() async throws {
+        try await withTemporaryCollection { store in
+            let model = NoteEditorModel(store: store)
+            await model.load()
+            model.setText("tener", ofField: 0)
+            let added = try #require(await model.add().addedNote)
+            model.setText("hacer", ofField: 0)
+
+            try await model.undoAdding(added)
+
+            #expect(try await store.noteCount() == 0)
+            #expect(model.fields[0].text == "hacer")
+        }
+    }
+
+    @Test("Undo keeps the removed note's text to restore, and restoring keeps what it replaces")
+    func undoKeepsRemovedText() async throws {
+        try await withTemporaryCollection { store in
+            let model = NoteEditorModel(store: store)
+            await model.load()
+            model.setText("tener", ofField: 0)
+            model.setText("to have", ofField: 1)
+            model.addTags("verbs")
+            let added = try #require(await model.add().addedNote)
+            model.setText("hacer", ofField: 0)
+            try await model.undoAdding(added)
+            #expect(model.keptText == .removedNote)
+
+            try await model.restoreKeptText()
+            #expect(model.fields.map(\.text) == ["tener", "to have"])
+            #expect(model.tags == ["verbs"])
+            #expect(model.keptText == .replacedDraft)
+
+            try await model.restoreKeptText()
+            #expect(model.fields.map(\.text) == ["hacer", ""])
+            #expect(model.keptText == .replacedDraft)
+
+            model.discardKeptText()
+            #expect(model.keptText == nil)
+            #expect(model.fields[0].text == "hacer")
+        }
+    }
+
+    @Test("After the note type changed, undo keeps the removed note to restore with its own type and deck")
+    func undoAfterChangingNoteType() async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            let model = NoteEditorModel(store: store)
+            await model.load()
+            model.selectDeck(spanish)
+            model.setText("tener", ofField: 0)
+            model.setText("to have", ofField: 1)
+            model.addTags("verbs")
+            let added = try #require(await model.add().addedNote)
+            await model.selectNotetype(named: "Cloze")
+            model.selectDeck(1)
+
+            try await model.undoAdding(added)
+            #expect(try await store.noteCount() == 0)
+            #expect(model.notetypeName == "Cloze")
+            #expect(model.keptText == .removedNote)
+
+            try await model.restoreKeptText()
+            #expect(model.notetypeName == "Basic")
+            #expect(model.deckName == "Spanish")
+            #expect(model.fields.map(\.text) == ["tener", "to have"])
+            #expect(model.tags == ["verbs"])
+            #expect(model.keptText == nil, "Nothing had been typed to keep")
+
+            let again = try #require(await model.add().addedNote)
+            let note = try await store.core.getNote(.with { $0.nid = again.noteID })
+            #expect(note.fields == ["tener", "to have"])
+        }
+    }
+
+    @Test("Each note undone keeps its own text, the latest offered first")
+    func undoTwiceKeepsBothTexts() async throws {
+        try await withTemporaryCollection { store in
+            let model = NoteEditorModel(store: store)
+            await model.load()
+            for (word, next) in [("uno", "dos"), ("dos", "tres")] {
+                model.setText(word, ofField: 0)
+                let added = try #require(await model.add().addedNote)
+                model.setText(next, ofField: 0)
+                try await model.undoAdding(added)
+            }
+            model.setText("", ofField: 0)
+            try await model.restoreKeptText()
+            #expect(model.fields[0].text == "dos")
+            model.setText("", ofField: 0)
+            try await model.restoreKeptText()
+            #expect(model.fields[0].text == "uno")
+            #expect(model.keptText == nil)
+        }
+    }
+
+    @Test("Undo is refused once something else has changed the collection")
+    func undoAfterAnotherChange() async throws {
+        try await withTemporaryCollection { store in
+            let model = NoteEditorModel(store: store)
+            await model.load()
+            model.setText("tener", ofField: 0)
+            let added = try #require(await model.add().addedNote)
+            _ = try await store.addDeck(named: "Later")
+
+            await #expect(throws: CoreError.self) { try await model.undoAdding(added) }
+
+            #expect(try await store.noteCount() == 1)
+        }
+    }
+
     @Test("Tags are added (several at once, separated by spaces), not repeated, and can be removed")
     func tags() async throws {
         try await withTemporaryCollection { store in
@@ -323,6 +499,11 @@ extension NoteEditorModel {
 }
 
 extension AddOutcome {
+    var addedNote: AddedNote? {
+        guard case .added(let note) = self else { return nil }
+        return note
+    }
+
     var noteID: Int64 {
         if case .added(let note) = self { note.noteID } else { 0 }
     }

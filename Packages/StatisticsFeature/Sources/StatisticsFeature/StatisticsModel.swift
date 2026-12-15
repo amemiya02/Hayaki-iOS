@@ -39,7 +39,6 @@ public final class StatisticsModel {
     public var selection: Selection { Selection(scope: scope, period: period) }
 
     @ObservationIgnored private let store: CollectionStore
-    @ObservationIgnored private var selectCurrentDeckOnFirstLoad: Bool
     @ObservationIgnored private var loadedRevision: UInt64?
     @ObservationIgnored private var nextStudyDay = Date.distantPast
     @ObservationIgnored private var ongoingRefresh: (
@@ -51,9 +50,8 @@ public final class StatisticsModel {
     /// Changes after which the statistics or the deck choices may differ.
     private static let relevantChanges: CollectionChange = [.card, .deck, .config, .deckConfig, .studyQueues, .note, .tag, .notetype, .noteText]
 
-    public init(store: CollectionStore, selectCurrentDeckOnFirstLoad: Bool = false) {
+    public init(store: CollectionStore) {
         self.store = store
-        self.selectCurrentDeckOnFirstLoad = selectCurrentDeckOnFirstLoad
     }
 
     /// Updates just one graph option, preserving changes made by other clients.
@@ -63,11 +61,7 @@ public final class StatisticsModel {
         let write = Task { @MainActor [weak self, store] in
             await previous?.value
             do {
-                var current = try await store.core.getGraphPreferences()
-                change.apply(to: &current)
-                try await store.core.setGraphPreferences(current)
-                self?.preferences = StatisticsPreferences(current)
-                store.signal(.config)
+                self?.preferences = try await StatisticsPreferences.save(change, in: store)
             } catch {
                 self?.preferenceError = (error as? CoreError)?.message ?? error.localizedDescription
             }
@@ -110,13 +104,7 @@ public final class StatisticsModel {
                 .sorted { $0.fullName.split(separator: "::").lexicographicallyPrecedes($1.fullName.split(separator: "::")) }
 
             var scope = requested.scope
-            if selectCurrentDeckOnFirstLoad && scope == .collection,
-               let current = try? await store.core.getCurrentDeck(),
-               decks.contains(where: { $0.id == current.id }) {
-                scope = .deck(id: current.id)
-            }
             guard !Task.isCancelled, requested == selection else { return }
-            selectCurrentDeckOnFirstLoad = false
             self.decks = decks
 
             // A deck that no longer exists falls back to the whole collection.

@@ -21,3 +21,12 @@ extension CollectionStore {
         return session
     }
 }
+
+extension StudySessionModel {
+    /// Reports the shown side as drawn, as the card's web view does once the
+    /// side is visible.
+    @MainActor
+    func drawShownSide() {
+        if let side = shownSide { sideDidRender(side) }
+    }
+}

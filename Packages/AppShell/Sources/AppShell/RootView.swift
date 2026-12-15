@@ -228,25 +228,13 @@ private struct ReadyView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        Group {
-            if model.showsWelcome {
-                WelcomeScreen(sync: sync, onContinue: model.completeWelcome)
-            } else {
-                SectionsView(store: store, sync: sync, backups: backups, model: model)
-            }
-        }
+        SectionsView(store: store, sync: sync, backups: backups, model: model)
         .keepingDailyReminderCurrent(store: store, profileID: model.activeProfile.id)
         .modifier(ExtensionIntegration(store: store, profile: model.activeProfile, model: model))
         .packageImport(packageImport)
         .textImport(textImport)
-        .onChange(of: textImport.summary) { _, summary in
-            if let summary, summary.added > 0, model.showsWelcome { model.completeWelcome() }
-        }
         .onChange(of: packageImport.step) { _, step in
-            if case .finished = step {
-                backups.loadBackups()
-                if model.showsWelcome { model.completeWelcome() }
-            }
+            if case .finished = step { backups.loadBackups() }
         }
         .task(id: sync.network != nil) {
             guard scenePhase == .active, sync.network != nil else { return }

@@ -205,6 +205,74 @@ struct CardBrowserModelTests {
             #expect(model.generation > initialGeneration)
         }
     }
+
+    @Test("Returning to Browse after the collection's next day began refreshes the relative due labels")
+    func returningOnAnotherDay() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Spanish")
+            try await store.addBasicCard(front: "perro", back: "dog", inDeck: deck)
+            let model = CardBrowserModel(store: store)
+            await model.refreshOnAppearance()
+            let generation = model.generation
+            let nextDay = Date(timeIntervalSince1970: TimeInterval(try await store.core.schedTimingToday().nextDayAt))
+
+            await model.refreshOnAppearance(now: nextDay.addingTimeInterval(-1))
+            #expect(model.generation == generation)
+            await model.refreshOnAppearance(now: nextDay)
+            #expect(model.generation > generation)
+
+            // The same while Browse stays open and the app comes back.
+            let refreshed = model.generation
+            await model.refreshOnReturnToForeground(now: nextDay.addingTimeInterval(-1))
+            #expect(model.generation == refreshed)
+            await model.refreshOnReturnToForeground(now: nextDay)
+            #expect(model.generation > refreshed)
+        }
+    }
+
+    @Test("Returning to Browse after a minute refreshes timed learning due labels")
+    func returningRefreshesLearningLabels() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Spanish")
+            try await store.addBasicCard(front: "perro", back: "dog", inDeck: deck)
+            let cardID = try await store.answerNextCard(inDeck: deck, rating: .again)
+
+            let model = CardBrowserModel(store: store)
+            await model.refreshOnAppearance()
+            await model.loadRow(cardID)
+            let generation = model.generation
+            let loadedLabel = try #require(model.row(for: cardID)?.dueLabel)
+            if case .inSeconds = loadedLabel.timing {} else {
+                Issue.record("Expected timed learning due label, got \(loadedLabel)")
+            }
+
+            await model.refreshOnReturnToForeground(now: Date.now.addingTimeInterval(30))
+            #expect(model.generation == generation)
+            await model.refreshOnReturnToForeground(now: Date.now.addingTimeInterval(65))
+            #expect(model.generation > generation)
+        }
+    }
+
+    @Test("Leaving Browse before its menus loaded loads them on return")
+    func menusLoadOnReturn() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Spanish")
+            try await store.addBasicCard(front: "perro", back: "dog", inDeck: deck, tags: ["animals"])
+            let model = CardBrowserModel(store: store)
+            await model.saveFlagNames([.red: "Hard"])
+            let returned = CardBrowserModel(store: store)
+            // The cards were listed, then the screen's task was cancelled.
+            await returned.search()
+            let generation = returned.generation
+            #expect(returned.choices.decks.isEmpty)
+
+            await returned.refreshOnAppearance()
+            #expect(returned.choices.decks == ["Spanish"])
+            #expect(returned.choices.tags == ["animals"])
+            #expect(returned.flagNames[.red] == "Hard")
+            #expect(returned.generation == generation, "The listed cards are still current")
+        }
+    }
 }
 
 extension CardBrowserModelTests {

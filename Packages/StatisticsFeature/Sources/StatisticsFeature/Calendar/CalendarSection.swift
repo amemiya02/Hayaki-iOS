@@ -3,13 +3,13 @@ import HayakiAppearance
 import SwiftUI
 
 /// A year of review activity as a Swift Charts heat map: a column per week,
-/// a row per weekday, shaded in the theme accent by the number of reviews.
+/// a row per weekday, shaded in neutral ink by the number of reviews.
 struct CalendarSection: View {
     let graphs: StatisticsGraphs
     @Environment(\.statisticsReportPeriod) private var reportPeriod
-    @Environment(\.hayakiTheme) private var theme
     @Environment(\.locale) private var locale
-    @Binding var firstWeekday: StatisticsWeekday
+    /// Chosen in More → General.
+    let firstWeekday: StatisticsWeekday
     @State private var selectedYear: Int?
     @State private var selectedWeek: Double?
     @State private var selectedRow: Double?
@@ -40,6 +40,8 @@ struct CalendarSection: View {
                         selectedYear = year - 1
                     } label: {
                         Image(systemName: "chevron.left")
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(.rect)
                     }
                     .accessibilityLabel(Text("Previous Year", bundle: .module))
                     .disabled(year <= earliestYear)
@@ -50,30 +52,20 @@ struct CalendarSection: View {
                         selectedYear = year + 1
                     } label: {
                         Image(systemName: "chevron.right")
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(.rect)
                     }
                     .accessibilityLabel(Text("Next Year", bundle: .module))
                     .disabled(year >= latestYear)
                 }
                 .buttonStyle(.borderless)
-                LabeledContent {
-                    Picker(selection: $firstWeekday) {
-                        ForEach(StatisticsWeekday.allCases, id: \.self) { day in
-                            Text(calendar.weekdaySymbols[day.rawValue - 1]).tag(day)
-                        }
-                    } label: {
-                        Text("First Day of the Week", bundle: .module)
-                    }
-                    .labelsHidden()
-                } label: {
-                    Text("First Day of the Week", bundle: .module)
-                }
             }
 
             if hasActivity {
                 heatMap(map)
             } else {
                 Text("There are no reviews in this period.", bundle: .module)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SemanticColor.secondaryInk)
             }
         } header: {
             StatisticsCardHeader(
@@ -133,6 +125,7 @@ struct CalendarSection: View {
                    let start = monthStarts.first(where: { Double($0.week) == week }) {
                     AxisValueLabel(anchor: .topLeading) {
                         Text(start.date, format: .dateTime.month(.abbreviated))
+                            .foregroundStyle(SemanticColor.secondaryInk)
                     }
                 }
             }
@@ -142,6 +135,7 @@ struct CalendarSection: View {
                 if let position = value.as(Double.self) {
                     AxisValueLabel {
                         Text(calendar.shortWeekdaySymbols[(firstWeekday.rawValue - 1 + Int(6.5 - position)) % 7])
+                            .foregroundStyle(SemanticColor.secondaryInk)
                     }
                 }
             }
@@ -172,12 +166,12 @@ struct CalendarSection: View {
         )
     }
 
-    /// Days without reviews use the system's faint fill; others are the
-    /// accent, darker with more reviews.
+    /// Days without reviews use the system's faint fill; others are neutral
+    /// ink, darker with more reviews (the accent never colours a count).
     private func fill(count: Int, maxCount: Int) -> AnyShapeStyle {
         count == 0
             ? AnyShapeStyle(.fill.quaternary)
-            : AnyShapeStyle(theme.accent.opacity(0.3 + 0.7 * sqrt(Double(count) / Double(maxCount))))
+            : AnyShapeStyle(Color.primary.opacity(0.3 + 0.7 * sqrt(Double(count) / Double(maxCount))))
     }
 
     private func reviewCount(_ count: Int) -> Text {

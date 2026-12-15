@@ -2,7 +2,7 @@ import XCTest
 
 @MainActor
 final class WelcomeUITests: XCTestCase {
-    func testFreshCollectionOffersEntryPathsAndRemembersStartingEmpty() {
+    func testCollectionWithoutDecksOffersEveryWayToStartUntilADeckIsCreated() {
         continueAfterFailure = false
         let app = XCUIApplication()
         // English labels below, whatever the simulator's language.
@@ -10,34 +10,83 @@ final class WelcomeUITests: XCTestCase {
         app.launchEnvironment["HAYAKI_UI_TEST_EMPTY_COLLECTION"] = UUID().uuidString
         app.launch()
 
-        let startEmpty = app.buttons["Start Empty"]
-        XCTAssertTrue(startEmpty.waitForExistence(timeout: 30), "A fresh collection opens Welcome")
-        XCTAssertTrue(app.descendants(matching: .any)["shared-decks"].firstMatch.exists)
+        let sync = app.buttons["welcome-sync"]
+        XCTAssertTrue(sync.waitForExistence(timeout: 30), "A fresh collection opens Welcome")
+        XCTAssertEqual(sync.label, "Sync with AnkiWeb")
+        XCTAssertTrue(app.staticTexts["Welcome to Hayaki"].exists)
+        // It is the Decks tab, not a screen before the app.
+        XCTAssertTrue(app.tabBars.buttons["Decks"].isSelected)
+        XCTAssertFalse(app.buttons["study-action"].exists)
+        XCTAssertFalse(app.buttons["deck-sync"].exists)
+        attachScreen("Welcome")
 
-        app.buttons["Import a Package…"].tap()
+        app.buttons["welcome-import"].tap()
         app.cancelFilesPicker()
-        XCTAssertTrue(startEmpty.waitForExistence(timeout: 10))
+        XCTAssertTrue(sync.waitForExistence(timeout: 10))
 
         app.buttons["shared-decks"].tap()
         XCTAssertTrue(app.navigationBars["Get Shared Decks"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Import Downloaded Deck"].exists)
         app.buttons["Done"].tap()
-        XCTAssertTrue(startEmpty.waitForExistence(timeout: 10))
+        XCTAssertTrue(sync.waitForExistence(timeout: 10))
 
-        app.buttons["Set Up Sync"].tap()
-        XCTAssertTrue(app.navigationBars["Sync"].waitForExistence(timeout: 10))
-        app.navigationBars["Sync"].buttons.matching(NSPredicate(format: "label != %@", "Done")).firstMatch.tap()
-        XCTAssertTrue(startEmpty.waitForExistence(timeout: 10))
+        // Signing in to AnkiWeb, or to the learner's own server.
+        let syncBar = app.navigationBars["Sync"]
+        let address = app.textFields["server-address"]
+        sync.tap()
+        XCTAssertTrue(syncBar.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.secureTextFields["password"].waitForExistence(timeout: 10))
+        XCTAssertFalse(address.exists)
+        syncBar.buttons["Done"].tap()
+        XCTAssertTrue(syncBar.waitForNonExistence(timeout: 10))
 
-        startEmpty.tap()
-        XCTAssertTrue(app.staticTexts["No Cards Yet"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.descendants(matching: .any)["shared-decks"].firstMatch.exists)
-        XCTAssertTrue(app.buttons["Import a Package…"].firstMatch.exists)
-        XCTAssertTrue(app.buttons["New Deck"].firstMatch.exists)
+        let selfHosted = app.buttons["welcome-self-hosted"]
+        reveal(selfHosted, in: app)
+        selfHosted.tap()
+        XCTAssertTrue(syncBar.waitForExistence(timeout: 10))
+        XCTAssertTrue(address.waitForExistence(timeout: 10))
+        syncBar.buttons["Done"].tap()
+        XCTAssertTrue(syncBar.waitForNonExistence(timeout: 10))
 
+        let transfer = app.buttons["welcome-transfer"]
+        reveal(transfer, in: app)
+        transfer.tap()
+        let guide = app.navigationBars["Transfer Guide"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 10))
+        guide.buttons.firstMatch.tap()
+        XCTAssertTrue(sync.waitForExistence(timeout: 10))
+
+        // Still no decks, so the next launch offers the same.
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.staticTexts["No Cards Yet"].waitForExistence(timeout: 10))
-        XCTAssertFalse(startEmpty.exists)
+        XCTAssertTrue(sync.waitForExistence(timeout: 30))
+
+        let create = app.buttons["welcome-create-deck"]
+        reveal(create, in: app)
+        create.tap()
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        name.typeText("Spanish")
+        app.buttons["Create"].tap()
+
+        let deck = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spanish")).firstMatch
+        XCTAssertTrue(deck.waitForExistence(timeout: 15))
+        XCTAssertFalse(sync.exists)
+        XCTAssertTrue(app.navigationBars["Decks"].exists)
+        attachScreen("Decks after the first deck")
+    }
+
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10))
+        for _ in 0..<3 where !element.isHittable { app.swipeUp() }
+        XCTAssertTrue(element.isHittable)
+    }
+
+    private func attachScreen(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 }

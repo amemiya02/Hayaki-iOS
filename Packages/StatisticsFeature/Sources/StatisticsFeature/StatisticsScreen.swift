@@ -2,10 +2,12 @@ import CollectionStore
 import HayakiAppearance
 import SwiftUI
 
-/// Native statistics for the chosen deck, collection, or Anki search.
+/// Native statistics for every deck, one deck or an Anki search: what they
+/// cover, today, then the charts and the period they look back on.
 public struct StatisticsScreen: View {
     @State private var model: StatisticsModel
     @State private var draftSearch = ""
+    @FocusState private var searchFocused: Bool
     @State private var appliedSearch = ""
     @State private var report: StatisticsPDF?
     @State private var exportingReport = false
@@ -20,9 +22,7 @@ public struct StatisticsScreen: View {
     @Environment(\.hayakiTheme) private var theme
 
     public init(store: CollectionStore) {
-        let model = StatisticsModel(store: store, selectCurrentDeckOnFirstLoad: true)
-        model.period = .year
-        _model = State(initialValue: model)
+        _model = State(initialValue: StatisticsModel(store: store))
     }
 
     public var body: some View {
@@ -30,7 +30,7 @@ public struct StatisticsScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     errorBanners
-                    periodPicker
+                    scopeChip
                     if case .search = model.scope {
                         searchField
                     }
@@ -52,12 +52,9 @@ public struct StatisticsScreen: View {
             .scrollEdgeEffectStyle(.soft, for: .bottom)
             .hayakiBackground(.grouped)
             .navigationTitle(StatisticsSection.title)
-            .navigationSubtitle(scopeName)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        scopePicker
-                        Divider()
                         Button {
                             if let graphs = exportableGraphs { exportPDF(graphs) }
                         } label: {
@@ -92,7 +89,7 @@ public struct StatisticsScreen: View {
         .task(id: model.selection) { await model.run() }
     }
 
-    /// Problems that leave the statistics usable, above the period picker.
+    /// Problems that leave the statistics usable, above everything else.
     @ViewBuilder
     private var errorBanners: some View {
         if let reportError {
@@ -117,7 +114,7 @@ public struct StatisticsScreen: View {
         let scope: Text
         switch model.scope {
         case .collection:
-            scope = Text("Whole Collection", bundle: .module)
+            scope = Text("All Decks", bundle: .module)
         case .deck(let id):
             scope = Text(verbatim: model.decks.first { $0.id == id }?.displayName ?? "")
         case .search(let query):
@@ -131,31 +128,50 @@ public struct StatisticsScreen: View {
         }
     }
 
-    /// The deck, the whole collection or a custom search, chosen from the `⋯` menu.
-    private var scopePicker: some View {
-        Picker(selection: $model.scope) {
-            Text("Whole Collection", bundle: .module)
-                .tag(StatisticsScope.collection)
-            ForEach(model.decks) { deck in
-                Text(deck.displayName).tag(StatisticsScope.deck(id: deck.id))
+    /// What the statistics cover, and the menu that changes it: every deck,
+    /// one deck, or a search.
+    private var scopeChip: some View {
+        Menu {
+            Picker(selection: $model.scope) {
+                Text("All Decks", bundle: .module)
+                    .tag(StatisticsScope.collection)
+                Text("Custom Search", bundle: .module).tag(StatisticsScope.search(appliedSearch))
+                ForEach(model.decks) { deck in
+                    Text(deck.displayName).tag(StatisticsScope.deck(id: deck.id))
+                }
+            } label: {
+                Text("Deck or Search", bundle: .module, comment: "Statistics: chooses which cards the statistics cover.")
             }
-            Text("Custom Search", bundle: .module).tag(StatisticsScope.search(appliedSearch))
+            .pickerStyle(.inline)
         } label: {
-            Label {
-                Text("Deck or Search", bundle: .module, comment: "Statistics menu: chooses which cards the statistics cover.")
-            } icon: {
-                Image(systemName: "rectangle.stack")
+            HStack(spacing: 4) {
+                scopeName
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(SemanticColor.secondaryInk)
             }
+            .font(.subheadline)
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 36)
+            .background(theme.surface, in: .capsule)
+            .overlay { Capsule().strokeBorder(.separator, lineWidth: 0.5) }
+            // 44 points to tap.
+            .padding(.vertical, 4)
+            .contentShape(.rect)
         }
-        .pickerStyle(.menu)
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Deck or Search", bundle: .module))
+        .accessibilityValue(scopeName)
         .accessibilityIdentifier("statistics-scope")
     }
 
-    /// What the statistics cover, shown under the title.
     private var scopeName: Text {
         switch model.scope {
         case .collection:
-            Text("Whole Collection", bundle: .module)
+            Text("All Decks", bundle: .module)
         case .deck(let id):
             Text(verbatim: model.decks.first { $0.id == id }?.displayName ?? "")
         case .search(let query):
@@ -178,17 +194,23 @@ public struct StatisticsScreen: View {
     private var searchField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SemanticColor.secondaryInk)
                 .accessibilityHidden(true)
             TextField(text: $draftSearch, prompt: Text("Anki search expression", bundle: .module)) {
                 Text("Search", bundle: .module)
             }
+            .focused($searchFocused)
+            // Ready to type when "Custom Search" was just chosen.
+            .onAppear { searchFocused = appliedSearch.isEmpty }
             .autocorrectionDisabled()
             .onSubmit(applySearch)
+            .accessibilityIdentifier("statistics-search")
             Button(action: applySearch) {
                 Text("Apply Search", bundle: .module)
             }
             .buttonStyle(.borderless)
+            // The accent alone never marks a control: in dark mode it reads like ink.
+            .fontWeight(.semibold)
         }
         .padding(12)
         .background(theme.surface, in: .rect(cornerRadius: 20, style: .continuous))
@@ -208,6 +230,7 @@ public struct StatisticsScreen: View {
             }
         } description: {
             Text(message)
+                .foregroundStyle(SemanticColor.secondaryInk)
         } actions: {
             Button {
                 Task { await model.refresh() }
@@ -221,8 +244,9 @@ public struct StatisticsScreen: View {
     private func charts(_ graphs: StatisticsGraphs) -> some View {
         let today = graphs.today
         let cardCounts = graphs.cardCounts(separateInactive: model.preferences.separateInactive)
-        let reviews = graphs.reviewDays
-        if today.isEmpty && cardCounts.isEmpty && reviews.isEmpty && graphs.ratings.isEmpty {
+        if today.isEmpty && cardCounts.isEmpty && graphs.reviewDays.isEmpty && graphs.ratings.isEmpty {
+            // An earlier period may still have reviews, of cards since deleted.
+            periodPicker
             ContentUnavailableView {
                 Label {
                     Text("No Statistics Yet", bundle: .module)
@@ -230,19 +254,21 @@ public struct StatisticsScreen: View {
                     Image(systemName: StatisticsSection.systemImage)
                 }
             } description: {
-                switch model.scope {
-                case .collection:
-                    Text("Add cards and study them to see statistics here.", bundle: .module)
-                case .deck:
-                    Text("This deck has no cards and no reviews yet.", bundle: .module)
-                case .search:
-                    Text("No cards or reviews match this search.", bundle: .module)
+                Group {
+                    switch model.scope {
+                    case .collection:
+                        Text("Add cards and study them to see statistics here.", bundle: .module)
+                    case .deck:
+                        Text("This deck has no cards and no reviews yet.", bundle: .module)
+                    case .search:
+                        Text("No cards or reviews match this search.", bundle: .module)
+                    }
                 }
+                .foregroundStyle(SemanticColor.secondaryInk)
             }
         } else {
-            ForEach(sections: TodaySection(graphs: graphs)) { section in
-                StatisticsCard(section: section)
-            }
+            TodayOverview(graphs: graphs, tilesPerRow: isWide ? 4 : 2)
+            periodPicker
             LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
                 ForEach(sections: graphCards(graphs, cardCounts: cardCounts)) { section in
                     StatisticsCard(section: section)
@@ -255,7 +281,7 @@ public struct StatisticsScreen: View {
     @ViewBuilder
     private func graphCards(_ graphs: StatisticsGraphs, cardCounts: CardCounts) -> some View {
         ForecastSection(graphs: graphs, includeBacklog: preference(\.includeBacklog, StatisticsPreferences.Change.includeBacklog))
-        CalendarSection(graphs: graphs, firstWeekday: preference(\.firstWeekday, StatisticsPreferences.Change.firstWeekday))
+        CalendarSection(graphs: graphs, firstWeekday: model.preferences.firstWeekday)
         ReviewHistorySection(graphs: graphs)
         CardCountsSection(counts: cardCounts, separateInactive: preference(\.separateInactive, StatisticsPreferences.Change.separateInactive))
         ForEach(graphs.distributions, id: \.kind) { distribution in
@@ -300,7 +326,7 @@ private struct StatisticsPlaceholder: View {
                     .font(.headline)
                 Text(verbatim: "A short summary of the chart")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SemanticColor.secondaryInk)
                 RoundedRectangle(cornerRadius: 8)
                     .fill(.quaternary)
                     .frame(height: Self.chartHeights[index])

@@ -83,7 +83,7 @@ public struct CardPreviewView: View {
                 }
             }
         ) { event in
-            if event == .rendered {
+            if case .rendered = event {
                 cardHostUnavailable = false
             } else if event == .unavailable {
                 cardHostUnavailable = true

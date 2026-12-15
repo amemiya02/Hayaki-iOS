@@ -184,8 +184,8 @@ private struct BackgroundPreview: View {
                     HStack {
                         Capsule().fill(.primary.opacity(0.35)).frame(width: [72, 96, 56][index], height: 8)
                         Spacer()
-                        Capsule().fill(.blue.opacity(0.7)).frame(width: 20, height: 8)
-                        Capsule().fill(.green.opacity(0.7)).frame(width: 20, height: 8)
+                        Capsule().fill(SemanticColor.new.color.opacity(0.7)).frame(width: 20, height: 8)
+                        Capsule().fill(SemanticColor.due.color.opacity(0.7)).frame(width: 20, height: 8)
                     }
                     .padding(.horizontal, 12)
                     .frame(height: 30)

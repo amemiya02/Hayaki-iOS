@@ -245,7 +245,7 @@ struct NumberRow<Label: View>: View {
             TextField(text: $text, prompt: Text(value, format: .number)) { label }
                 .multilineTextAlignment(.trailing)
                 .accessibilityIdentifier(identifier, isEnabled: !identifier.isEmpty)
-                // Rounded readouts for limits, intervals and other numbers.
+                // Monospaced digits for limits, intervals and other numbers.
                 .hayakiNumeric()
                 // Room for four digits, leaving the rest to the label.
                 .frame(maxWidth: 80)

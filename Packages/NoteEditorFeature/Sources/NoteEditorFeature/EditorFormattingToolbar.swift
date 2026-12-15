@@ -94,6 +94,8 @@ enum EditorTextFormat {
 struct EditorFormattingToolbar: View {
     let layout: EditorToolbarLayout
     let isCloze: Bool
+    /// Whether a field has the focus; the bar shows only then.
+    let isEditingField: Bool
     let availableHeight: CGFloat
     let format: (EditorTextFormat) -> Void
     @AppStorage("noteEditorCustomFormats") private var storedButtons = Data()
@@ -104,26 +106,28 @@ struct EditorFormattingToolbar: View {
     @State private var suffix = ""
 
     var body: some View {
-        switch layout {
-        case .hidden:
-            EmptyView()
-        case .scroll, .stack:
-            // A floating glass capsule that rides above the keyboard (or the
-            // home indicator when a hardware keyboard is in use).
-            controls
-                .padding(.horizontal, 8)
-                .clipShape(shape)
-                .glassEffect(.regular.interactive(), in: shape)
-                .padding(.horizontal, 12)
-                .padding(.bottom, 8)
-                .alert(Text("Toolbar Button", bundle: .module), isPresented: $isEditingButton) {
-                    TextField(text: $buttonName) { Text("Label", bundle: .module) }
-                    TextField(text: $prefix) { Text("Before Text", bundle: .module) }
-                    TextField(text: $suffix) { Text("After Text", bundle: .module) }
-                    Button { saveButton() } label: { Text("Save", bundle: .module) }
-                        .disabled(buttonName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (prefix.isEmpty && suffix.isEmpty))
-                    Button(role: .cancel) {}
-                }
+        // The container stays while the bar is away, so the alert survives
+        // its text fields taking the focus from the note's.
+        VStack(spacing: 0) {
+            if layout != .hidden, isEditingField {
+                // A floating glass capsule that rides above the keyboard (or
+                // the home indicator when a hardware keyboard is in use).
+                controls
+                    .padding(.horizontal, 8)
+                    .clipShape(shape)
+                    .glassEffect(.regular.interactive(), in: shape)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+                    .transition(.opacity)
+            }
+        }
+        .alert(Text("Toolbar Button", bundle: .module), isPresented: $isEditingButton) {
+            TextField(text: $buttonName) { Text("Label", bundle: .module) }
+            TextField(text: $prefix) { Text("Before Text", bundle: .module) }
+            TextField(text: $suffix) { Text("After Text", bundle: .module) }
+            Button { saveButton() } label: { Text("Save", bundle: .module) }
+                .disabled(buttonName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (prefix.isEmpty && suffix.isEmpty))
+            Button(role: .cancel) {}
         }
     }
 

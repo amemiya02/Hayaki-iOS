@@ -5,7 +5,6 @@ import SwiftUI
 struct DistributionSection: View {
     let data: CardDistribution
     @Environment(\.statisticsReportPeriod) private var reportPeriod
-    @Environment(\.hayakiTheme) private var theme
     @State private var range: DistributionRange?
     @State private var showCumulative = false
     @State private var position: Double?
@@ -87,8 +86,16 @@ struct DistributionSection: View {
     var body: some View {
         let shown = bins(in: bounds)
         Section {
-            if reportPeriod == nil, !availableRanges.isEmpty {
-                LabeledContent {
+            if shown.isEmpty {
+                Text("There are no cards in this range.", bundle: .module)
+                    .foregroundStyle(SemanticColor.secondaryInk)
+            } else {
+                chart(shown)
+                summary
+            }
+        } header: {
+            StatisticsCardHeader(title: Text(data.kind.title), reading: data.buckets.isEmpty ? nil : reading) {
+                if !availableRanges.isEmpty {
                     Picker(selection: selectedRange) {
                         ForEach(availableRanges, id: \.self) { range in
                             range.title(for: data.kind).tag(range)
@@ -96,30 +103,17 @@ struct DistributionSection: View {
                     } label: {
                         Text("Range", bundle: .module)
                     }
-                    .labelsHidden()
-                } label: {
-                    Text("Range", bundle: .module)
+                    .pickerStyle(.menu)
                 }
+                Toggle(isOn: $showCumulative) { Text("Running Total", bundle: .module) }
             }
-            if shown.isEmpty {
-                Text("There are no cards in this range.", bundle: .module)
-                    .foregroundStyle(.secondary)
-            } else {
-                if reportPeriod == nil {
-                    Toggle(isOn: $showCumulative) { Text("Running Total", bundle: .module) }
-                }
-                chart(shown)
-                summary
-            }
-        } header: {
-            StatisticsCardHeader(title: Text(data.kind.title), reading: data.buckets.isEmpty ? nil : reading)
         }
     }
 
     private var reading: Text {
         if data.kind.usesDays {
             Text(
-                "Half of these cards are at \(Int(data.typicalValue.rounded()), format: .number) days or less",
+                "Half of these cards are at \(Int(data.typicalValue.rounded())) days or less",
                 bundle: .module,
                 comment: "Review Intervals and Card Stability card reading: the median in days."
             )
@@ -163,25 +157,22 @@ struct DistributionSection: View {
         }
         .chartXScale(domain: (Double(bounds.lowerBound) - 0.5)...(Double(bounds.upperBound) + 0.5))
         .chartXSelection(value: $position)
+        .inkChartXAxis()
         .chartXAxisLabel {
-            if data.kind.usesDays {
-                Text("Days", bundle: .module)
-            } else {
-                Text("Percent", bundle: .module)
-            }
+            (data.kind.usesDays ? Text("Days", bundle: .module) : Text("Percent", bundle: .module))
+                .foregroundStyle(SemanticColor.secondaryInk)
         }
         .chartYAxisLabel {
-            if showCumulative { Text("Share of Cards", bundle: .module) }
-            else { Text("Cards", bundle: .module) }
+            (showCumulative ? Text("Share of Cards", bundle: .module) : Text("Cards", bundle: .module))
+                .foregroundStyle(SemanticColor.secondaryInk)
         }
         .chartYAxis {
             AxisMarks { value in
                 AxisGridLine()
-                AxisTick()
                 if showCumulative, let fraction = value.as(Double.self) {
-                    AxisValueLabel { Text(fraction, format: .percent) }
+                    AxisValueLabel { Text(fraction, format: .percent).foregroundStyle(SemanticColor.secondaryInk) }
                 } else {
-                    AxisValueLabel()
+                    AxisValueLabel().foregroundStyle(SemanticColor.secondaryInk)
                 }
             }
         }
@@ -195,7 +186,8 @@ struct DistributionSection: View {
             yStart: .value("Cards", 0.0),
             yEnd: .value("Cards", Double(bin.count))
         )
-        .foregroundStyle(theme.accent)
+        // Neutral: the accent never colours a count.
+        .foregroundStyle(.secondary)
         .accessibilityLabel(bucketLabel(bin.bounds))
         .accessibilityValue(Text(bin.count, format: .number))
     }
@@ -203,10 +195,10 @@ struct DistributionSection: View {
     @ChartContentBuilder
     private func cumulativeMark(_ bin: Bin, fraction: Double) -> some ChartContent {
         LineMark(x: .value("Range", bin.center), y: .value("Share", fraction))
-            .foregroundStyle(theme.accent)
+            .foregroundStyle(.primary)
             .accessibilityHidden(true)
         PointMark(x: .value("Range", bin.center), y: .value("Share", fraction))
-            .foregroundStyle(theme.accent)
+            .foregroundStyle(.primary)
             .accessibilityLabel(bucketLabel(bin.bounds))
             .accessibilityValue(Text(fraction, format: .percent.precision(.fractionLength(1))))
     }
@@ -215,7 +207,7 @@ struct DistributionSection: View {
     private var summary: some View {
         LabeledContent {
             if data.kind.usesDays {
-                Text("\(Int(data.typicalValue.rounded()), format: .number) days", bundle: .module)
+                Text("\(Int(data.typicalValue.rounded())) days", bundle: .module)
             } else {
                 Text(data.typicalValue / 100, format: .percent.precision(.fractionLength(1)))
             }
@@ -259,7 +251,7 @@ struct DistributionSection: View {
     private func bucketLabel(_ range: ClosedRange<Int>) -> Text {
         if range.lowerBound == range.upperBound {
             return data.kind.usesDays
-                ? Text("\(range.lowerBound, format: .number) days", bundle: .module)
+                ? Text("\(range.lowerBound) days", bundle: .module)
                 : Text(Double(range.lowerBound) / 100, format: .percent)
         }
         return data.kind.usesDays

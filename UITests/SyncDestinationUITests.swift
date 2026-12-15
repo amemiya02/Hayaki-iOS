@@ -16,6 +16,9 @@ final class SyncDestinationUITests: XCTestCase {
         let more = app.tabBars.buttons["More"]
         XCTAssertTrue(more.waitForExistence(timeout: 60))
         more.tap()
+        let account = app.buttons["account-card"].firstMatch
+        XCTAssertTrue(account.waitForExistence(timeout: 10))
+        account.tap()
         let sync = app.buttons["sync-settings"]
         XCTAssertTrue(sync.waitForExistence(timeout: 10))
         sync.tap()

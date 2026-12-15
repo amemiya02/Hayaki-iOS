@@ -55,22 +55,26 @@ public struct CalendarHeatMap: Equatable, Sendable {
 }
 
 extension StatisticsGraphs {
-    /// The first calendar day the period covers.
+    /// What the calendar shows: whole years whatever the charts' period, so
+    /// "days studied in 2026" never counts the last month alone.
+    private var calendarPeriod: StatisticsPeriod { period == .allTime ? .allTime : .year }
+
+    /// The first calendar day the calendar covers.
     public func earliestCalendarDate(calendar: Calendar = .statisticsCalendar) -> Date {
-        if period == .allTime {
+        if calendarPeriod == .allTime {
             return calendar.date(from: DateComponents(year: 2000, month: 1, day: 1)) ?? studyDate
         }
-        return calendar.date(byAdding: .day, value: period.earliestReviewDay, to: studyDate) ?? studyDate
+        return calendar.date(byAdding: .day, value: calendarPeriod.earliestReviewDay, to: studyDate) ?? studyDate
     }
 
-    /// One year of the period's review activity as a heat map.
+    /// One year of review activity as a heat map.
     public func calendarHeatMap(
         year: Int,
         firstWeekday: StatisticsWeekday,
         calendar: Calendar = .statisticsCalendar
     ) -> CalendarHeatMap {
         CalendarHeatMap(
-            activity: activityDays(calendar: calendar),
+            activity: displaying(calendarPeriod).activityDays(calendar: calendar),
             year: year,
             firstWeekday: firstWeekday,
             earliest: earliestCalendarDate(calendar: calendar),

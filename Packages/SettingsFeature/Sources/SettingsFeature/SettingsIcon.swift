@@ -1,58 +1,60 @@
+import HayakiAppearance
 import SwiftUI
 
-/// The colored rounded-square icon for a row on More, as in iOS Settings.
+/// The icon for a row on More: a plain SF Symbol in secondary ink.
 ///
-/// The fill colors are fixed system colors, never the theme accent, so every row keeps its
-/// color in all themes and in light, dark and black appearance. The glyph is always white.
+/// Monochrome, so a settings row never borrows the colour of a signal (green Due, red
+/// Learning, amber Hard) and never looks like a status.
 struct SettingsIcon: Hashable, Sendable {
     let symbol: String
-    let color: Color
 
-    static let profiles = SettingsIcon(symbol: "person.fill", color: .gray)
+    static let profiles = SettingsIcon(symbol: "person")
 
-    static let general = SettingsIcon(symbol: "gearshape.fill", color: .gray)
-    static let appearance = SettingsIcon(symbol: "circle.lefthalf.filled", color: .blue)
-    static let accessibility = SettingsIcon(symbol: "accessibility", color: .blue)
-    static let reviewer = SettingsIcon(symbol: "rectangle.portrait.on.rectangle.portrait.fill", color: .indigo)
+    static let general = SettingsIcon(symbol: "gearshape")
+    static let appearance = SettingsIcon(symbol: "circle.lefthalf.filled")
+    static let accessibility = SettingsIcon(symbol: "accessibility")
+    static let reviewer = SettingsIcon(symbol: "rectangle.portrait.on.rectangle.portrait")
 
-    static let sync = SettingsIcon(symbol: "arrow.triangle.2.circlepath", color: .green)
-    static let backups = SettingsIcon(symbol: "clock.arrow.circlepath", color: .teal)
-    static let storage = SettingsIcon(symbol: "internaldrive.fill", color: .gray)
+    static let sync = SettingsIcon(symbol: "arrow.triangle.2.circlepath")
+    static let backups = SettingsIcon(symbol: "clock.arrow.circlepath")
+    static let storage = SettingsIcon(symbol: "internaldrive")
 
-    static let dailyReminder = SettingsIcon(symbol: "bell.fill", color: .red)
-    static let deckReminders = SettingsIcon(symbol: "bell.badge.fill", color: .orange)
+    static let importing = SettingsIcon(symbol: "square.and.arrow.down")
+    static let exporting = SettingsIcon(symbol: "square.and.arrow.up")
 
-    static let noteTypes = SettingsIcon(symbol: "list.bullet.rectangle.portrait.fill", color: .purple)
-    static let advanced = SettingsIcon(symbol: "gearshape.2.fill", color: .gray)
-    static let developer = SettingsIcon(symbol: "hammer.fill", color: .brown)
+    static let reminders = SettingsIcon(symbol: "bell")
 
-    static let transfer = SettingsIcon(symbol: "arrow.left.arrow.right", color: .cyan)
-    static let help = SettingsIcon(symbol: "questionmark", color: .blue)
-    static let about = SettingsIcon(symbol: "info", color: .gray)
+    static let noteTypes = SettingsIcon(symbol: "list.bullet.rectangle.portrait")
+    static let advanced = SettingsIcon(symbol: "gearshape.2")
+    static let developer = SettingsIcon(symbol: "hammer")
+
+    static let transfer = SettingsIcon(symbol: "arrow.left.arrow.right")
+    static let help = SettingsIcon(symbol: "questionmark.circle")
+    static let about = SettingsIcon(symbol: "info.circle")
 
     static let all: [SettingsIcon] = [
         .profiles, .general, .appearance, .accessibility, .reviewer, .sync, .backups, .storage,
-        .dailyReminder, .deckReminders, .noteTypes, .advanced, .developer, .transfer, .help, .about,
+        .importing, .exporting, .reminders, .noteTypes, .advanced, .developer, .transfer, .help, .about,
     ]
 }
 
 /// Draws a row's label with its ``SettingsIcon`` in place of whatever icon the row brought.
 ///
-/// Rows owned by other packages (Sync, reminders, Profiles) keep their own labels; More only
-/// decides how they look here.
+/// Rows owned by other packages (Sync, Profiles) keep their own labels; this only decides how
+/// they look here.
 struct SettingsIconLabelStyle: LabelStyle {
     let icon: SettingsIcon
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 29
+    /// One width for every symbol, so the row titles line up.
+    @ScaledMetric(relativeTo: .body) private var width: CGFloat = 29
 
     func makeBody(configuration: Configuration) -> some View {
         Label {
             configuration.title
         } icon: {
             Image(systemName: icon.symbol)
-                .font(.system(size: side * 0.55, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: side, height: side)
-                .background(icon.color.gradient, in: .rect(cornerRadius: side * 0.24, style: .continuous))
+                .font(.body)
+                .foregroundStyle(SemanticColor.secondaryInk)
+                .frame(width: width)
                 .accessibilityHidden(true)
         }
     }
@@ -66,7 +68,7 @@ extension View {
     }
 }
 
-/// Lays out a row that pairs its label with a value (Profiles, Sync, Daily Reminder) the way
+/// Lays out a row that pairs its label with a value (Profiles, Sync, Appearance, About) the way
 /// the system does, and gives the label the More icon: the system's own style does not pass
 /// the row's label style on to the label.
 struct SettingsIconLabeledContentStyle: LabeledContentStyle {
@@ -78,7 +80,7 @@ struct SettingsIconLabeledContentStyle: LabeledContentStyle {
                 .labelStyle(SettingsIconLabelStyle(icon: icon))
             Spacer()
             configuration.content
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SemanticColor.secondaryInk)
         }
     }
 }

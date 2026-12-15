@@ -9,6 +9,23 @@ enum TemplateFullscreen: Hashable {
     var showsTopBar: Bool { self == .standard }
     var showsActions: Bool { self == .standard || self == .buttonsAndMenu }
     var showsAnswer: Bool { self != .hidden }
+
+    /// Where the study bar's messages show: the Undo chip, leech warnings and
+    /// template toasts. Every mode has a place for them, none over the card.
+    func messagePlacement(isShowingCard: Bool) -> StudyMessagePlacement {
+        // Without a card the navigation bar is always there.
+        if showsTopBar || !isShowingCard { return .studyBar }
+        return showsActions ? .besideActions : .aboveCard
+    }
+}
+
+enum StudyMessagePlacement {
+    /// In the navigation bar, in place of the counts.
+    case studyBar
+    /// Beside the reviewer's actions below the card.
+    case besideActions
+    /// In a row of its own at the top, the card moving down for it.
+    case aboveCard
 }
 
 struct TemplateToast: Decodable {

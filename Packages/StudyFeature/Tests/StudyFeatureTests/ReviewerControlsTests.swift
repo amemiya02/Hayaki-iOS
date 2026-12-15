@@ -46,6 +46,7 @@ struct ReviewerControlsTests {
             #expect(await session.perform(.rateEasy) == false)
             #expect(session.state.question?.id == card)
             let reveal = try #require(reopened.command(for: trigger, on: .question))
+            session.drawShownSide()
             #expect(await session.perform(reveal))
             #expect(session.state.answer?.id == card)
 

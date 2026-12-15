@@ -3,6 +3,7 @@ import AnkiProto
 import CollectionStore
 import HayakiAppearance
 import NoteEditorFeature
+import StatisticsFeature
 import StudyFeature
 import SwiftUI
 
@@ -18,6 +19,11 @@ struct GeneralSettingsScreen: View {
             #if os(iOS)
             Section { LanguageSettingsRow() }
             #endif
+            Section {
+                FirstWeekdayPicker(store: store) { error = $0 }
+            } footer: {
+                Text("Used by the calendar in Stats.", bundle: .module)
+            }
             if let editing {
                 Section {
                     Picker(selection: Binding(

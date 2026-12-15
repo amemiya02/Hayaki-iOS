@@ -1,5 +1,6 @@
 import AnkiProto
 import CollectionStore
+import HayakiAppearance
 import SwiftUI
 
 /// The RWKV scheduling switch, its status and the model choice (ADR 0007).
@@ -86,13 +87,13 @@ struct RwkvSchedulingSection: View {
             switch model {
             case .big:
                 Text(verbatim: "Big")
-                Text("The most accurate. An 11 MB download, about 26 KB of memory per card (about 9 times Small), and about 4 times slower than Small to read your review history.", bundle: .module).font(.footnote).foregroundStyle(.secondary)
+                Text("The most accurate. An 11 MB download, about 26 KB of memory per card (about 9 times Small), and about 4 times slower than Small to read your review history.", bundle: .module).font(.footnote).foregroundStyle(SemanticColor.secondaryInk)
             case .tiny:
                 Text(verbatim: "Tiny")
-                Text("A 240 KB download that reads your review history about 1.6 times faster than Small, with about the same memory per card.", bundle: .module).font(.footnote).foregroundStyle(.secondary)
+                Text("A 240 KB download that reads your review history about 1.6 times faster than Small, with about the same memory per card.", bundle: .module).font(.footnote).foregroundStyle(SemanticColor.secondaryInk)
             default:
                 Text(verbatim: "Small")
-                Text("The default. A 430 KB download and about 3 KB of memory per card.", bundle: .module).font(.footnote).foregroundStyle(.secondary)
+                Text("The default. A 430 KB download and about 3 KB of memory per card.", bundle: .module).font(.footnote).foregroundStyle(SemanticColor.secondaryInk)
             }
         }
     }
@@ -103,7 +104,8 @@ struct RwkvSchedulingSection: View {
             switch status.state {
             case .ready:
                 Label { Text("Ready. Review cards are chosen by RWKV.", bundle: .module) } icon: {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint)
+                    // A neutral check: the accent never marks a status.
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(SemanticColor.secondaryInk)
                 }
             case .preparing:
                 if status.total > 0 {
@@ -116,11 +118,11 @@ struct RwkvSchedulingSection: View {
             case .failed:
                 VStack(alignment: .leading, spacing: 8) {
                     Text("RWKV could not start, so reviews use your usual schedule.", bundle: .module)
-                    Text(verbatim: status.error).font(.footnote).foregroundStyle(.secondary).textSelection(.enabled)
+                    Text(verbatim: status.error).font(.footnote).foregroundStyle(SemanticColor.secondaryInk).textSelection(.enabled)
                     Button { retry() } label: { Text("Try Again", bundle: .module) }
                 }
             default:
-                Text("Waiting to Start", bundle: .module).foregroundStyle(.secondary)
+                Text("Waiting to Start", bundle: .module).foregroundStyle(SemanticColor.secondaryInk)
             }
         }
     }

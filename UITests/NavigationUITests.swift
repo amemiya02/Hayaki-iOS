@@ -21,41 +21,94 @@ final class NavigationUITests: XCTestCase {
     func testStudySelectionSurvivesSectionSwitchesAndImportPicker() {
         let vocabulary = deckRow("Vocabulary")
         XCTAssertTrue(vocabulary.waitForExistence(timeout: 60))
-        XCTAssertTrue(app.staticTexts["due-today"].exists)
-        XCTAssertTrue(app.staticTexts["studied-today"].exists)
-        XCTAssertTrue(app.buttons["study-all"].exists)
+        // The Today strip and the Study action replace the Today card and
+        // its two buttons.
+        XCTAssertTrue(app.descendants(matching: .any)["today-strip"].exists)
+        let studyAction = app.buttons["study-action"]
+        XCTAssertTrue(studyAction.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["study-all"].exists)
+        XCTAssertFalse(app.buttons["study-selected-deck"].exists)
         vocabulary.tap()
 
         let showAnswer = app.buttons["show-answer"]
         XCTAssertTrue(showAnswer.waitForExistence(timeout: 20))
         app.buttons["Close"].tap()
 
-        let study = app.buttons["study-selected-deck"]
-        XCTAssertTrue(study.waitForExistence(timeout: 10))
-        XCTAssertEqual(study.label, "Study Now · Vocabulary")
+        // The deck just studied is the current deck: its row says so.
+        XCTAssertTrue(vocabulary.waitForExistence(timeout: 10))
+        XCTAssertTrue(vocabulary.label.contains("current Deck"), vocabulary.label)
 
         select("Browse")
         XCTAssertTrue(app.navigationBars["Browse"].waitForExistence(timeout: 10))
         select("Stats")
         XCTAssertTrue(app.navigationBars["Statistics"].waitForExistence(timeout: 10))
+        // Statistics cover every deck, not the one just studied.
+        let scope = app.buttons["statistics-scope"]
+        XCTAssertTrue(scope.waitForExistence(timeout: 10))
+        XCTAssertEqual(scope.value as? String, "All Decks")
         select("More")
         XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 10))
         select("Decks")
-        XCTAssertTrue(study.waitForExistence(timeout: 10))
-        XCTAssertEqual(study.label, "Study Now · Vocabulary")
+        XCTAssertTrue(vocabulary.waitForExistence(timeout: 10))
+        XCTAssertTrue(vocabulary.label.contains("current Deck"), vocabulary.label)
 
         app.navigationBars["Decks"].buttons["deck-list-options"].tap()
         let importPackage = app.buttons["Import a Package…"]
         XCTAssertTrue(importPackage.waitForExistence(timeout: 10))
         importPackage.tap()
         app.cancelFilesPicker()
-        XCTAssertTrue(study.waitForExistence(timeout: 10))
-        XCTAssertEqual(study.label, "Study Now · Vocabulary")
+        XCTAssertTrue(vocabulary.waitForExistence(timeout: 10))
+        XCTAssertTrue(vocabulary.label.contains("current Deck"), vocabulary.label)
         attachScreen("Decks after returning from More and Files")
 
-        study.tap()
+        // The Study action's context menu studies the current deck.
+        XCTAssertTrue(studyAction.waitForExistence(timeout: 10))
+        studyAction.press(forDuration: 1.2)
+        let studyCurrent = app.buttons["Study Vocabulary"]
+        XCTAssertTrue(studyCurrent.waitForExistence(timeout: 10))
+        studyCurrent.tap()
         XCTAssertTrue(showAnswer.waitForExistence(timeout: 20))
         XCTAssertTrue(app.staticTexts["Vocabulary"].exists)
+    }
+
+    func testStudyActionStudiesFromAnyTab() throws {
+        XCTAssertTrue(deckRow("Vocabulary").waitForExistence(timeout: 60))
+        let studyAction = app.buttons["study-action"]
+        XCTAssertTrue(studyAction.waitForExistence(timeout: 10))
+        attachScreen("Decks with the Today strip and the Study action")
+
+        select("Browse")
+        XCTAssertTrue(app.navigationBars["Browse"].waitForExistence(timeout: 10))
+        // On iPhone with iOS 26.1 and later the action sits in the tab bar
+        // accessory on every tab; elsewhere it floats over Decks only.
+        guard studyAction.waitForExistence(timeout: 5) else {
+            throw XCTSkip("The Study action floats over Decks only on this device.")
+        }
+        attachScreen("Browse with the Study action in the tab bar accessory")
+        studyAction.tap()
+        XCTAssertTrue(app.buttons["show-answer"].waitForExistence(timeout: 20))
+    }
+
+    func testDeckDisclosureShowsAndHidesChildDecks() {
+        let languages = deckRow("Languages")
+        XCTAssertTrue(languages.waitForExistence(timeout: 60))
+        let disclosure = app.buttons["deck-disclosure-Languages"]
+        XCTAssertTrue(disclosure.exists)
+        XCTAssertGreaterThanOrEqual(disclosure.frame.width, 44)
+        // The chevron leads the row; there is no trailing chevron.
+        XCTAssertLessThan(disclosure.frame.midX, languages.frame.minX)
+        let spanish = deckRow("Spanish")
+        if !spanish.exists {
+            disclosure.tap()
+        }
+        XCTAssertTrue(spanish.waitForExistence(timeout: 10))
+        // UIKit's list cell promotes a single-button row to the cell's full width,
+        // so check row ordering here while DeckListModelTests verifies depth and
+        // visual indentation is checked in the screenshot.
+        XCTAssertGreaterThan(spanish.frame.minY, languages.frame.maxY - 1)
+        attachScreen("Decks with Languages expanded")
+        disclosure.tap()
+        XCTAssertTrue(spanish.waitForNonExistence(timeout: 10))
     }
 
     func testNestedDeckCanBeCreatedAndRenamedFromADeckMenu() {
@@ -127,7 +180,8 @@ final class NavigationUITests: XCTestCase {
     func testTabRootsFollowTheToolbarRuleAndAddNoteOpensFromToolbarsAndKeyboard() {
         XCTAssertTrue(deckRow("Vocabulary").waitForExistence(timeout: 60))
         let decksBar = app.navigationBars["Decks"]
-        XCTAssertTrue(decksBar.buttons["deck-sync"].exists)
+        // The fixture has no sync account, so Decks has no sync button yet.
+        XCTAssertFalse(decksBar.buttons["deck-sync"].exists)
         XCTAssertTrue(decksBar.buttons["deck-list-options"].exists)
         XCTAssertFalse(decksBar.buttons["Import a Package…"].exists)
         // Add Note is a toolbar button, not a bar above the tab bar.
@@ -153,6 +207,9 @@ final class NavigationUITests: XCTestCase {
 
         select("More")
         XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 10))
+        let account = app.buttons["account-card"].firstMatch
+        XCTAssertTrue(account.waitForExistence(timeout: 10))
+        account.tap()
         let syncRow = app.buttons["sync-settings"].firstMatch
         XCTAssertTrue(syncRow.waitForExistence(timeout: 10))
         syncRow.tap()
@@ -164,6 +221,44 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(title.exists)
         XCTAssertLessThan(abs(title.frame.midY - back.frame.midY), 12)
         attachScreen("More → Sync with an inline title")
+    }
+
+    func testStatisticsScopePeriodAndChartOptions() {
+        XCTAssertTrue(deckRow("Vocabulary").waitForExistence(timeout: 60))
+        select("Stats")
+        let scope = app.buttons["statistics-scope"]
+        XCTAssertTrue(scope.waitForExistence(timeout: 20))
+        XCTAssertEqual(scope.value as? String, "All Decks")
+        let daysStudied = app.descendants(matching: .any)["days-studied"].firstMatch
+        XCTAssertTrue(daysStudied.waitForExistence(timeout: 20))
+        XCTAssertTrue(daysStudied.label.contains("of 30"), daysStudied.label)
+        // The period sits between today and the charts it applies to.
+        let period = app.segmentedControls["statistics-period"]
+        XCTAssertTrue(period.exists)
+        XCTAssertGreaterThan(period.frame.minY, daysStudied.frame.maxY)
+        XCTAssertTrue(period.buttons["1 Month"].isSelected)
+        XCTAssertTrue(period.buttons["Deck Life"].exists)
+        attachScreen("Statistics")
+
+        let options = app.buttons["Future Due Options"]
+        for _ in 0..<3 where !options.isHittable { app.swipeUp() }
+        XCTAssertTrue(options.isHittable)
+        options.tap()
+        XCTAssertTrue(app.buttons["Running Total"].waitForExistence(timeout: 10))
+        attachScreen("Future Due options")
+        app.buttons["Running Total"].tap()
+
+        for _ in 0..<3 where !scope.isHittable { app.swipeDown() }
+        scope.tap()
+        app.buttons["Geography"].firstMatch.tap()
+        let chosen = NSPredicate(format: "value == %@", "Geography")
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: chosen, object: scope)], timeout: 10), .completed
+        )
+
+        scope.tap()
+        app.buttons["Custom Search"].tap()
+        XCTAssertTrue(app.textFields["statistics-search"].firstMatch.waitForExistence(timeout: 10))
     }
 
     func testBrowsePreviewNavigatesAndEditsTheShownCard() {

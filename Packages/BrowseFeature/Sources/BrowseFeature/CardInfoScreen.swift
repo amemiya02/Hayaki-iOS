@@ -1,4 +1,5 @@
 import CollectionStore
+import HayakiAppearance
 import NoteEditorFeature
 import SwiftUI
 
@@ -317,12 +318,14 @@ private struct ReviewRow: View {
         }
     }
 
+    /// Anki's signal for the Rating, which reaches 4.5:1 where the system
+    /// colours do not.
     private var ratingColor: Color {
         switch review.rating {
-        case .again: .red
-        case .hard: .orange
-        case .good: .green
-        case .easy: .blue
+        case .again: SemanticColor.again.color
+        case .hard: SemanticColor.hard.color
+        case .good: SemanticColor.good.color
+        case .easy: SemanticColor.easy.color
         case nil: .secondary
         }
     }

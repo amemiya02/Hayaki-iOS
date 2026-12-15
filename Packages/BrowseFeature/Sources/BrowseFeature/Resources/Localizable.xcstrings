@@ -1,6 +1,176 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Today" : {
+      "comment" : "Browse row: the card is due today.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        }
+      }
+    },
+    "Due today" : {
+      "comment" : "Browse filter chip: the cards due today, is:due.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日が期限"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日到期"
+          }
+        }
+      }
+    },
+    "Flagged" : {
+      "comment" : "Browse filter chip: cards with any Flag, -flag:0.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フラグ付き"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有旗标"
+          }
+        }
+      }
+    },
+    "Added today" : {
+      "comment" : "Browse filter chip: cards added today, added:1.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日追加"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天添加"
+          }
+        }
+      }
+    },
+    "All Decks" : {
+      "comment" : "Browse Deck chip: do not limit the search to a deck.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのデッキ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有牌组"
+          }
+        }
+      }
+    },
+    "Adds %@ to the search" : {
+      "comment" : "VoiceOver hint of a Browse filter chip that is off; the argument is Anki search syntax, such as is:due.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検索に %@ を追加します"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将 %@ 加入搜索"
+          }
+        }
+      }
+    },
+    "Removes %@ from the search" : {
+      "comment" : "VoiceOver hint of a Browse filter chip that is on; the argument is Anki search syntax, such as is:due.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検索から %@ を取り除きます"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从搜索中移除 %@"
+          }
+        }
+      }
+    },
+    "%@, Ascending" : {
+      "comment" : "VoiceOver value of the Browse Sort chip; the argument is the sort column.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@、昇順"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，升序"
+          }
+        }
+      }
+    },
+    "%@, Descending" : {
+      "comment" : "VoiceOver value of the Browse Sort chip; the argument is the sort column.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@、降順"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，降序"
+          }
+        }
+      }
+    },
+    "Recent search" : {
+      "comment" : "VoiceOver hint of a search offered again while the search field is empty.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近の検索"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近的搜索"
+          }
+        }
+      }
+    },
     "Mark Note": {
       "localizations": {
         "ja": {
@@ -1455,7 +1625,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "学習画面"
+            "value" : "復習"
           }
         },
         "zh-Hans" : {

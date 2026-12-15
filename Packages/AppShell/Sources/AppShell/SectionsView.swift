@@ -22,17 +22,31 @@ struct SectionsView: View {
     let backups: BackupModel
     @Bindable var model: AppModel
     @State private var selection: AppSection = .decks
+    /// The deck list and today's summary. Kept here rather than in Decks so
+    /// the Study action on every tab has it, and kept current on every tab.
+    @State private var decks: DeckListModel
+    @Environment(\.scenePhase) private var scenePhase
+
+    init(store: CollectionStore, sync: SyncModel, backups: BackupModel, model: AppModel) {
+        self.store = store
+        self.sync = sync
+        self.backups = backups
+        self.model = model
+        _decks = State(initialValue: DeckListModel(store: store))
+    }
 
     var body: some View {
         TabView(selection: $selection) {
             Tab(value: AppSection.decks) {
                 DeckListScreen(
-                    store: store,
+                    model: decks,
                     profileID: model.activeProfile.id,
                     presentation: $model.deckPresentation,
                     onStudyingChange: { model.isStudying = $0 }
                 ) {
                     DeckSyncButton(model: sync)
+                } welcome: { createDeck in
+                    WelcomeScreen(store: store, sync: sync, createDeck: createDeck)
                 }
                 .syncProgressInset()
             } label: {
@@ -51,7 +65,10 @@ struct SectionsView: View {
                 Label { Text("Stats", bundle: .module) } icon: { Image(systemName: StatisticsSection.systemImage) }
             }
             Tab(value: AppSection.more) {
-                SettingsScreen(store: store, sync: sync, backups: backups, profileID: model.activeProfile.id) {
+                SettingsScreen(
+                    store: store, sync: sync, backups: backups,
+                    profileID: model.activeProfile.id, profileName: model.activeProfile.name
+                ) {
                     NavigationLink {
                         ProfilesScreen(model: model)
                     } label: {
@@ -74,7 +91,26 @@ struct SectionsView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .sidebarOnWideScreens()
-        .syncProgressAccessory(sync)
+        .minimizingTabBarOnScroll()
+        // The accessory shows the sync strip while a sync runs, and the
+        // Study action whenever cards are left (iPhone, iOS 26.1 and later).
+        .syncProgressAccessory(sync, idleEnabled: decks.state == .loaded && decks.summary.remaining > 0) {
+            StudyAccessory(model: decks, start: startFromStudyAction)
+        }
+        // The deck list follows the collection on every tab, so the Study
+        // action stays current after studying, syncing, importing or
+        // undoing. It waits while a session covers the screen and catches up
+        // when it closes.
+        .task(id: model.isStudying) {
+            guard !model.isStudying else { return }
+            await decks.run()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // A new study day may have begun while the app was away.
+            if phase == .active, !model.isStudying {
+                Task { await decks.refresh() }
+            }
+        }
         // Inside addNoteAction, so the quick action and App Shortcut open the
         // same editor as the + buttons and Command-N.
         .openingAddNoteRequests(from: AddNoteOpener.shared)
@@ -88,7 +124,27 @@ struct SectionsView: View {
     }
 }
 
+extension SectionsView {
+    /// The Study action opens its session from Decks, whatever tab it was
+    /// tapped on.
+    private func startFromStudyAction(_ request: DeckPresentation) {
+        model.deckPresentation = request
+        selection = .decks
+    }
+}
+
 private extension View {
+    /// The tab bar shrinks while content scrolls down, leaving the Study
+    /// action inline beside it.
+    @ViewBuilder
+    func minimizingTabBarOnScroll() -> some View {
+        #if os(iOS)
+        tabBarMinimizeBehavior(.onScrollDown)
+        #else
+        self
+        #endif
+    }
+
     /// On iPad, open with the sidebar showing rather than the tab bar. (The
     /// packages also build for macOS so their tests run on the Mac, where
     /// this does not apply.)

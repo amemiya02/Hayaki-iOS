@@ -20,6 +20,9 @@ public struct StudyCounts: Equatable, Sendable {
         learning = Int(queued.learningCount)
         due = Int(queued.reviewCount)
     }
+
+    /// Every card left today, whatever its queue.
+    public var total: Int { new + learning + due }
 }
 
 /// The learner's judgement of a review.

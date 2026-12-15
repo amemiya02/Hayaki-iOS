@@ -1,5 +1,6 @@
 #if os(iOS)
 import AVFoundation
+import HayakiAppearance
 import SwiftUI
 
 /// Voice discovery for writing compatible card templates.
@@ -23,7 +24,7 @@ struct SpeechVoicesScreen: View {
                                 Text(voice.name)
                                 Text(verbatim: voice.language.replacingOccurrences(of: "-", with: "_"))
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(SemanticColor.secondaryInk)
                             }
                             Spacer()
                             Button(reviewerLocalized("Preview"), systemImage: "play.circle") {

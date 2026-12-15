@@ -20,7 +20,7 @@ final class TemplateScriptingUITests: XCTestCase {
         XCTAssertTrue(card.staticTexts["Script answer: true"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["rating-easy"].exists)
         card.buttons["Script Rate"].tap()
-        XCTAssertTrue(app.staticTexts["All Done for Today"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["finished-title"].waitForExistence(timeout: 20))
     }
 
     private func launchFixture() throws -> XCUIApplication {

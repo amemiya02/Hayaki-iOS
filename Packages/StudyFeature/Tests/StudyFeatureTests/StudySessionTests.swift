@@ -42,6 +42,86 @@ struct StudySessionTests {
         }
     }
 
+    @Test("Show Answer waits until the question has drawn, so a card is never revealed unseen")
+    func showAnswerWaitsForTheQuestion() async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            try await store.addBasicNotes(count: 2, toDeck: spanish)
+            let session = StudySessionModel(store: store, deckID: spanish)
+            await session.start()
+            let first = try #require(session.state.question)
+
+            // The web view has not drawn the question yet.
+            #expect(!session.canShowAnswer)
+            #expect(await session.perform(.showAnswer) == false)
+            #expect(session.state.question?.id == first.id)
+
+            // A report about another showing of the card changes nothing.
+            let shown = try #require(session.shownSide)
+            session.sideDidRender(ShownSide(cardID: first.id, isAnswer: false, presentation: shown.presentation - 1))
+            #expect(!session.canShowAnswer)
+
+            session.sideDidRender(shown)
+            #expect(session.canShowAnswer)
+            #expect(await session.perform(.showAnswer))
+            #expect(session.state.answer?.id == first.id)
+
+            // The next card's question has to draw before it can be revealed.
+            await session.answer(.easy)
+            #expect(session.state.question != nil)
+            #expect(!session.canShowAnswer)
+            #expect(await session.perform(.showAnswer) == false)
+            session.drawShownSide()
+            #expect(session.canShowAnswer)
+        }
+    }
+
+    @Test("A rating is kept for the Undo chip with its interval, spelt out for VoiceOver, until it is undone")
+    func lastAnswerForTheUndoChip() async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            try await store.addBasicNotes(count: 2, toDeck: spanish)
+            let session = StudySessionModel(store: store, deckID: spanish)
+            await session.start()
+            let card = try #require(session.state.question)
+            #expect(session.lastAnswer == nil)
+
+            session.showAnswer()
+            await session.answer(.good)
+
+            let answer = try #require(session.lastAnswer)
+            #expect(answer.rating == .good)
+            #expect(answer.number == 1)
+            #expect(answer.interval == card.intervals[.good])
+            // A new card's Good is its second learning step, ten minutes,
+            // which the button marks as within the learn-ahead limit.
+            #expect(answer.interval == "<10m")
+            #expect(answer.spokenInterval == "10 minutes")
+
+            await session.undo()
+            #expect(session.lastAnswer == nil)
+            #expect(session.state.question?.id == card.id)
+        }
+    }
+
+    @Test("Once another undoable step follows a rating, the Undo chip no longer offers to undo that rating")
+    func lastAnswerEndsWithTheNextUndoableStep() async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            try await store.addBasicNotes(count: 2, toDeck: spanish)
+            let session = StudySessionModel(store: store, deckID: spanish)
+            await session.start()
+
+            session.showAnswer()
+            await session.answer(.easy)
+            #expect(session.lastAnswer?.rating == .easy)
+
+            // Undo would now remove the flag, not the rating.
+            #expect(await session.perform(.flagRed))
+            #expect(session.lastAnswer == nil)
+        }
+    }
+
     @Test("Each rating shows the interval the core says it would give")
     func intervalsOnRatings() async throws {
         try await withTemporaryCollection { store in

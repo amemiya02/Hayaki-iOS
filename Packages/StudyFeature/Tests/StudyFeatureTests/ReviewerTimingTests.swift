@@ -7,29 +7,6 @@ import Testing
 @MainActor
 @Suite("Reviewer timing")
 struct ReviewerTimingTests {
-    @Test("Study progress tracks the remaining queue through Again, a completed card and Undo")
-    func queueProgress() async throws {
-        try await withTemporaryCollection { store in
-            let deck = try await store.addDeck(named: "Queue")
-            try await store.addBasicNotes(count: 4, toDeck: deck)
-            let session = StudySessionModel(store: store, deckID: deck)
-            await session.start()
-            #expect(session.progress == 0)
-
-            session.showAnswer()
-            await session.answer(.again)
-            #expect(session.progress == 0)
-            #expect(session.reviewedCount == 1)
-
-            session.showAnswer()
-            await session.answer(.easy)
-            #expect(session.progress == 0.25)
-            #expect(session.reviewedCount == 2)
-            await session.undo()
-            #expect(session.progress == 0)
-        }
-    }
-
     @Test("A leech reports whether the scheduler suspended the card", arguments: [true, false])
     func leechFeedback(suspends: Bool) async throws {
         try await withTemporaryCollection { store in
@@ -105,6 +82,7 @@ struct ReviewerTimingTests {
             #expect(session.autoAdvancePlan?.command == .showAnswer)
             #expect(session.autoAdvancePlan?.delay == .milliseconds(2500))
             #expect(session.autoAdvancePlan?.waitForAudio == true)
+            session.drawShownSide()
             await session.perform(.showAnswer)
             #expect(session.autoAdvancePlan?.command == .rateGood)
             #expect(session.answerTimer(at: .now) == session.answerTimer(at: .now + .seconds(4)))

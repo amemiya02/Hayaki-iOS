@@ -56,10 +56,12 @@ extension CardBrowserModel {
     }
 
     public func loadFlagNames() async {
+        guard !Task.isCancelled else { return }
         do {
             let names = try await readConfig([String: String].self, key: "flagLabels") ?? [:]
             guard !Task.isCancelled else { return }
             flagNames = Self.knownFlagNames(names)
+            hasLoadedFlagNames = true
         } catch {
             guard !Task.isCancelled else { return }
             failure = error.message
@@ -112,6 +114,7 @@ extension CardBrowserModel {
                 noteTypes: noteTypes.entries.map(\.name),
                 moveDestinations: normalDecks.entries.map { DeckChoice(id: $0.id, name: $0.name) }
             )
+            hasLoadedChoices = true
         } catch {
             // The menus stay as they were; the next change loads them again.
         }

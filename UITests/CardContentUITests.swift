@@ -164,7 +164,7 @@ final class CardContentUITests: XCTestCase {
 
     private func showAnswer() {
         let button = app.buttons["show-answer"]
-        XCTAssertTrue(button.waitForExistence(timeout: 20))
+        XCTAssertTrue(button.waitForEnabled(timeout: 20))
         button.tap()
         XCTAssertTrue(app.buttons["rating-easy"].waitForExistence(timeout: 20))
     }
@@ -179,9 +179,11 @@ final class CardContentUITests: XCTestCase {
 
     private func openDeck(_ name: String) {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-        // At accessibility text sizes the Today card fills the first screen,
-        // so the deck rows sit below it.
-        XCTAssertTrue(app.buttons["study-all"].waitForExistence(timeout: 60), "The deck list is shown")
+        // At accessibility text sizes the Today strip fills much of the
+        // first screen, so the deck rows may sit below it.
+        XCTAssertTrue(
+            app.descendants(matching: .any)["today-strip"].waitForExistence(timeout: 60), "The deck list is shown"
+        )
         for _ in 0..<6 where !(row.exists && row.isHittable) {
             app.swipeUp(velocity: .slow)
         }

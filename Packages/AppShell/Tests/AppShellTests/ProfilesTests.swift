@@ -1,6 +1,7 @@
 import AppShell
 import CollectionStore
 import CollectionTesting
+import DecksFeature
 import Foundation
 import PackagesFeature
 import Synchronization
@@ -180,9 +181,9 @@ struct ProfilesTests {
         try await restarted.store?.close()
     }
 
-    @Test("Downloading a collection during setup opens Decks and completes Welcome for that profile",
+    @Test("Downloading a collection from the welcome brings its decks, so the welcome gives way to them",
           .enabled(if: SyncServer.isBuilt, SyncServer.skipMessage))
-    func downloadDuringWelcomeOpensDecks() async throws {
+    func downloadReplacesWelcome() async throws {
         let server = try await SyncServer(users: [("alice", "test password")])
         try await withTemporaryCollection { source in
             let deck = try await source.addDeck(named: "Spanish")
@@ -211,13 +212,15 @@ struct ProfilesTests {
         await signIn(sync, server: server, user: "alice", password: "test password")
         await sync.sync()
         #expect(sync.status == .choosingDirection(.downloadOnly))
-        #expect(app.showsWelcome)
+        let decks = DeckListModel(store: store)
+        await decks.refresh()
+        #expect(decks.hasNoDecks)
 
         await sync.download()
 
         #expect(sync.status == .synced(SyncOutcome(kind: .downloaded, serverMessage: nil)))
-        #expect(!app.showsWelcome)
-        #expect(preferences.bool(forKey: "hayakiWelcomeCompleted"))
+        await decks.refresh()
+        #expect(!decks.hasNoDecks)
         #expect(try await store.cardCount(matching: "deck:Spanish") == 1)
         try await store.close()
     }

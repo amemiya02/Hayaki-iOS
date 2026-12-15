@@ -2,15 +2,21 @@ import HayakiAppearance
 import SwiftUI
 
 /// Show Answer, or once the answer shows, the ratings with the interval each
-/// would give. Both float in the same spot over the bottom of the card, so the
-/// learner's thumb stays in one place.
+/// would give. Both sit in the same spot over the bottom of the card, in an
+/// area as tall on both sides, so the card never moves and the learner's
+/// thumb stays in one place.
 struct AnswerBar: View {
     let card: StudyCard
     let showingAnswer: Bool
     let isAnswering: Bool
+    /// Whether the shown side has finished drawing. Until the question has,
+    /// Show Answer reads "Loading" and cannot be pressed, so the learner
+    /// never reveals a card whose question they did not see.
+    let isRendered: Bool
     let minimumPress: Double
     let cooldown: Duration
-    let buttonHeight: Double
+    /// The learner's answer button size, 1 at 100%.
+    let scale: Double
     let hideHardAndEasy: Bool
     let showsIntervals: Bool
     let onShowAnswer: () -> Void
@@ -19,62 +25,104 @@ struct AnswerBar: View {
     @State private var lastPress: ContinuousClock.Instant?
     @State private var rated: RatedPress?
     @State private var revealTrigger = 0
-    @Namespace private var answerMorph
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// Show Answer's height at 100%.
+    static let showAnswerHeight: Double = 56
+    /// A rating button's height at 100%.
+    static let ratingHeight: Double = 64
+
     var body: some View {
-        GlassEffectContainer(spacing: 8) {
-            if showingAnswer {
-                Group {
-                    if dynamicTypeSize.isAccessibilitySize {
-                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                            ratingButtons
-                        }
-                    } else {
-                        HStack(spacing: 8) { ratingButtons }
-                    }
-                }
-                .disabled(isAnswering)
-            } else {
-                ReviewerPressButton(
-                    minimumPress: minimumPress,
-                    action: {
-                        guarded {
-                            revealTrigger += 1
-                            onShowAnswer()
-                        }
-                    },
-                    onShortPress: onShortPress
-                ) {
-                    Text("Show Answer", bundle: .module)
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: buttonHeight)
-                }
-                .answerBarStyle(prominent: true)
-                .glassEffectID("answer-bar", in: answerMorph)
-                .disabled(isAnswering)
-                .accessibilityIdentifier("show-answer")
+        // The ratings are always laid out, so the area keeps their height on
+        // the question side too, where they are invisible and out of reach.
+        ZStack(alignment: .bottom) {
+            ratings
+                .opacity(showingAnswer ? 1 : 0)
+                .allowsHitTesting(showingAnswer)
+                .accessibilityHidden(!showingAnswer)
+                .disabled(!showingAnswer || isAnswering)
+            if !showingAnswer {
+                showAnswerButton
+                    .transition(.opacity)
             }
         }
-        .frame(minHeight: 60)
-        .animation(reduceMotion ? .default : .spring(duration: 0.22, bounce: 0.12), value: showingAnswer)
+        // Turning the card over takes 120 ms; with Reduce Motion it is a
+        // plain 150 ms crossfade.
+        .animation(reduceMotion ? .easeInOut(duration: 0.15) : .snappy(duration: 0.12), value: showingAnswer)
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.7), trigger: revealTrigger)
         .sensoryFeedback(trigger: rated) { _, press in press?.rating.feedback }
     }
 
-    private var ratingButtons: some View {
-        ForEach(hideHardAndEasy ? [.again, .good] : Rating.allCases, id: \.self) { rating in
-            RatingButton(
-                rating: rating, interval: showsIntervals ? card.intervals[rating] : nil, buttonHeight: buttonHeight
-            ) {
-                guarded {
-                    rated = RatedPress(rating: rating)
-                    onRate(rating)
+    /// One row, or at the largest text sizes two rows of two.
+    @ViewBuilder
+    private var ratings: some View {
+        let shown = hideHardAndEasy ? [Rating.again, .good] : Rating.allCases
+        if Self.usesGrid(dynamicTypeSize) {
+            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                ForEach(Array(stride(from: 0, to: shown.count, by: 2)), id: \.self) { start in
+                    GridRow {
+                        ForEach(shown[start..<min(start + 2, shown.count)], id: \.self) { rating in
+                            ratingButton(rating)
+                        }
+                    }
                 }
             }
-            .glassEffectID(rating, in: answerMorph)
+        } else {
+            HStack(spacing: 8) {
+                ForEach(shown, id: \.self) { rating in
+                    ratingButton(rating)
+                }
+            }
         }
+    }
+
+    /// Whether the ratings go two by two: at AX3 and larger.
+    static func usesGrid(_ size: DynamicTypeSize) -> Bool {
+        size >= .accessibility3
+    }
+
+    private func ratingButton(_ rating: Rating) -> some View {
+        RatingButton(
+            rating: rating, interval: showsIntervals ? card.intervals[rating] : nil,
+            height: Self.ratingHeight * scale
+        ) {
+            guarded {
+                rated = RatedPress(rating: rating)
+                onRate(rating)
+            }
+        }
+    }
+
+    /// Full width, in the accent, its label centred.
+    private var showAnswerButton: some View {
+        ReviewerPressButton(
+            minimumPress: minimumPress,
+            action: {
+                guarded {
+                    revealTrigger += 1
+                    onShowAnswer()
+                }
+            },
+            onShortPress: onShortPress
+        ) {
+            Group {
+                if isRendered {
+                    Text("Show Answer", bundle: .module)
+                } else {
+                    Text("Loading", bundle: .module, comment: "Show Answer while the card's question is still being drawn; it cannot be pressed yet.")
+                }
+            }
+            .font(.body.weight(.semibold))
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: Self.showAnswerHeight * scale)
+        }
+        .buttonStyle(AccentFillButtonStyle())
+        .hayakiProminentLabel()
+        .disabled(isAnswering || !isRendered)
+        .accessibilityIdentifier("show-answer")
     }
 
     private func guarded(_ action: () -> Void) {
@@ -82,6 +130,31 @@ struct AnswerBar: View {
         guard lastPress.map({ now - $0 >= cooldown }) != false else { return }
         lastPress = now
         action()
+    }
+}
+
+/// A full-width button filled with the theme's accent, its label in the
+/// theme's `onAccent`: Show Answer and the finished screen's primary button.
+/// Opaque, so it reads the same over any card.
+struct AccentFillButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        AccentFill(configuration: configuration)
+    }
+
+    private struct AccentFill: View {
+        let configuration: Configuration
+        @Environment(\.hayakiTheme) private var theme
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(theme.onAccent)
+                .background(theme.accent, in: .capsule)
+                .contentShape(.capsule)
+                .opacity(isEnabled ? 1 : 0.45)
+                .scaleEffect(configuration.isPressed ? 0.97 : 1)
+                .animation(.snappy(duration: 0.12), value: configuration.isPressed)
+        }
     }
 }
 
@@ -103,62 +176,62 @@ extension Rating {
     }
 }
 
+/// A rating: the interval it gives over its name, the name in the rating's
+/// colour, on the rating's opaque tint rather than glass, so both stay
+/// readable over any card. Good, the most used, is outlined.
 private struct RatingButton: View {
     let rating: Rating
     let interval: String?
-    let buttonHeight: Double
+    let height: Double
     let action: () -> Void
+    @Environment(\.hayakiTheme) private var theme
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 2) {
                 if let interval {
                     Text(interval)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .font(.caption)
+                        .foregroundStyle(SemanticColor.secondaryOnTint(for: theme.appearance))
                         .hayakiNumeric()
                 }
                 rating.title
-                    .font(.subheadline.weight(.semibold))
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color(hayakiRGB: rating.semanticColor.rgb(for: theme.appearance)))
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .frame(maxWidth: .infinity, minHeight: buttonHeight)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: height)
         }
-        .answerBarStyle(prominent: false)
-        .tint(rating.semanticColor.color)
-        .overlay {
-            if rating == .good {
-                Capsule()
-                    .strokeBorder(rating.semanticColor.color.opacity(0.32), lineWidth: 1)
-                    .allowsHitTesting(false)
-            }
-        }
+        .buttonStyle(RatingButtonStyle(
+            tint: rating.semanticColor.tint(for: theme.appearance),
+            outline: rating == .good ? Color(hayakiRGB: rating.semanticColor.rgb(for: theme.appearance)) : nil
+        ))
         .accessibilityLabel(rating.title)
         .accessibilityValue(Text(interval ?? ""))
         .accessibilityIdentifier("rating-\(rating)")
     }
 }
 
-private extension View {
-    func answerBarStyle(prominent: Bool) -> some View {
-        modifier(AnswerBarButtonStyle(prominent: prominent))
-    }
-}
+private struct RatingButtonStyle: ButtonStyle {
+    let tint: Color
+    let outline: Color?
 
-/// Liquid Glass buttons, or solid ones when the learner turns on Reduce
-/// Transparency.
-private struct AnswerBarButtonStyle: ViewModifier {
-    let prominent: Bool
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    func body(content: Content) -> some View {
-        switch (prominent, reduceTransparency) {
-        case (true, false): content.buttonStyle(.glassProminent).hayakiProminentLabel()
-        case (false, false): content.buttonStyle(.glass)
-        case (true, true): content.buttonStyle(.borderedProminent).hayakiProminentLabel()
-        case (false, true): content.buttonStyle(.bordered)
-        }
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        configuration.label
+            .background(tint, in: shape)
+            .overlay {
+                if let outline {
+                    shape.strokeBorder(outline, lineWidth: 1.5)
+                }
+            }
+            .contentShape(shape)
+            // Shrinks rather than fades, so the card never shows through.
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.snappy(duration: 0.12), value: configuration.isPressed)
     }
 }
 

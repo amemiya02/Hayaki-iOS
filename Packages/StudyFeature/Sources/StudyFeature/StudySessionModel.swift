@@ -40,6 +40,14 @@ public struct SessionSummary: Equatable, Sendable {
     /// Learning cards of the deck that come due later today, beyond Anki's
     /// learn-ahead limit.
     public let learningLaterToday: Int
+    /// The hour the next study day starts, from the collection's preferences.
+    public let rolloverHour: Int
+    /// Cards of the deck buried until the next day, for Unbury.
+    public let buriedCount: Int
+    /// The deck's daily limit, when the deck finished on it with more cards.
+    public let dailyLimit: DailyLimitReached?
+    /// The deck's description as plain text, or empty.
+    public let deckDescription: String
 }
 
 /// How many reviews got each rating.
@@ -112,11 +120,23 @@ public final class StudySessionModel {
     public private(set) var counts = StudyCounts(new: 0, learning: 0, due: 0)
     /// The queue of the card currently on screen, or nil when finished.
     public private(set) var activeQueue: ActiveQueue?
-    private var largestQueueSize = 0
-    public var hasStudyProgress: Bool { largestQueueSize > 0 }
+    /// Whether the session has anything to show progress through.
+    public var hasStudyProgress: Bool { reviewedCount + counts.total > 0 }
+    /// The session's progress: the reviews made so far over those plus the
+    /// cards left today.
     public var progress: Double {
-        guard largestQueueSize > 0 else { return 0 }
-        return Double(largestQueueSize - (counts.new + counts.learning + counts.due)) / Double(largestQueueSize)
+        let total = reviewedCount + counts.total
+        guard total > 0 else { return 0 }
+        return Double(reviewedCount) / Double(total)
+    }
+    /// The averages the remaining time is estimated from, read once a session.
+    private var estimate = StudyEstimate()
+    /// About how many minutes the cards left today will take.
+    public var remainingMinutes: Int { estimate.remainingMinutes(for: counts) }
+    /// The study bar's counts with their words, the current queue and the
+    /// remaining time.
+    var barCounts: StudyBarCounts {
+        StudyBarCounts(counts: counts, current: activeQueue, minutes: remainingMinutes)
     }
 
     public enum LeechFeedback: Equatable, Sendable {
@@ -125,6 +145,40 @@ public final class StudySessionModel {
     }
 
     public private(set) var leechFeedback: LeechFeedback?
+    /// The last review answered in this session, for the study bar's Undo
+    /// chip, while undoing would revert it: nil once it is undone or once
+    /// another undoable step, such as a flag or a bury, comes after it.
+    public private(set) var lastAnswer: AnsweredReview?
+    /// The core's undo step for `lastAnswer`.
+    @ObservationIgnored private var lastAnswerStep: UInt32?
+
+    /// The side the card's web view last finished drawing, as the study
+    /// screen reports it with `sideDidRender(_:)`.
+    private var renderedSide: ShownSide?
+
+    /// The side of the card on screen now, or nil when no card is shown.
+    public var shownSide: ShownSide? {
+        state.card.map { ShownSide(cardID: $0.id, isAnswer: state.answer != nil, presentation: presentationNumber) }
+    }
+
+    /// Whether the side on screen has finished drawing.
+    public var isShownSideRendered: Bool {
+        shownSide != nil && renderedSide == shownSide
+    }
+
+    /// Whether the answer can be revealed: a question is shown and has
+    /// finished drawing, so the learner never rates a card whose question
+    /// they did not see.
+    public var canShowAnswer: Bool {
+        state.question != nil && isShownSideRendered && !isBusy
+    }
+
+    /// Records that the card's web view finished drawing `side`. A report
+    /// for a side no longer shown is ignored.
+    public func sideDidRender(_ side: ShownSide) {
+        guard side == shownSide else { return }
+        renderedSide = side
+    }
 
     /// Reviews made in this session so far.
     public private(set) var reviewedCount = 0
@@ -151,6 +205,14 @@ public final class StudySessionModel {
     public private(set) var canUndo = false
     public private(set) var canRedo = false
     public private(set) var actionError: String?
+    /// The core's name for the undo step of choosing a deck to study.
+    @ObservationIgnored private var deckSelectionStep: String?
+
+    /// The next deck with cards left today, in the deck list's order, for
+    /// Continue on the finished screen; nil until it is found, and when every
+    /// other deck is done.
+    public private(set) var nextDeck: NextStudyDeck?
+    @ObservationIgnored private(set) var nextDeckLookup: Task<Void, Never>?
 
     // The core assigns a new counter whenever it applies, undoes or redoes
     // a step. Keep only review counters from this session in these sets.
@@ -189,7 +251,9 @@ public final class StudySessionModel {
             state = .failed(message: error.message)
             return
         }
+        deckSelectionStep = await store.core.deckSelectionStepName()
         await refreshReviewerPreferences()
+        estimate = await StudyEstimate.load(from: store)
         restartTimebox()
         await showNextCard()
     }
@@ -201,6 +265,7 @@ public final class StudySessionModel {
     public func run() async {
         // Subscribed before starting, so no change in between is missed.
         let changes = store.changes()
+        defer { nextDeckLookup?.cancel() }
         if case .loading = state {
             await start()
         }
@@ -248,13 +313,30 @@ public final class StudySessionModel {
         guard store.allowsNewProfileWork else { return }
         invalidatePrefetch()
         await runAction { () async throws(CoreError) in
-            let current = try await store.core.getCurrentDeck()
-            if current.id != deckID {
-                try await store.modify(.setCurrentDeck(.with { $0.did = deckID }))
-            }
+            guard await returnToDeck() else { return }
             cardOptions.removeAll()
             await refreshReviewerPreferences()
             await loadQueue(keepingVisibleSide: true)
+        }
+    }
+
+    /// Makes this session's deck the core's current one again when something
+    /// else, such as undoing a step, changed it: the queue is always the
+    /// current deck's. Returns false, showing why, when that cannot be done.
+    private func returnToDeck() async -> Bool {
+        do {
+            guard try await store.core.getCurrentDeck().id != deckID else { return true }
+            // The core would accept the id of a deck that is gone.
+            _ = try await store.core.getDeck(.with { $0.did = deckID })
+            try await store.modify(.setCurrentDeck(.with { $0.did = deckID }))
+            return true
+        } catch {
+            // Redo can bring the deck back.
+            await refreshUndoStatus()
+            state = .failed(message: error.kind == .notFoundError
+                ? String(localized: "This Deck no longer exists.", bundle: .module, comment: "Study screen, under \"Could Not Continue Studying\": undoing a step removed the deck being studied.")
+                : error.message)
+            return false
         }
     }
 
@@ -276,8 +358,10 @@ public final class StudySessionModel {
                 case .UNRECOGNIZED: nil
                 }
             }
-            largestQueueSize = max(largestQueueSize, counts.new + counts.learning + counts.due)
             if let next = queued.cards.first {
+                nextDeckLookup?.cancel()
+                nextDeckLookup = nil
+                nextDeck = nil
                 let card: StudyCard
                 let settings: CardOptions
                 if let cached = prefetched, cached.id == next.card.id, cached.states == next.states {
@@ -318,6 +402,7 @@ public final class StudySessionModel {
                 state = .question(card)
             } else {
                 invalidatePrefetch()
+                lookUpNextDeck()
                 state = .finished(try await summary())
             }
         } catch {
@@ -406,6 +491,8 @@ public final class StudySessionModel {
         guard case .answer(let card) = state, !isBusy else { return }
         isAnswering = true
         leechFeedback = nil
+        lastAnswer = nil
+        lastAnswerStep = nil
         defer { isAnswering = false }
         do {
             let taken = min(ContinuousClock.now - questionShownAt, try await answerTimeCap(for: card))
@@ -429,6 +516,10 @@ public final class StudySessionModel {
             reviewedCount += 1
             count(review, sign: 1)
             previousCardID = card.id
+            let answered = AnsweredReview(
+                number: reviewedCount, rating: rating, interval: card.intervals[rating],
+                spokenInterval: await spokenInterval(of: newState)
+            )
             var undoStatus: Anki_Collection_UndoStatus?
             if rating == .again, (try? await store.core.stateIsLeech(newState).val) == true {
                 let updated = try? await store.core.getCard(.with { $0.cid = card.id })
@@ -438,6 +529,8 @@ public final class StudySessionModel {
                 undoStatus = status
                 if !status.undo.isEmpty {
                     appliedReviews[status.lastStep] = review
+                    lastAnswer = answered
+                    lastAnswerStep = status.lastStep
                 }
             }
             revertedReviews.removeAll()
@@ -470,7 +563,7 @@ public final class StudySessionModel {
             guard canRedo else { return false }
             await redo()
         case .showAnswer:
-            guard state.question != nil else { return false }
+            guard canShowAnswer else { return false }
             await showAnswer(typed: typed)
         case .mark, .buryCard, .buryNote, .suspendCard, .suspendNote:
             guard state.card != nil else { return false }
@@ -495,7 +588,11 @@ public final class StudySessionModel {
                 reviewedCount -= 1
                 count(review, sign: -1)
                 revertedReviews[result.newStatus.lastStep] = review
+                lastAnswer = nil
+                lastAnswerStep = nil
+                leechFeedback = nil
             }
+            guard await returnToDeck() else { return }
             await showNextCard()
         }
     }
@@ -510,8 +607,20 @@ public final class StudySessionModel {
                 count(review, sign: 1)
                 appliedReviews[result.newStatus.lastStep] = review
             }
+            guard await returnToDeck() else { return }
             await showNextCard()
         }
+    }
+
+    /// How long until the card comes back after `state`, spelt out in the
+    /// core's language ("3 days"), or empty when the core cannot say.
+    private func spokenInterval(of state: Anki_Scheduler_SchedulingState) async -> String {
+        guard let seconds = state.intervalSeconds,
+              let text = try? await store.core.formatTimespan(.with {
+                  $0.seconds = Float(seconds)
+                  $0.context = .intervals
+              }) else { return "" }
+        return text.val.withoutIsolationMarks
     }
 
     private func count(_ review: SessionReview, sign: Int) {
@@ -550,6 +659,16 @@ public final class StudySessionModel {
         guard state.finished?.isFiltered == true else { return }
         await runAction { () async throws(CoreError) in
             try await store.modify(.rebuildFilteredDeck(.with { $0.did = deckID }))
+            await showNextCard()
+        }
+    }
+
+    /// Empties the finished filtered deck, returning its cards to their
+    /// home decks.
+    public func emptyFinishedFilteredDeck() async {
+        guard state.finished?.isFiltered == true else { return }
+        await runAction { () async throws(CoreError) in
+            try await store.modify(.emptyFilteredDeck(.with { $0.did = deckID }))
             await showNextCard()
         }
     }
@@ -653,30 +772,99 @@ public final class StudySessionModel {
     }
 
     private func applyUndoStatus(_ status: Anki_Collection_UndoStatus?) {
-        canUndo = status?.undo.isEmpty == false
-        canRedo = status?.redo.isEmpty == false
-        if !canRedo { revertedReviews.removeAll() }
+        // Choosing the deck to study is an undo step too. Undoing it would
+        // show another deck's cards, so it is never offered.
+        func isOffered(_ step: String?) -> Bool {
+            step?.isEmpty == false && step != deckSelectionStep
+        }
+        canUndo = isOffered(status?.undo)
+        canRedo = isOffered(status?.redo)
+        if status?.redo.isEmpty != false { revertedReviews.removeAll() }
+        // Undo would now revert something other than the last answer.
+        if let step = lastAnswerStep, status?.undo.isEmpty != false || status?.lastStep != step {
+            lastAnswer = nil
+            lastAnswerStep = nil
+        }
     }
 
     private func summary() async throws(CoreError) -> SessionSummary {
         let congrats = try await store.core.congratsInfo()
-        let nextDay = try await store.core.schedTimingToday().nextDayAt
+        let timing = try await store.core.schedTimingToday()
         let learningDelay = congrats.secsUntilNextLearn
         let nextLearningAt = congrats.learnRemaining > 0 && learningDelay < 86_400
             ? Date.now.addingTimeInterval(Double(learningDelay))
             : nil
+        let hasBuried = congrats.haveSchedBuried || congrats.haveUserBuried
+        let rollover = (try? await store.core.getPreferences().scheduling.rollover) ?? 4
         return SessionSummary(
             dailyLimitReached: congrats.newRemaining || congrats.reviewRemaining,
             nextLearningAt: nextLearningAt,
-            hasBuried: congrats.haveSchedBuried || congrats.haveUserBuried,
-            nextDayStartsAt: Date(timeIntervalSince1970: Double(nextDay)),
+            hasBuried: hasBuried,
+            nextDayStartsAt: Date(timeIntervalSince1970: Double(timing.nextDayAt)),
             isFiltered: congrats.isFilteredDeck,
             reviewed: reviewedCount,
             ratings: sessionRatings,
             timeSpent: sessionTime,
             studiedToday: try await store.core.studiedToday().val.withoutIsolationMarks,
-            learningLaterToday: Int(congrats.learnRemaining)
+            learningLaterToday: Int(congrats.learnRemaining),
+            rolloverHour: Int(rollover),
+            buriedCount: hasBuried ? await buriedCount() : 0,
+            dailyLimit: await reachedLimit(congrats, today: timing.daysElapsed),
+            deckDescription: FinishedText.plainText(fromHTML: congrats.deckDescription)
         )
+    }
+
+    /// Finds the next deck for Continue in the deck tree the Decks screen
+    /// shows. The finished screen does not wait for it: while RWKV scheduling
+    /// prepares, the tree's counts can take minutes.
+    private func lookUpNextDeck() {
+        nextDeckLookup?.cancel()
+        nextDeckLookup = Task { [weak self, store, deckID] in
+            let root = try? await store.dueDeckTree()
+            guard !Task.isCancelled else { return }
+            self?.nextDeck = root.flatMap { NextStudyDeck.after(deckID, in: $0.children.map(DeckListEntry.init)) }
+        }
+    }
+
+    /// The deck's cards (with its children's) buried until the next day.
+    private func buriedCount() async -> Int {
+        guard let deck = try? await store.core.getDeck(.with { $0.did = deckID }),
+              let search = try? await store.core.buildSearchString(.with {
+                  $0.deck = deck.name.replacingOccurrences(of: "\u{1F}", with: "::")
+              }).val,
+              let found = try? await store.core.searchCards(.with { $0.search = "\(search) is:buried" })
+        else { return 0 }
+        return found.ids.count
+    }
+
+    /// The daily limit that keeps cards of the deck waiting, with how many
+    /// cards it studied today count toward it; nil when no limit of its own
+    /// is reached, such as when a child deck's is.
+    private func reachedLimit(_ congrats: Anki_Scheduler_CongratsInfoResponse, today: UInt32) async -> DailyLimitReached? {
+        guard congrats.newRemaining || congrats.reviewRemaining,
+              let deck = try? await store.core.getDeck(.with { $0.did = deckID }),
+              case .normal(let normal)? = deck.kind,
+              let config = try? await store.core.getDeckConfig(.with { $0.dcid = normal.configID }).config,
+              let studied = try? await store.core.countsForDeckToday(.with { $0.did = deckID })
+        else { return nil }
+        // The deck's own limits for today, as the core picks them: today's
+        // override, then the deck's own limit, then its preset's.
+        let newLimit = normal.hasNewLimitToday && normal.newLimitToday.today == today
+            ? normal.newLimitToday.limit
+            : normal.hasNewLimit ? normal.newLimit : config.newPerDay
+        if congrats.newRemaining, studied.new >= newLimit {
+            return DailyLimitReached(kind: .new, studied: Int(studied.new), limit: Int(newLimit))
+        }
+        let reviewLimit = normal.hasReviewLimitToday && normal.reviewLimitToday.today == today
+            ? normal.reviewLimitToday.limit
+            : normal.hasReviewLimit ? normal.reviewLimit : config.reviewsPerDay
+        // New cards count toward the review limit, and wait behind it, unless
+        // the collection has them ignore it.
+        let options = try? await store.core.getDeckConfigsForUpdate(.with { $0.did = deckID })
+        let includesNew = options?.newCardsIgnoreReviewLimit != true
+        let reviewed = Int(studied.review) + (includesNew ? Int(studied.new) : 0)
+        guard congrats.reviewRemaining || includesNew, reviewed >= reviewLimit else { return nil }
+        return DailyLimitReached(kind: .review, studied: reviewed, limit: Int(reviewLimit))
     }
 
     func refreshReviewerDeckOptions() async {
@@ -835,6 +1023,62 @@ public struct AutoAdvancePlan: Equatable, Sendable {
 public struct StudyTimebox: Equatable, Sendable {
     public let reviewed: Int
     public let limit: Duration
+}
+
+/// One side of one showing of a card. Showing the same card again, after an
+/// undo for example, is another presentation.
+public struct ShownSide: Hashable, Sendable {
+    public let cardID: Int64
+    public let isAnswer: Bool
+    public let presentation: Int
+
+    public init(cardID: Int64, isAnswer: Bool, presentation: Int) {
+        self.cardID = cardID
+        self.isAnswer = isAnswer
+        self.presentation = presentation
+    }
+}
+
+/// A review just answered: the rating and when the card comes back.
+public struct AnsweredReview: Equatable, Sendable {
+    /// Which review of the session this was, so the same rating twice in a
+    /// row still counts as a new answer.
+    public let number: Int
+    public let rating: Rating
+    /// The interval the rating gave, as its button showed it, such as "3d".
+    public let interval: String
+    /// The same interval spelt out for VoiceOver, such as "3 days"; empty
+    /// when the core could not describe it.
+    public let spokenInterval: String
+}
+
+extension Anki_Scheduler_SchedulingState {
+    /// How long until a card in this state comes back, as Anki measures it
+    /// for the interval shown on a rating's button.
+    var intervalSeconds: Double? {
+        switch kind {
+        case .normal(let normal): normal.intervalSeconds
+        case .filtered(let filtered):
+            switch filtered.kind {
+            case .preview(let preview): Double(preview.scheduledSecs)
+            case .rescheduling(let rescheduling): rescheduling.originalState.intervalSeconds
+            case nil: nil
+            }
+        case nil: nil
+        }
+    }
+}
+
+extension Anki_Scheduler_SchedulingState.Normal {
+    var intervalSeconds: Double? {
+        switch kind {
+        case .new: 0
+        case .learning(let learning): Double(learning.scheduledSecs)
+        case .review(let review): Double(review.scheduledDays) * 86_400
+        case .relearning(let relearning): Double(relearning.learning.scheduledSecs)
+        case nil: nil
+        }
+    }
 }
 
 extension String {

@@ -5,7 +5,20 @@ public extension View {
     /// foot of the sidebar on iPad, whenever a sync runs: manual, automatic
     /// or one started in the background while the app is active.
     func syncProgressAccessory(_ model: SyncModel) -> some View {
-        modifier(SyncAccessoryModifier(model: model))
+        syncProgressAccessory(model, idleEnabled: false) { EmptyView() }
+    }
+
+    /// As ``syncProgressAccessory(_:)``, and while no sync strip shows, the
+    /// accessory holds `idle` instead whenever `idleEnabled` is true (the
+    /// Study action while cards are left). On iOS 26.0 and in the iPad
+    /// sidebar, where the accessory is not used, `idle` is not shown: the
+    /// screen offers it in its own place.
+    func syncProgressAccessory<Idle: View>(
+        _ model: SyncModel,
+        idleEnabled: Bool,
+        @ViewBuilder idle: () -> Idle
+    ) -> some View {
+        modifier(SyncAccessoryModifier(model: model, idleEnabled: idleEnabled, idle: idle()))
     }
 
     /// On iOS 26.0, where the tab view's bottom accessory cannot be hidden,
@@ -39,8 +52,10 @@ private struct SyncProgressInsetModifier: ViewModifier {
     }
 }
 
-private struct SyncAccessoryModifier: ViewModifier {
+private struct SyncAccessoryModifier<Idle: View>: ViewModifier {
     let model: SyncModel
+    let idleEnabled: Bool
+    let idle: Idle
     @State private var accessory: SyncAccessory?
     /// Set when Retry here may ask about a metered connection, which only the
     /// Sync screen can confirm.
@@ -61,7 +76,15 @@ private struct SyncAccessoryModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .bottomAccessory(isEnabled: accessory != nil && !inSidebar) { strip }
+            // The strip while a sync shows; otherwise the idle content, such
+            // as the Study action, which comes back when the strip hides.
+            .bottomAccessory(isEnabled: !inSidebar && (accessory != nil || idleEnabled)) {
+                if accessory != nil {
+                    strip
+                } else {
+                    idle
+                }
+            }
             .environment(\.syncStripFallback, fallbackStrip)
             .tabViewSidebarBottomBar {
                 if accessory != nil, inSidebar {
@@ -229,9 +252,10 @@ struct SyncAccessoryStrip: View {
             .controlSize(.small)
             .accessibilityHidden(true)
         case .succeeded:
+            // A neutral check: green means Due, not done.
             Image(systemName: "checkmark.circle.fill")
                 .font(.title3)
-                .foregroundStyle(.green)
+                .foregroundStyle(.secondary)
                 .symbolEffect(.bounce, value: bounce)
                 .onAppear { if !reduceMotion { bounce.toggle() } }
                 .accessibilityHidden(true)

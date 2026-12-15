@@ -30,6 +30,7 @@ public struct BrowseScreen: View {
     /// for confirmation.
     @State private var deletion: DeletionSummary?
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.scenePhase) private var scenePhase
     /// The row shown beside the list on iPad.
     @State private var focusedRow: Int64?
     #if os(iOS)
@@ -70,6 +71,9 @@ public struct BrowseScreen: View {
             }
         }
         .task { await model.run() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await model.refreshOnReturnToForeground() } }
+        }
     }
 
     private var showsDetailColumn: Bool {
@@ -143,7 +147,7 @@ public struct BrowseScreen: View {
 
     private var browseLayout: some View {
         VStack(spacing: 0) {
-            if !isSelecting { modePicker }
+            if !isSelecting { BrowseChipBar(model: model) }
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
@@ -153,11 +157,30 @@ public struct BrowseScreen: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        // The system's default placement for a tab root.
+        .hayakiBackground(.grouped)
+        // Always in view: the chips write their search terms into it.
         .searchable(
             text: $model.searchText,
+            placement: Self.searchPlacement,
             prompt: Text("Anki search, such as deck:Spanish", bundle: .module)
         )
+        .searchSuggestions {
+            // With an empty field, the searches submitted before.
+            if model.searchText.isEmpty {
+                ForEach(model.recentSearches, id: \.self) { recent in
+                    Button {
+                        Task { await model.openRecentSearch(recent) }
+                    } label: {
+                        Label {
+                            Text(verbatim: recent)
+                        } icon: {
+                            Image(systemName: "clock.arrow.circlepath")
+                        }
+                    }
+                    .accessibilityHint(Text("Recent search", bundle: .module))
+                }
+            }
+        }
         .autocorrectionDisabled()
         #if os(iOS)
         .textInputAutocapitalization(.never)
@@ -165,12 +188,20 @@ public struct BrowseScreen: View {
         // Like Anki, search when the learner submits, not on every keystroke:
         // half-typed searches are often not valid yet.
         .onSubmit(of: .search) {
-            Task { await model.search() }
+            Task { await model.submitSearch() }
         }
         .onChange(of: model.searchText) { _, text in
             // Clearing the field shows every card again.
             if text.isEmpty { Task { await model.search() } }
         }
+    }
+
+    private static var searchPlacement: SearchFieldPlacement {
+        #if os(iOS)
+        .navigationBarDrawer(displayMode: .always)
+        #else
+        .automatic
+        #endif
     }
 
     private var title: Text {
@@ -235,45 +266,6 @@ public struct BrowseScreen: View {
         var id: [Int64] { noteIDs }
     }
 
-    private var modePicker: some View {
-        HStack {
-            modeToggle
-            if model.state == .loaded {
-                resultCount
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-        }
-        .frame(maxWidth: 440)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity)
-        .background(.bar)
-    }
-
-    private var resultCount: Text {
-        switch model.mode {
-        case .cards: Text("\(model.rowIDs.count) Cards", bundle: .module)
-        case .notes: Text("\(model.rowIDs.count) Notes", bundle: .module)
-        }
-    }
-
-    private var modeToggle: some View {
-        Picker(selection: Binding {
-            model.mode
-        } set: { mode in
-            Task { await model.setMode(mode) }
-        }) {
-            Text("Cards", bundle: .module).tag(CardBrowserModel.Mode.cards)
-            Text("Notes", bundle: .module).tag(CardBrowserModel.Mode.notes)
-        } label: {
-            Text("Browse Mode", bundle: .module)
-        }
-        .pickerStyle(.segmented)
-        .accessibilityIdentifier("browse-mode")
-    }
-
     private var configurationMenu: some View {
         Menu {
             Button {
@@ -293,7 +285,6 @@ public struct BrowseScreen: View {
                     Text("Filters", bundle: .module)
                 } icon: { Image(systemName: "line.3.horizontal.decrease") }
             }
-            SortMenu(model: model)
             Button {
                 sheet = .columns
             } label: {
@@ -426,9 +417,10 @@ public struct BrowseScreen: View {
             // The shape of the results while the search runs.
             List(0..<12, id: \.self) { _ in
                 CardRowContent(row: nil, columns: model.visibleColumns, truncates: true, flagLabel: nil)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 16))
             }
             .hayakiScrollBackground()
-            .listStyle(.plain)
+            .browseListStyle()
             .scrollDisabled(true)
             .loadingPlaceholder()
         case .invalidSearch(let message):
@@ -483,7 +475,7 @@ public struct BrowseScreen: View {
             ScrollViewReader { scrolling in
                 resultList
                 .hayakiScrollBackground()
-                .listStyle(.plain)
+                .browseListStyle()
                 .accessibilityIdentifier("browse-results")
                 .refreshable { await model.refreshResults() }
                 .task(id: model.generation) {
@@ -506,6 +498,9 @@ public struct BrowseScreen: View {
             VStack(spacing: 0) {
                 row(rowID)
             }
+            // The Flag stripe sits near the leading edge, the text at the
+            // usual 20-point margin.
+            .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 16))
             .tag(rowID)
             .accessibilityIdentifier(rowID == lastRowID ? "browse-last-result" : "browse-result")
         }
@@ -531,7 +526,10 @@ public struct BrowseScreen: View {
         } else {
             Group {
                 if model.mode == .cards {
+                    // The due label takes the trailing edge; the row still
+                    // opens its card.
                     NavigationLink(value: CardLink(cardID: rowID)) { row }
+                        .navigationLinkIndicatorVisibility(.hidden)
                 } else {
                     Button {
                         open(rowID, asInfo: false)
@@ -586,6 +584,16 @@ struct CardLink: Hashable {
 }
 
 private extension View {
+    /// The rows on one rounded surface, close under the chips.
+    @ViewBuilder
+    func browseListStyle() -> some View {
+        #if os(iOS)
+        listStyle(.insetGrouped).contentMargins(.top, 4, for: .scrollContent)
+        #else
+        listStyle(.plain)
+        #endif
+    }
+
     /// While selecting, the list shows selection circles. (The package also
     /// builds for macOS so its tests run on the Mac.)
     @ViewBuilder
@@ -598,58 +606,6 @@ private extension View {
     }
 }
 
-/// The sort order menu: the column, then ascending or descending.
-private struct SortMenu: View {
-    let model: CardBrowserModel
-
-    var body: some View {
-        Menu {
-            // The column list is long, so it is a submenu showing the
-            // current column; the direction stays one tap away.
-            Picker(selection: column) {
-                ForEach(model.sortColumns) { column in
-                    Text(column.label).tag(column.id)
-                }
-            } label: {
-                Text("Sort By", bundle: .module)
-            }
-            .pickerStyle(.menu)
-            Picker(selection: reverse) {
-                Text("Ascending", bundle: .module).tag(false)
-                Text("Descending", bundle: .module).tag(true)
-            } label: {
-                Text("Order", bundle: .module)
-            }
-        } label: {
-            Label {
-                Text("Sort", bundle: .module)
-            } icon: {
-                Image(systemName: "arrow.up.arrow.down")
-            }
-        }
-        .disabled(model.sortColumns.isEmpty)
-    }
-
-    private var column: Binding<String> {
-        Binding {
-            model.sort.column
-        } set: { id in
-            guard let column = model.sortColumns.first(where: { $0.id == id }) else { return }
-            Task { await model.sortBy(column) }
-        }
-    }
-
-    private var reverse: Binding<Bool> {
-        Binding {
-            model.sort.reverse
-        } set: { reverse in
-            var sort = model.sort
-            sort.reverse = reverse
-            Task { await model.setSort(sort) }
-        }
-    }
-}
-
 /// Rows load the visible columns from the core in pages.
 private struct CardRowView: View {
     let model: CardBrowserModel
@@ -658,7 +614,10 @@ private struct CardRowView: View {
 
     var body: some View {
         let row = model.row(for: cardID)
-        CardRowContent(row: row, columns: model.visibleColumns, truncates: truncates, flagLabel: flagLabel(row))
+        CardRowContent(
+            row: row, columns: model.visibleColumns, truncates: truncates, flagLabel: flagLabel(row),
+            showsTemplate: model.mode == .cards && model.showsTemplateNames, cardsMode: model.mode == .cards
+        )
             .redacted(reason: row == nil ? .placeholder : [])
             .task(id: RowVersion(cardID: cardID, generation: model.generation)) {
                 await model.loadRow(cardID)
@@ -677,68 +636,107 @@ private struct CardRowView: View {
     }
 }
 
-/// A row: the sort field, then the deck and due date, then any other shown
-/// columns. A flagged card has a bar of its flag's color along the leading
-/// edge, and a suspended card is dimmed.
-private struct CardRowContent: View {
+/// A row of at least 64 points: a Flag stripe at the leading edge, the sort
+/// field, then "answer · Deck" (and the Card Template where the list mixes
+/// templates), and at the trailing edge when the card is due, colored by its
+/// queue. Other columns the learner chose follow as a line of details. At the
+/// accessibility text sizes the sort field takes up to three lines, and the
+/// due label has a line of its own below the rest.
+struct CardRowContent: View {
     let row: CardRow?
     let columns: [BrowserColumn]
     let truncates: Bool
     let flagLabel: Text?
+    var showsTemplate = false
+    var cardsMode = true
     @AppStorage(AppearanceSettings.browseMediaFilenamesKey) private var showsMediaFilenames = false
     @AppStorage(AppearanceSettings.browseTextScaleKey) private var textScale = 1.0
     @ScaledMetric(relativeTo: .body) private var primarySize = 17.0
     @ScaledMetric(relativeTo: .subheadline) private var secondarySize = 15.0
     @ScaledMetric(relativeTo: .footnote) private var detailSize = 13.0
-    @ScaledMetric(relativeTo: .body) private var barWidth = 4.0
+    @ScaledMetric(relativeTo: .body) private var rowHeight = 48.0
+    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            flagBar
-            VStack(alignment: .leading, spacing: 3) {
+        HStack(spacing: 8) {
+            flagStripe
+            VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: primaryText)
                     .font(.system(size: primarySize * textScale))
-                    .lineLimit(truncates ? 2 : nil)
+                    .foregroundStyle(row?.isDimmed == true ? SemanticColor.secondaryInk : Color.primary)
+                    .lineLimit(truncates ? (isLargeText ? 3 : 1) : nil)
                 if let secondaryText {
                     Text(verbatim: secondaryText)
                         .font(.system(size: secondarySize * textScale))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SemanticColor.secondaryInk)
                         .lineLimit(truncates ? 1 : nil)
                 }
                 if !details.isEmpty {
                     Text(verbatim: details.joined(separator: "  ·  "))
                         .font(.system(size: detailSize * textScale))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(SemanticColor.tertiaryInk)
                         .lineLimit(truncates ? 1 : nil)
                 }
+                if isLargeText {
+                    HStack(spacing: 8) { markAndDueText }
+                }
             }
-            Spacer(minLength: 0)
-            if let row, let badge = MarkBadge(mark: row.mark) {
-                badge
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !isLargeText { markAndDueText }
         }
-        .padding(.vertical, 4)
-        .opacity(row?.isDimmed == true ? 0.45 : 1)
+        // With the list's insets, 64 points at the default text size; taller
+        // with larger text.
+        .frame(minHeight: rowHeight)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityValue(stateLabel ?? Text(verbatim: ""))
     }
 
-    /// A rounded bar of the flag's color, or an empty space of the same width
-    /// so every row's text lines up.
-    private var flagBar: some View {
-        RoundedRectangle(cornerRadius: barWidth / 2)
-            .fill(row?.flag?.color ?? .clear)
-            .frame(width: barWidth)
-            .frame(maxHeight: .infinity)
-            .accessibilityHidden(true)
+    private var isLargeText: Bool { dynamicTypeSize.isAccessibilitySize }
+
+    @ViewBuilder
+    private var markAndDueText: some View {
+        if row?.mark == .marked {
+            Image(systemName: "star.fill")
+                .font(.footnote)
+                .foregroundStyle(SemanticColor.secondaryInk)
+                .accessibilityLabel(Text("Marked", bundle: .module))
+        }
+        dueText
     }
 
-    /// The flag or suspension, which the bar and dimming show, for VoiceOver.
-    private var stateLabel: Text? {
-        if let flagLabel { return flagLabel }
-        if row?.isDimmed == true { return Text("Suspended", bundle: .module) }
-        return nil
+    /// A 4-point stripe in the Flag's color, named for VoiceOver, or an
+    /// empty space of the same width so every row's text lines up.
+    @ViewBuilder
+    private var flagStripe: some View {
+        if let flag = row?.flag {
+            RoundedRectangle(cornerRadius: 2)
+                .fill(flag.color)
+                .frame(width: 4)
+                .padding(.vertical, 2)
+                .accessibilityElement()
+                .accessibilityLabel(flagLabel ?? flag.label)
+        } else {
+            Color.clear
+                .frame(width: 4)
+                .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder
+    private var dueText: some View {
+        if let label = row?.dueLabel {
+            Text(verbatim: label.text(locale: locale))
+                .font(.system(size: secondarySize * textScale))
+                .monospacedDigit()
+                .foregroundStyle(label.color)
+                .lineLimit(isLargeText ? nil : 1)
+                .fixedSize(horizontal: !isLargeText, vertical: true)
+                .accessibilityLabel(Text(verbatim: label.spokenText(locale: locale)))
+        } else if row == nil {
+            Text(verbatim: "in 3d")
+                .font(.system(size: secondarySize * textScale))
+        }
     }
 
     private var primaryText: String {
@@ -748,16 +746,20 @@ private struct CardRowContent: View {
         return text.isEmpty ? (row.question.isEmpty ? "–" : row.question) : text
     }
 
+    /// "answer preview · Deck", and the Card Template where the list shows
+    /// cards of several templates.
     private var secondaryText: String? {
-        guard let row else { return "Deck · due" }
-        let parts = [row.deck, row.due].filter { !$0.isEmpty }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        guard let row else { return "Answer preview · Deck" }
+        var parts = [row.answerPreview(showsMediaFilenames: showsMediaFilenames), row.deck]
+        if showsTemplate { parts.append(row.template) }
+        let shown = parts.filter { !$0.isEmpty }
+        return shown.isEmpty ? nil : shown.joined(separator: " · ")
     }
 
     private var details: [String] {
         guard let row else { return [] }
-        return row.detailColumns(columns).compactMap { column in
-            let value = row.displayText(for: column.id, showsMediaFilenames: showsMediaFilenames)
+        return row.detailColumns(columns, cardsMode: cardsMode).compactMap { column in
+            let value = row.displayText(for: column.id, showsMediaFilenames: showsMediaFilenames, locale: locale)
             return value.isEmpty ? nil : "\(column.label): \(value)"
         }
     }
@@ -799,46 +801,32 @@ private struct BrowseDetailPane: View {
     }
 }
 
-/// A small symbol for a marked or buried card. (A row shows a flag as a
-/// colored bar and a suspended card dimmed instead.)
-struct MarkBadge: View {
-    let symbol: String
-    let color: Color
-    let label: Text
-
-    init?(mark: CardRow.Mark) {
-        switch mark {
-        case .none, .flag, .suspended:
-            return nil
-        case .marked:
-            symbol = "star.fill"
-            color = .purple
-            label = Text("Marked", bundle: .module)
-        case .buried:
-            symbol = "moon.zzz.fill"
-            color = .brown
-            label = Text("Buried", bundle: .module)
+extension DueLabel {
+    /// The label's color: the queue's signal, or the secondary or lowest
+    /// text tone.
+    var color: Color {
+        switch tone {
+        case .signal(let signal): signal.color
+        case .secondary: SemanticColor.secondaryInk
+        case .tertiary: SemanticColor.tertiaryInk
         }
-    }
-
-    var body: some View {
-        Image(systemName: symbol)
-            .foregroundStyle(color)
-            .accessibilityLabel(label)
     }
 }
 
 extension CardRow.Flag {
+    /// The Flag's color, as Android Hayaki tunes it: at least 4.5:1 on the
+    /// app's backgrounds in light and dark mode.
     var color: Color {
-        switch self {
-        case .red: .red
-        case .orange: .orange
-        case .green: .green
-        case .blue: .blue
-        case .pink: .pink
-        case .turquoise: .teal
-        case .purple: .purple
+        let (light, dark): (UInt32, UInt32) = switch self {
+        case .red: (0xB3261E, 0xF2B8B5)
+        case .orange: (0x8B5000, 0xF0C36D)
+        case .green: (0x1B6E3A, 0x8BD8A0)
+        case .blue: (0x1F5BC4, 0xA8C7FA)
+        case .pink: (0xA3436F, 0xF2A9CB)
+        case .turquoise: (0x006A66, 0x7DD3CC)
+        case .purple: (0x6B4A8E, 0xCDB4F2)
         }
+        return Color(browseLight: light, dark: dark)
     }
 
     var label: Text {
@@ -851,5 +839,26 @@ extension CardRow.Flag {
         case .turquoise: Text("Turquoise flag", bundle: .module)
         case .purple: Text("Purple flag", bundle: .module)
         }
+    }
+}
+
+private extension Color {
+    /// One sRGB value in light appearance and another in dark, resolved by
+    /// the view it is drawn in.
+    init(browseLight light: UInt32, dark: UInt32) {
+        func component(_ rgb: UInt32, _ shift: UInt32) -> CGFloat {
+            CGFloat((rgb >> shift) & 255) / 255
+        }
+        #if canImport(UIKit)
+        self.init(uiColor: UIColor { traits in
+            let rgb = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: component(rgb, 16), green: component(rgb, 8), blue: component(rgb, 0), alpha: 1)
+        })
+        #else
+        self.init(nsColor: NSColor(name: nil) { appearance in
+            let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: component(rgb, 16), green: component(rgb, 8), blue: component(rgb, 0), alpha: 1)
+        })
+        #endif
     }
 }

@@ -1,6 +1,546 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "new" : {
+      "comment" : "Study bar: after the number of new cards left, as in \"8 new\". Lower case in English.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新規"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新卡片"
+          }
+        }
+      }
+    },
+    "learning" : {
+      "comment" : "Study bar: after the number of learning cards left, as in \"1 learning\". Lower case in English.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "学習中"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "学习中"
+          }
+        }
+      }
+    },
+    "due" : {
+      "comment" : "Study bar: after the number of cards due for review, as in \"12 due\". Lower case in English.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復習待ち"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待复习"
+          }
+        }
+      }
+    },
+    "%lld min" : {
+      "comment" : "Study bar: the minutes the cards left will take, after the deck's name, as in \"N3 · 9 min\".",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld分"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 分钟"
+          }
+        }
+      }
+    },
+    "%lld new, %lld learning, %lld due, current: %@, about %lld minutes." : {
+      "comment" : "VoiceOver label of the study bar's counts: the cards left in each queue, the queue of the card on screen (one of the words new, learning, due) and the minutes left.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld new, %2$lld learning, %3$lld due, current: %4$@, about %#@minutes@."
+          },
+          "substitutions" : {
+            "minutes" : {
+              "argNum" : 5,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minute"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minutes"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新規%1$lld枚、学習中%2$lld枚、復習待ち%3$lld枚、現在：%4$@、約%5$lld分。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新卡片 %1$lld 张，学习中 %2$lld 张，待复习 %3$lld 张，当前：%4$@，约 %5$lld 分钟。"
+          }
+        }
+      }
+    },
+    "%lld new, %lld learning, %lld due, about %lld minutes." : {
+      "comment" : "VoiceOver label of the study bar's counts when no card is shown.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld new, %2$lld learning, %3$lld due, about %#@minutes@."
+          },
+          "substitutions" : {
+            "minutes" : {
+              "argNum" : 4,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minute"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minutes"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新規%1$lld枚、学習中%2$lld枚、復習待ち%3$lld枚、約%4$lld分。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新卡片 %1$lld 张，学习中 %2$lld 张，待复习 %3$lld 张，约 %4$lld 分钟。"
+          }
+        }
+      }
+    },
+    "%@ is done for today" : {
+      "comment" : "Finished screen headline: the deck studied has nothing left today.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」は今日の分が完了"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」今天已完成"
+          }
+        }
+      }
+    },
+    "Continue with %@" : {
+      "comment" : "Finished screen's main button: studies the next deck with cards left today.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」へ進む"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续学习「%@」"
+          }
+        }
+      }
+    },
+    "Back to Decks" : {
+      "comment" : "Finished screen's main button when no other deck has cards left: closes the study screen.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デッキ一覧に戻る"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回牌组"
+          }
+        }
+      }
+    },
+    "Next card in %@" : {
+      "comment" : "Finished screen: how long until the next learning card comes due, such as \"8 min\".",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次のカードは %@ 後"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一张卡片 %@ 后到期"
+          }
+        }
+      }
+    },
+    "New day starts at %@" : {
+      "comment" : "Finished screen: the time the next study day begins, from the collection's preferences, such as \"4:00 AM\".",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しい日は %@ に始まります"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新的一天从 %@ 开始"
+          }
+        }
+      }
+    },
+    "%lld cards" : {
+      "comment" : "How many cards a deck has left today.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld枚"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 张卡片"
+          }
+        }
+      }
+    },
+    "Studied unit for %lld cards" : {
+      "comment" : "Under the number of cards studied in the session, in the form that number takes: \"card studied\", \"cards studied\". Only the words: the number is shown larger above.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@unit@"
+          },
+          "substitutions" : {
+            "unit" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "card studied"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "cards studied"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "枚学習"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "张卡片已学"
+          }
+        }
+      }
+    },
+    "%@ or %@" : {
+      "comment" : "Under the share of the session's reviews answered Good or Easy: the two ratings' names.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@または%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@或%@"
+          }
+        }
+      }
+    },
+    "New card limit reached · %lld of %lld" : {
+      "comment" : "Finished screen: the deck's daily limit of new cards is reached; how many were studied of the limit.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New card limit reached · %1$lld of %2$lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新規カードの上限に達しました · %1$lld / %2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已达新卡片上限 · %1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "Review limit reached · %lld of %lld" : {
+      "comment" : "Finished screen: the deck's daily review limit is reached; how many were studied of the limit.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review limit reached · %1$lld of %2$lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復習の上限に達しました · %1$lld / %2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已达复习上限 · %1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "%lld buried Cards" : {
+      "comment" : "Under Unbury Cards on the finished screen: how many cards are buried until tomorrow.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld buried Card"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld buried Cards"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留中のカード %lld 枚"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 张卡片已暂缓"
+          }
+        }
+      }
+    },
+    "Empty Filtered Deck" : {
+      "comment" : "Finished screen: returns the filtered deck's cards to their own decks.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィルター単語帳を空にする"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清空筛选牌组"
+          }
+        }
+      }
+    },
+    "Study Now" : {
+      "comment" : "Finished screen: studies the learning cards that have just come due.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今すぐ学習"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即学习"
+          }
+        }
+      }
+    },
+    "About this Deck" : {
+      "comment" : "Finished screen: the collapsed section with the deck's description.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデッキについて"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关于此牌组"
+          }
+        }
+      }
+    },
+    "Loading" : {
+      "comment" : "Show Answer while the card's question is still being drawn; it cannot be pressed yet.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み込み中"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加载中"
+          }
+        }
+      }
+    },
+    "Undo %@" : {
+      "comment" : "The study bar's Undo chip, after a rating: undoes that rating.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を取り消す"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撤销「%@」"
+          }
+        }
+      }
+    },
+    "Rated %@. Next review in %@. Double-tap to undo." : {
+      "comment" : "VoiceOver announcement after a rating: the rating's name and when the card comes back, such as \"3 days\".",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」で評価しました。次の復習は %2$@ 後。ダブルタップで取り消し。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已评为「%1$@」。%2$@ 后复习。轻点两下撤销。"
+          }
+        }
+      }
+    },
+    "Rated %@. Double-tap to undo." : {
+      "comment" : "VoiceOver announcement after a rating, when intervals are hidden: the rating's name.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」で評価しました。ダブルタップで取り消し。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已评为「%@」。轻点两下撤销。"
+          }
+        }
+      }
+    },
     "Next review in %@" : {
       "comment" : "Answer notice: when the rated card comes back, such as 4d.",
       "localizations" : {
@@ -14,57 +554,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 后再次复习"
-          }
-        }
-      }
-    },
-    "Next learning card %@" : {
-      "comment" : "Finished screen: the time the next learning card comes due today.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "次の学習カード %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下一张学习卡 %@"
-          }
-        }
-      }
-    },
-    "New study day %@" : {
-      "comment" : "Finished screen: when the next study day starts, such as \"Tomorrow, 4:00 AM\".",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新しい学習日 %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新的学习日 %@"
-          }
-        }
-      }
-    },
-    "Reviewed" : {
-      "comment" : "Under the number of cards reviewed in the session.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "復習済み"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已复习"
           }
         }
       }
@@ -2342,87 +2831,6 @@
         }
       }
     },
-    "Cards Buried for Today" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カードを翌学習日まで保留"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "卡片已暂缓至下一学习日"
-          }
-        }
-      }
-    },
-    "Daily Limit Reached" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1日の上限に達しました"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已达到每日上限"
-          }
-        }
-      }
-    },
-    "More Cards Later Today" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日の後ほど学習できるカードがあります"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今天稍后还有卡片"
-          }
-        }
-      }
-    },
-    "This filtered deck is finished. Rebuild it to look for more cards." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このフィルター単語帳の学習は終了しました。再構築すると他のカードを探せます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此筛选牌组已学完。重新构建可查找更多卡片。"
-          }
-        }
-      }
-    },
-    "%lld new, %lld learning, %lld due left" : {
-      "comment" : "VoiceOver label for the counts at the top of the study screen: new cards, learning cards and due review cards left today.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "残り：新規%lld枚、学習中%lld枚、復習待ち%lld枚"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "剩余：新卡片 %lld 张，学习中 %lld 张，待复习 %lld 张"
-          }
-        }
-      }
-    },
     "Again" : {
       "comment" : "Rating: the learner did not recall the card.",
       "localizations" : {
@@ -2436,23 +2844,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重来"
-          }
-        }
-      }
-    },
-    "All Done for Today" : {
-      "comment" : "Title shown when a study session ends, or a deck is opened that has nothing left to study today.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日の学習は完了です"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日学习已完成"
           }
         }
       }
@@ -2487,6 +2878,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法继续学习"
+          }
+        }
+      }
+    },
+    "This Deck no longer exists." : {
+      "comment" : "Study screen, under \"Could Not Continue Studying\": undoing a step removed the deck being studied.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Deck no longer exists."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデッキはもう存在しません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此牌组已不存在。"
           }
         }
       }
@@ -2623,23 +3037,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此卡片要求输入“%@”字段，但其笔记类型中没有该字段。"
-          }
-        }
-      }
-    },
-    "This deck has nothing left to study today." : {
-      "comment" : "Shown when a deck is opened for studying but has no cards left for today.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このデッキで今日学習するカードはもうありません。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此牌组今天没有剩余的卡片需要学习。"
           }
         }
       }

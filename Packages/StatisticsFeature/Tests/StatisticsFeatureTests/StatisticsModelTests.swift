@@ -43,6 +43,8 @@ struct StatisticsModelTests {
             #expect(today.filteredReviews == 0)
             #expect(today.matureReviews == 1)
             #expect(today.matureCorrect == 1)
+            #expect(today.byKind.map(\.kind) == [.learning, .review, .relearning, .filtered])
+            #expect(today.byKind.map(\.count) == [1, 2, 0, 0])
         }
     }
 
@@ -366,47 +368,74 @@ struct StatisticsModelTests {
         }
     }
 
-    @Test("The study streak counts consecutive days with reviews, up to today or yesterday")
-    func studyStreak() async throws {
+    @Test("Days studied counts the last 30 study days with reviews, whatever the period")
+    func daysStudied() async throws {
         try await withTemporaryCollection { store in
-            let deck = try await store.addDeck(named: "Streak")
-            let cards = try await store.addBasicNotes(count: 4, toDeck: deck)
-            try await store.makeReviewCardsDueToday(cards, intervalDays: 10)
-            try await store.review(cards[0], rating: .good, daysAgo: 1, seconds: 5)
-            try await store.review(cards[1], rating: .good, daysAgo: 2, seconds: 5)
-            try await store.review(cards[2], rating: .good, daysAgo: 4, seconds: 5)
-
+            let deck = try await store.addDeck(named: "History")
+            let cards = try await store.addBasicNotes(count: 5, toDeck: deck)
+            try await store.makeReviewCardsDueToday(cards, intervalDays: 60)
             let model = StatisticsModel(store: store)
             await model.refresh()
-            // Not studied yet today: the streak still runs through yesterday.
-            #expect(model.graphs?.studyStreak == StudyStreak(days: 2, isAtLeast: false))
+            #expect(model.graphs?.daysStudied == DaysStudied(days: 0))
 
-            try await store.review(cards[3], rating: .good)
+            // Two reviews on one day are one day; 29 days ago is the 30th
+            // day, and 30 days ago is outside it.
+            try await store.review(cards[0], rating: .good, daysAgo: 1, seconds: 2)
+            try await store.review(cards[1], rating: .again, daysAgo: 1, seconds: 2)
+            try await store.review(cards[2], rating: .good, daysAgo: 29, seconds: 2)
+            try await store.review(cards[3], rating: .good, daysAgo: 30, seconds: 2)
+            try await store.review(cards[4], rating: .good, daysAgo: 200, seconds: 2)
+            for period in StatisticsPeriod.allCases {
+                model.period = period
+                await model.refresh()
+                #expect(model.graphs?.daysStudied == DaysStudied(days: 2), "\(period)")
+            }
+
+            let other = try await store.addDeck(named: "Other")
+            try await store.review(store.addBasicNotes(count: 1, toDeck: other)[0], rating: .good)
             await model.refresh()
-            #expect(model.graphs?.studyStreak == StudyStreak(days: 3, isAtLeast: false))
+            #expect(model.graphs?.daysStudied.days == 3)
+            model.scope = .deck(id: deck)
+            await model.refresh()
+            #expect(model.graphs?.daysStudied.days == 2)
         }
     }
 
-    @Test("A streak that reaches the start of the period is shown as at least that long")
-    func studyStreakBeyondPeriod() async throws {
+    @Test("The calendar covers the whole year, even when the charts show a month")
+    func calendarCoversTheYear() async throws {
         try await withTemporaryCollection { store in
-            let deck = try await store.addDeck(named: "Streak")
-            let cards = try await store.addBasicNotes(count: 35, toDeck: deck)
+            let deck = try await store.addDeck(named: "History")
+            let cards = try await store.addBasicNotes(count: 2, toDeck: deck)
             try await store.makeReviewCardsDueToday(cards, intervalDays: 60)
-            for (daysAgo, card) in cards.enumerated() {
-                try await store.review(card, rating: .good, daysAgo: daysAgo, seconds: 2)
-            }
+            try await store.review(cards[0], rating: .good, daysAgo: 3, seconds: 2)
+            try await store.review(cards[1], rating: .good, daysAgo: 100, seconds: 2)
 
             let model = StatisticsModel(store: store)
-            model.period = .month
             await model.refresh()
-            let month = try #require(model.graphs?.studyStreak)
-            #expect(month.isAtLeast)
-            #expect(month.days == 31)
+            let month = try #require(model.graphs)
+            #expect(month.period == .month)
+            #expect(month.reviewDays.map(\.offset) == [-3])
+            let calendar = Calendar.statisticsCalendar
+            let latest = calendar.component(.year, from: month.studyDate)
+            let reviews = [latest - 1, latest].reduce(0) { total, year in
+                total + month.calendarHeatMap(year: year, firstWeekday: .monday).totalReviews
+            }
+            #expect(reviews == 2)
+        }
+    }
 
-            model.period = .allTime
+    @Test("Statistics cover every deck until another scope is chosen, whatever the current deck")
+    func scopeStartsAtAllDecks() async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            try await store.addBasicNotes(count: 2, toDeck: spanish)
+            try await store.addBasicNotes(count: 1, toDeck: store.addDeck(named: "Geography"))
+            try await store.modify(.setCurrentDeck(.with { $0.did = spanish }))
+
+            let model = StatisticsModel(store: store)
             await model.refresh()
-            #expect(model.graphs?.studyStreak == StudyStreak(days: 35, isAtLeast: false))
+            #expect(model.scope == .collection)
+            #expect(model.graphs?.cardCounts.total == 3)
         }
     }
 

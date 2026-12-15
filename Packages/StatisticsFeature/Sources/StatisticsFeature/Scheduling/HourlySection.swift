@@ -5,7 +5,6 @@ import SwiftUI
 struct HourlySection: View {
     let graphs: StatisticsGraphs
     @Environment(\.statisticsReportPeriod) private var reportPeriod
-    @Environment(\.hayakiTheme) private var theme
     private var displayedPeriod: StatisticsPeriod { reportPeriod ?? graphs.period }
     private var hours: [HourlyReviews] { graphs.displaying(displayedPeriod).hourlyReviews }
     @State private var position: Double?
@@ -16,7 +15,7 @@ struct HourlySection: View {
                 chart
             } else {
                 Text("There are no reviews in this period.", bundle: .module)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SemanticColor.secondaryInk)
             }
         } header: {
             StatisticsCardHeader(title: Text("Hourly Breakdown", bundle: .module), reading: reading)
@@ -44,7 +43,8 @@ struct HourlySection: View {
                     yStart: .value("Reviews", 0.0),
                     yEnd: .value("Reviews", Double(hour.count))
                 )
-                .foregroundStyle(theme.accent.opacity(0.7))
+                // Neutral: the accent never colours a count.
+                .foregroundStyle(.secondary)
                 .accessibilityLabel(hourLabel(hour.hour))
                 .accessibilityValue(value(for: hour))
                 if let rate = hour.successRate {
@@ -75,20 +75,20 @@ struct HourlySection: View {
             AxisMarks(values: [0, 4, 8, 12, 16, 20].map(Double.init)) { value in
                 AxisGridLine()
                 if let hour = value.as(Double.self) {
-                    AxisValueLabel { Text(Int(hour), format: .number) }
+                    AxisValueLabel { Text(Int(hour), format: .number).foregroundStyle(SemanticColor.secondaryInk) }
                 }
             }
         }
         .chartYAxis {
-            AxisMarks(position: .leading)
+            inkYAxisMarks(position: .leading)
             AxisMarks(position: .trailing, values: [0, 0.5, 1].map { $0 * Double(maximum) }) { value in
                 if let count = value.as(Double.self) {
-                    AxisValueLabel { Text(count / Double(maximum), format: .percent) }
+                    AxisValueLabel { Text(count / Double(maximum), format: .percent).foregroundStyle(SemanticColor.secondaryInk) }
                 }
             }
         }
-        .chartYAxisLabel(position: .leading) { Text("Reviews", bundle: .module) }
-        .chartYAxisLabel(position: .trailing) { Text("Correct", bundle: .module) }
+        .chartYAxisLabel(position: .leading) { Text("Reviews", bundle: .module).foregroundStyle(SemanticColor.secondaryInk) }
+        .chartYAxisLabel(position: .trailing) { Text("Correct", bundle: .module).foregroundStyle(SemanticColor.secondaryInk) }
         .frame(height: 190)
     }
 

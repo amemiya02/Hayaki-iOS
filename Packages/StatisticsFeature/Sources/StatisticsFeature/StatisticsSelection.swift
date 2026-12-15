@@ -9,8 +9,8 @@ public enum StatisticsScope: Hashable, Sendable {
 
 /// How far back the statistics look at the learner's review history.
 ///
-/// Charts of the collection as it is now (today's studying, card counts) do
-/// not depend on it; charts of past reviews (ratings) do.
+/// Charts of the collection as it is now (today's studying, card counts) and
+/// the calendar do not depend on it; charts of past reviews (ratings) do.
 public enum StatisticsPeriod: CaseIterable, Hashable, Sendable {
     case month
     case threeMonths
@@ -18,11 +18,11 @@ public enum StatisticsPeriod: CaseIterable, Hashable, Sendable {
     case allTime
 
     /// The number of days of review history the core reads; 0 reads all of it.
+    /// At least a year, as the calendar shows whole years; each chart takes
+    /// its own period from that.
     var days: UInt32 {
         switch self {
-        case .month: 30
-        case .threeMonths: 90
-        case .year: 365
+        case .month, .threeMonths, .year: 365
         case .allTime: 0
         }
     }
@@ -33,7 +33,7 @@ public enum StatisticsPeriod: CaseIterable, Hashable, Sendable {
         case .month: String(localized: "1 Month", bundle: .module, comment: "Statistics period: the last month.")
         case .threeMonths: String(localized: "3 Months", bundle: .module, comment: "Statistics period: the last three months.")
         case .year: String(localized: "1 Year", bundle: .module, comment: "Statistics period: the last year.")
-        case .allTime: String(localized: "All Time", bundle: .module, comment: "Statistics period: the whole review history.")
+        case .allTime: String(localized: "Deck Life", bundle: .module, comment: "Statistics period: the whole review history, Anki's \"deck life\".")
         }
     }
 }

@@ -1,4 +1,6 @@
+import AnkiCore
 import AnkiProto
+import CollectionStore
 
 /// Collection-wide preferences shared with other clients.
 public struct StatisticsPreferences: Equatable, Sendable {
@@ -27,5 +29,21 @@ public struct StatisticsPreferences: Equatable, Sendable {
         self.firstWeekday = .init(rawValue: source.calendarFirstDayOfWeek.rawValue + 1) ?? .sunday
         self.includeBacklog = source.futureDueShowBacklog
         self.separateInactive = source.cardCountsSeparateInactive
+    }
+}
+
+extension StatisticsPreferences {
+    static func load(from store: CollectionStore) async throws -> StatisticsPreferences {
+        StatisticsPreferences(try await store.core.getGraphPreferences())
+    }
+
+    /// Saves just one option, preserving changes made by other clients, and
+    /// lets every open screen know.
+    static func save(_ change: Change, in store: CollectionStore) async throws -> StatisticsPreferences {
+        var current = try await store.core.getGraphPreferences()
+        change.apply(to: &current)
+        try await store.core.setGraphPreferences(current)
+        store.signal(.config)
+        return StatisticsPreferences(current)
     }
 }

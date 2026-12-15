@@ -1,4 +1,5 @@
 import Charts
+import HayakiAppearance
 import SwiftUI
 
 /// A bar chart of cards per day (or their running total) that can be
@@ -24,7 +25,7 @@ struct DailyCardCountChart: View {
             // chartYAxisLabel, which the scrolling plot area clipped.
             title
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SemanticColor.secondaryInk)
             chart(runningTotals)
         }
     }
@@ -70,6 +71,7 @@ struct DailyCardCountChart: View {
             }
         }
         .chartXScale(domain: (Double(range.lowerBound) - 0.5)...(Double(range.upperBound) + 0.5))
+        .inkChartAxes()
         .chartXSelection(value: $position)
         .dailyChartScrolling(range: range, initialDay: initialDay, enabled: reportPeriod == nil)
         .frame(height: 180)

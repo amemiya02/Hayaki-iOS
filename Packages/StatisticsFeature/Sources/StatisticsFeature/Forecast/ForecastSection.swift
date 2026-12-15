@@ -4,6 +4,7 @@ import SwiftUI
 struct ForecastSection: View {
     let graphs: StatisticsGraphs
     @Environment(\.statisticsReportPeriod) private var reportPeriod
+    @Environment(\.locale) private var locale
     private var displayedPeriod: StatisticsPeriod { reportPeriod ?? graphs.period }
     @Binding var includeBacklog: Bool
     @State private var showCumulative = false
@@ -12,18 +13,7 @@ struct ForecastSection: View {
     var body: some View {
         let forecast = graphs.displaying(displayedPeriod).forecast(includeBacklog: includeBacklog)
         Section {
-            if forecast.hasBacklog {
-                if reportPeriod == nil {
-                    Toggle(isOn: $includeBacklog) { Text("Show Backlog", bundle: .module) }
-                }
-            }
-            if forecast.days.isEmpty {
-                Text("There are no cards due in this period.", bundle: .module)
-                    .foregroundStyle(.secondary)
-            } else {
-                if reportPeriod == nil {
-                    Toggle(isOn: $showCumulative) { Text("Running Total", bundle: .module) }
-                }
+            if !forecast.days.isEmpty {
                 DailyCardCountChart(
                     days: forecast.days, range: chartRange(for: forecast),
                     cumulative: showCumulative, title: Text("Cards Due", bundle: .module),
@@ -33,7 +23,17 @@ struct ForecastSection: View {
                 summary(forecast)
             }
         } header: {
-            StatisticsCardHeader(title: Text("Future Due", bundle: .module), reading: reading(forecast))
+            StatisticsCardHeader(
+                title: Text("Future Due", bundle: .module), reading: Text(verbatim: reading(forecast).text(locale: locale)),
+                showsOptions: forecast.hasBacklog || !forecast.days.isEmpty
+            ) {
+                if forecast.hasBacklog {
+                    Toggle(isOn: $includeBacklog) { Text("Show Backlog", bundle: .module) }
+                }
+                if !forecast.days.isEmpty {
+                    Toggle(isOn: $showCumulative) { Text("Running Total", bundle: .module) }
+                }
+            }
         }
         .onChange(of: graphs.period) { position = nil }
         .onChange(of: includeBacklog) { position = nil }
@@ -60,13 +60,9 @@ struct ForecastSection: View {
         return Double(forecast.total) / Double(max(1, latest - earliest))
     }
 
-    private func reading(_ forecast: DueForecast) -> Text? {
-        guard !forecast.days.isEmpty else { return nil }
-        let days = max(1, span(forecast).latest)
-        return Text(
-            "About \(Int(average(forecast).rounded()), format: .number) cards due per day over the next \(days, format: .number) days",
-            bundle: .module,
-            comment: "Future Due card reading: the average number of cards due each day, and the number of days ahead."
+    private func reading(_ forecast: DueForecast) -> ForecastReading {
+        ForecastReading(
+            total: forecast.total, averagePerDay: average(forecast), days: max(1, span(forecast).latest)
         )
     }
 
@@ -79,7 +75,7 @@ struct ForecastSection: View {
             Text("Total", bundle: .module)
         }
         LabeledContent {
-            Text(average.rounded(), format: .number)
+            Text(average, format: .number.precision(.fractionLength(0...1)))
         } label: {
             Text("Average Due per Day", bundle: .module)
         }

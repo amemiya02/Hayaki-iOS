@@ -10,29 +10,25 @@ extension View {
     /// Lets the learner organise the decks of `model`: the sheets and alerts
     /// behind `NewDeckButton`, `NewFilteredDeckButton` and each deck row's
     /// actions (see `deckActions(for:)`).
+    /// `request` carries the actions; the screen keeps it so it can ask for
+    /// one too, such as Custom Study from the Study action.
     func deckManagement(
-        _ model: DeckListModel, profileID: UUID?, onStudy: @escaping (StudyDeck) -> Void
+        _ model: DeckListModel, request: DeckActionRequest, onStudy: @escaping (StudyDeck) -> Void
     ) -> some View {
-        modifier(DeckManagement(model: model, profileID: profileID, onStudy: onStudy))
+        modifier(DeckManagement(model: model, request: request, onStudy: onStudy))
     }
 }
 
 private struct DeckManagement: ViewModifier {
     let model: DeckListModel
+    let request: DeckActionRequest
     let onStudy: (StudyDeck) -> Void
     @State private var studyAfterDismiss: StudyDeck?
-    @State private var request: DeckActionRequest
     @State private var renaming: DeckNode?
     @State private var newName = ""
     @State private var deleting: (deck: DeckNode, deletion: DeckDeletion)?
     /// A deck action that failed, shown as a banner above the decks.
     @State private var failure: InlineError?
-
-    init(model: DeckListModel, profileID: UUID?, onStudy: @escaping (StudyDeck) -> Void) {
-        self.model = model
-        self.onStudy = onStudy
-        _request = State(initialValue: DeckActionRequest(profileID: profileID))
-    }
 
     func body(content: Content) -> some View {
         content

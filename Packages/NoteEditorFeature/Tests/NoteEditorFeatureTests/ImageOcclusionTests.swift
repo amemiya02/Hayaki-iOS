@@ -77,6 +77,98 @@ struct ImageOcclusionTests {
         }
     }
 
+    @Test("An image occlusion note can be added once it has a mask, and undo gives back its image and masks")
+    func undoAdding() async throws {
+        try await withTemporaryCollection { store in
+            let editor = NoteEditorModel(store: store)
+            await editor.load()
+            try await editor.startImageOcclusion(with: TestImage.encoded(as: .png))
+            #expect(!editor.firstFieldHasContent)
+            editor.addOcclusionMask(in: CGRect(x: 0.1, y: 0.2, width: 0.3, height: 0.4))
+            #expect(editor.firstFieldHasContent)
+            guard case .added(let added) = await editor.add() else {
+                Issue.record("Could not create occlusion note")
+                return
+            }
+            #expect(editor.occlusionImageData == nil)
+            #expect(!editor.firstFieldHasContent)
+
+            try await editor.undoAdding(added)
+
+            #expect(try await store.noteCount() == 0)
+            #expect(editor.occlusionImageData != nil)
+            #expect(editor.occlusionMasks.count == 1)
+        }
+    }
+
+    @Test("Pinned fields and tags carry over to the next image occlusion note, which is a note of its own")
+    func carriesPinnedFields() async throws {
+        try await withTemporaryCollection { store in
+            let editor = NoteEditorModel(store: store)
+            await editor.load()
+            var guids: Set<String> = []
+            for number in 1...2 {
+                try await editor.startImageOcclusion(with: TestImage.encoded(as: .png))
+                if number == 1 {
+                    #expect(editor.fields.map(\.name) == ["Occlusion", "Image", "Header", "Back Extra", "Comments"])
+                    try await editor.setSticky(true, ofField: 2)
+                    editor.setText("Anatomy", ofField: 2)
+                    editor.setText("Left hand", ofField: 3)
+                    editor.addTags("bones")
+                }
+                editor.addOcclusionMask(in: CGRect(x: 0.1, y: 0.2, width: 0.3, height: 0.4))
+                guard case .added(let added) = await editor.add() else {
+                    Issue.record("Could not create occlusion note \(number)")
+                    return
+                }
+                #expect(editor.fields.map(\.content) == ["", "", "Anatomy", "", ""])
+                #expect(editor.tags == ["bones"])
+                #expect(!editor.hasChanges)
+                #expect(editor.occlusionMasks.isEmpty)
+
+                let note = try await store.core.getNote(.with { $0.nid = added.noteID })
+                #expect(note.fields[2] == "Anatomy")
+                #expect(note.fields[3] == (number == 1 ? "Left hand" : ""))
+                #expect(note.tags == ["bones"])
+                guids.insert(note.guid)
+            }
+            #expect(guids.count == 2)
+        }
+    }
+
+    @Test("A removed image occlusion note can be restored after another note type was chosen")
+    func restoresRemovedNote() async throws {
+        try await withTemporaryCollection { store in
+            let editor = NoteEditorModel(store: store)
+            await editor.load()
+            let basic = editor.notetypeID
+            try await editor.startImageOcclusion(with: TestImage.encoded(as: .png))
+            editor.addOcclusionMask(in: CGRect(x: 0.1, y: 0.2, width: 0.3, height: 0.4))
+            guard case .added(let added) = await editor.add() else {
+                Issue.record("Could not create occlusion note")
+                return
+            }
+            await editor.selectNotetype(basic)
+            editor.setText("hueso", ofField: 0)
+            try await editor.undoAdding(added)
+            #expect(editor.keptText == .removedNote)
+
+            try await editor.restoreKeptText()
+            #expect(editor.isImageOcclusion)
+            #expect(editor.occlusionImageData != nil)
+            #expect(editor.occlusionMasks.count == 1)
+            guard case .added(let again) = await editor.add() else {
+                Issue.record("Could not add the restored note")
+                return
+            }
+            #expect(again.cardCount == 1)
+
+            try await editor.restoreKeptText()
+            #expect(!editor.isImageOcclusion)
+            #expect(editor.fields[0].text == "hueso")
+        }
+    }
+
     @Test("An image occlusion deck package keeps the shared image and is reviewable after import")
     func exportMasks() async throws {
         let generated = ProcessInfo.processInfo.environment["HAYAKI_IMAGE_OCCLUSION_FIXTURE"]

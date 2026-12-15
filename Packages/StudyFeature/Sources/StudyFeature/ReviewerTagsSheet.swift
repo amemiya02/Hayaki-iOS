@@ -1,4 +1,5 @@
 import AnkiCore
+import HayakiAppearance
 import SwiftUI
 
 struct ReviewerTagsSheet: View {
@@ -16,7 +17,7 @@ struct ReviewerTagsSheet: View {
                     TextField(reviewerLocalized("Tags"), text: Binding(get: { draft ?? "" }, set: { draft = $0 }))
                         .autocorrectionDisabled()
                     Text("Separate tags with spaces.", bundle: .module)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SemanticColor.secondaryInk)
                 } else if error == nil {
                     ProgressView()
                 }

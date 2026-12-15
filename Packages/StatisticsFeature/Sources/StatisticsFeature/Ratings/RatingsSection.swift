@@ -1,4 +1,5 @@
 import Charts
+import HayakiAppearance
 import SwiftUI
 
 /// A bar chart of how often each rating was chosen in the period, stacked by
@@ -14,7 +15,7 @@ struct RatingsSection: View {
         Section {
             if ratings.isEmpty {
                 Text("No reviews in this period.", bundle: .module)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SemanticColor.secondaryInk)
             } else {
                 results
             }
@@ -58,7 +59,10 @@ struct RatingsSection: View {
             domain: ReviewedCardKind.allCases.map(\.title),
             range: ReviewedCardKind.allCases.map(\.color)
         )
-        .chartLegend(position: .bottom)
+        .chartLegend(position: .bottom) {
+            InkChartLegend(entries: ReviewedCardKind.allCases.map { ($0.title, $0.color) })
+        }
+        .inkChartAxes()
         .chartXSelection(value: $selectedRating)
         .frame(height: 220)
         .padding(.vertical, 8)

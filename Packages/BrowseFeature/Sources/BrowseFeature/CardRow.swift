@@ -1,4 +1,5 @@
 import AnkiProto
+import Foundation
 
 /// One card as the browser lists it, with the text the core shows for it.
 public struct CardRow: Identifiable, Equatable, Sendable {
@@ -10,6 +11,16 @@ public struct CardRow: Identifiable, Equatable, Sendable {
     public var sortField: String { cells[Self.sortFieldColumn] ?? question }
     public var deck: String { cells[Self.deckColumn] ?? "" }
     public var due: String { cells[Self.dueColumn] ?? "" }
+    /// The answer side without the question, as one line of text: the
+    /// row's preview of what the card asks for.
+    public var answer: String { cells[Self.answerColumn] ?? "" }
+    /// In cards mode, the name of the card's Card Template ("Card 2"; for a
+    /// cloze card "Cloze 3"), if that column is shown.
+    public var template: String { cells[Self.templateColumn] ?? "" }
+
+    /// When the card is due or which state it is in, colored by its queue;
+    /// nil until read, or if the core could not say.
+    public internal(set) var dueLabel: DueLabel?
 
     /// The flag of a flagged card, shown as a colored bar on its row.
     public var flag: Flag? {
@@ -22,20 +33,60 @@ public struct CardRow: Identifiable, Equatable, Sendable {
     static let sortFieldColumn = "noteFld"
     static let deckColumn = "deck"
     static let dueColumn = "cardDue"
-    /// The columns every row shows as its primary and secondary text, fetched
-    /// whatever columns the learner chose.
-    static let summaryColumns = [sortFieldColumn, deckColumn, dueColumn]
+    static let answerColumn = "answer"
+    static let templateColumn = "template"
+    /// The columns every row shows as its two lines, fetched whatever columns
+    /// the learner chose: the sort field, then the answer and the deck. The
+    /// due column is shown as the trailing ``dueLabel`` instead.
+    static let summaryColumns = [sortFieldColumn, answerColumn, deckColumn, dueColumn]
 
-    /// The shown columns the row lists as details: those its primary and
-    /// secondary text do not already show.
-    public func detailColumns(_ columns: [BrowserColumn]) -> [BrowserColumn] {
-        columns.filter { !Self.summaryColumns.contains($0.id) }
+    /// The shown columns the row lists as details: those its two lines and
+    /// due label do not already show. In cards mode the Card Template is part
+    /// of the second line, not a detail.
+    public func detailColumns(_ columns: [BrowserColumn], cardsMode: Bool = true) -> [BrowserColumn] {
+        columns.filter { column in
+            !Self.summaryColumns.contains(column.id) && !(cardsMode && column.id == Self.templateColumn)
+        }
     }
 
-    /// The engine brackets audio filenames with speaker symbols.
-    public func displayText(for column: String, showsMediaFilenames: Bool) -> String {
+    /// The answer for the row's second line, on one line without stray
+    /// spaces; empty when it only repeats the sort field, as the core's text
+    /// does for cards whose answer is typed in.
+    public func answerPreview(showsMediaFilenames: Bool) -> String {
+        func oneLine(_ column: String) -> String {
+            displayText(for: column, showsMediaFilenames: showsMediaFilenames).split(whereSeparator: \.isWhitespace)
+                .joined(separator: " ")
+        }
+        let answer = oneLine(Self.answerColumn)
+        return answer == oneLine(Self.sortFieldColumn) ? "" : answer
+    }
+
+    /// The engine brackets audio filenames with speaker symbols. Dates,
+    /// which the engine writes as ISO dates, are shown in the learner's
+    /// locale.
+    public func displayText(for column: String, showsMediaFilenames: Bool, locale: Locale = .current) -> String {
         let text = cells[column] ?? ""
+        if let date = Self.localizedDate(text, locale: locale) { return date }
         return showsMediaFilenames ? text : text.replacing(/🔉[^🔉]*🔉/, with: "")
+    }
+
+    /// An ISO date ("2026-12-15") or date and time ("2026-12-15 @ 09:56"), as
+    /// the engine writes them in local time, in the locale's own format;
+    /// nil for any other text.
+    static func localizedDate(_ text: String, locale: Locale = .current) -> String? {
+        guard let match = text.wholeMatch(of: /(\d{4})-(\d{2})-(\d{2})(?: @ (\d{2}):(\d{2}))?/),
+              let year = Int(match.output.1), let month = Int(match.output.2), let day = Int(match.output.3) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let components = DateComponents(
+            year: year, month: month, day: day,
+            hour: match.output.4.flatMap { Int($0) }, minute: match.output.5.flatMap { Int($0) }
+        )
+        guard let date = calendar.date(from: components) else { return nil }
+        var style = Date.FormatStyle(date: .abbreviated, time: match.output.4 == nil ? .omitted : .shortened)
+        style.locale = locale
+        style.timeZone = .current
+        return date.formatted(style)
     }
     /// How the core marks the card: flagged, marked, suspended or buried.
     public let mark: Mark

@@ -14,11 +14,12 @@ final class LocalizationUITests: XCTestCase {
         let studyActions: String
         let editNote: String
         let noteType: String
+        let daysStudied: String
     }
 
     private let english = Interface(
         language: "en", locale: "en_US", browse: "Browse", stats: "Stats", more: "More", showAnswer: "Show Answer", good: "Good", minuteSuffix: "m",
-        studyActions: "Study Actions", editNote: "Edit Note", noteType: "Note Type"
+        studyActions: "Study Actions", editNote: "Edit Note", noteType: "Note Type", daysStudied: "Days studied"
     )
 
     func testEnglishAfterRelaunch() throws {
@@ -28,14 +29,14 @@ final class LocalizationUITests: XCTestCase {
     func testJapaneseAfterRelaunch() throws {
         try verify(.init(
             language: "ja", locale: "ja_JP", browse: "閲覧", stats: "統計", more: "その他", showAnswer: "解答を表示", good: "正解", minuteSuffix: "分",
-            studyActions: "学習操作", editNote: "ノートを編集", noteType: "ノートタイプ"
+            studyActions: "学習操作", editNote: "ノートを編集", noteType: "ノートタイプ", daysStudied: "学習日数"
         ))
     }
 
     func testSimplifiedChineseAfterRelaunch() throws {
         try verify(.init(
             language: "zh-Hans", locale: "zh_CN", browse: "浏览", stats: "统计", more: "更多", showAnswer: "显示答案", good: "良好", minuteSuffix: "分",
-            studyActions: "学习操作", editNote: "编辑笔记", noteType: "笔记类型"
+            studyActions: "学习操作", editNote: "编辑笔记", noteType: "笔记类型", daysStudied: "学习天数"
         ))
     }
 
@@ -44,7 +45,8 @@ final class LocalizationUITests: XCTestCase {
             language: "ar", locale: "ar_SA", browse: english.browse, stats: english.stats, more: english.more,
             showAnswer: english.showAnswer, good: english.good,
             minuteSuffix: english.minuteSuffix,
-            studyActions: english.studyActions, editNote: english.editNote, noteType: english.noteType
+            studyActions: english.studyActions, editNote: english.editNote, noteType: english.noteType,
+            daysStudied: english.daysStudied
         ), rightToLeft: true)
 
         let row = deck(named: "Geography", in: app)
@@ -81,8 +83,32 @@ final class LocalizationUITests: XCTestCase {
                 ? app.staticTexts[label].firstMatch
                 : app.tabBars.buttons[label]
             XCTAssertTrue(destination.waitForExistence(timeout: 10), label)
+            if label == language.stats {
+                destination.tap()
+                let daysStudied = app.descendants(matching: .any)["days-studied"].firstMatch
+                XCTAssertTrue(daysStudied.waitForExistence(timeout: 20))
+                XCTAssertTrue(daysStudied.label.contains(language.daysStudied), daysStudied.label)
+                attach("Statistics", in: app)
+            }
         }
+        let decks = UIDevice.current.userInterfaceIdiom == .pad
+            ? app.staticTexts.matching(NSPredicate(format: "label IN %@", ["Decks", "デッキ", "牌组"])).firstMatch
+            : app.tabBars.buttons.element(boundBy: 0)
+        decks.tap()
         try verifyStudyAndEditor(language, in: app, row: row)
+    }
+
+    func testWelcomeIsTranslated() {
+        continueAfterFailure = false
+        for (language, title) in [("en", "Welcome to Hayaki"), ("ja", "Hayaki へようこそ"), ("zh-Hans", "欢迎使用 Hayaki")] {
+            let app = XCUIApplication()
+            app.launchEnvironment["HAYAKI_UI_TEST_EMPTY_COLLECTION"] = UUID().uuidString
+            app.launchArguments += ["-AppleLanguages", "(\(language))"]
+            app.launch()
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 30), title)
+            attach("Welcome \(language)", in: app)
+            app.terminate()
+        }
     }
 
     private func app(byLaunching language: Interface, rightToLeft: Bool = false) throws -> XCUIApplication {
@@ -106,7 +132,7 @@ final class LocalizationUITests: XCTestCase {
     ) throws {
         row.tap()
         let showAnswer = app.buttons["show-answer"]
-        XCTAssertTrue(showAnswer.waitForExistence(timeout: 30))
+        XCTAssertTrue(showAnswer.waitForEnabled(timeout: 30))
         XCTAssertEqual(showAnswer.label, language.showAnswer)
         showAnswer.tap()
 

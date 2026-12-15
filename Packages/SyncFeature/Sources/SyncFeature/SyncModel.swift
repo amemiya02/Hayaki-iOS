@@ -15,7 +15,6 @@ public final class SyncModel {
     }
 
     public enum Badge: Equatable, Sendable {
-        case signedOut
         case pendingChanges
         case oneWay
     }
@@ -83,10 +82,17 @@ public final class SyncModel {
     public var network: SyncNetwork? { networkOverride?() ?? observedNetwork }
     public var needsMeteredConfirmation: Bool { pendingMeteredAction != nil }
 
+    /// The status dot on the Decks sync button. There is none until sync is
+    /// set up, as there is no button.
     public var badge: Badge? {
-        guard policy.showsStatusBadge else { return nil }
-        return account == nil ? .signedOut : lastKnownBadge
+        guard policy.showsStatusBadge, hasAccount else { return nil }
+        return lastKnownBadge
     }
+
+    /// Whether sync is set up: the learner is signed in to AnkiWeb or to a
+    /// self-hosted server. Until then Decks has no sync button; sync is set
+    /// up from More or the welcome screen.
+    public var hasAccount: Bool { account != nil }
 
     private var lastKnownBadge: Badge?
     // The backend caches server status on the collection, so a new sign-in
@@ -127,7 +133,6 @@ public final class SyncModel {
 
     @ObservationIgnored private let store: CollectionStore
     @ObservationIgnored private let storage: any SyncAccountStorage
-    @ObservationIgnored private let onCollectionDownloaded: (() -> Void)?
     @ObservationIgnored private let preferences: UserDefaults?
     @ObservationIgnored private let preferenceKeys: (policy: String, lastAttempt: String)
     @ObservationIgnored private let networkOverride: (() -> SyncNetwork)?
@@ -137,20 +142,16 @@ public final class SyncModel {
 
     /// - Parameter storage: Where the sign-in is kept; the Keychain unless a
     ///   test passes another.
-    /// - Parameter onCollectionDownloaded: Runs after the downloaded collection
-    ///   is open and before media sync starts.
     public init(
         store: CollectionStore,
         storage: any SyncAccountStorage = KeychainSyncAccountStorage(),
         preferences: UserDefaults? = nil,
         profileID: UUID? = nil,
-        onCollectionDownloaded: (() -> Void)? = nil,
         network: (() -> SyncNetwork)? = nil,
         now: @escaping () -> Date = Date.init
     ) {
         self.store = store
         self.storage = storage
-        self.onCollectionDownloaded = onCollectionDownloaded
         self.preferences = preferences
         let keys = Self.keys(for: profileID)
         preferenceKeys = keys
@@ -705,7 +706,6 @@ public final class SyncModel {
             self.account = account
         }
         status = .synced(outcome)
-        if outcome.kind == .downloaded { onCollectionDownloaded?() }
         if syncMedia { await self.syncMedia(after: outcome) }
     }
 

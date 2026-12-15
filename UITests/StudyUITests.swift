@@ -30,15 +30,29 @@ final class StudyUITests: XCTestCase {
 
     func testOpeningADeckRevealingAndRatingACard() throws {
         openDeck("Geography")
-        // The counts, Close and the study actions sit in the system navigation bar.
+        // Close, the deck over its counts, Undo and the study actions sit in
+        // the system navigation bar, in that order.
         let navigationBar = app.navigationBars.firstMatch
         let counts = navigationBar.descendants(matching: .any)["study-counts"]
         XCTAssertTrue(counts.waitForExistence(timeout: 20))
         let countsBefore = counts.label
-        XCTAssertTrue(countsBefore.hasSuffix("due left"), countsBefore)
-        XCTAssertTrue(navigationBar.buttons["Close"].exists)
+        // VoiceOver hears the counts with their words, the current queue and
+        // the time left, whether or not the words fit on screen.
+        XCTAssertTrue(countsBefore.contains(" new, "), countsBefore)
+        XCTAssertTrue(countsBefore.contains(" due, current: new, about "), countsBefore)
+        XCTAssertTrue(countsBefore.hasSuffix("minutes.") || countsBefore.hasSuffix("minute."), countsBefore)
+        let close = navigationBar.buttons["Close"]
+        XCTAssertTrue(close.exists)
+        let undoButton = navigationBar.buttons["Undo"]
+        XCTAssertTrue(undoButton.exists, "Undo keeps its place in the bar")
+        XCTAssertFalse(undoButton.isEnabled, "Nothing to undo yet")
         let studyActions = navigationBar.buttons["Study Actions"]
         XCTAssertTrue(studyActions.exists)
+        XCTAssertLessThan(close.frame.midX, counts.frame.midX)
+        XCTAssertLessThan(counts.frame.midX, undoButton.frame.midX)
+        XCTAssertLessThan(undoButton.frame.midX, studyActions.frame.midX)
+        // iOS 26+ Liquid Glass toolbar items sit inside a 44 pt capsule with a 36 pt glyph frame.
+        XCTAssertGreaterThanOrEqual(undoButton.frame.height, 36)
         // The Decks toolbar's Add Note stays in the hierarchy under the study
         // screen, so the menu's own Add Note is one more.
         let addNote = app.buttons.matching(NSPredicate(format: "label == %@", "Add Note"))
@@ -57,9 +71,13 @@ final class StudyUITests: XCTestCase {
         let hiddenDeletion = app.webViews.staticTexts
             .matching(NSPredicate(format: "label CONTAINS %@", "[...]")).firstMatch
         XCTAssertTrue(hiddenDeletion.waitForExistence(timeout: 60), "The question is drawn")
+        // Show Answer works only once the question is on screen.
+        let showAnswer = app.buttons["show-answer"]
+        XCTAssertTrue(showAnswer.waitForEnabled(timeout: 20))
+        XCTAssertEqual(showAnswer.label, "Show Answer")
         attachScreen("1 question")
 
-        app.buttons["show-answer"].tap()
+        showAnswer.tap()
         let good = app.buttons["rating-good"]
         XCTAssertTrue(good.waitForExistence(timeout: 10))
         // The answer side fills the deletion in.
@@ -72,19 +90,57 @@ final class StudyUITests: XCTestCase {
         attachScreen("2 answer")
 
         good.tap()
-        // The session moves on: the next question, and the counts drop.
-        XCTAssertTrue(app.buttons["show-answer"].waitForExistence(timeout: 10))
+        // The rating shows as the Undo chip, in the counts' place in the bar
+        // and never over the card.
+        let undo = app.buttons["undo-feedback"]
+        if !undo.exists {
+            XCTAssertTrue(undo.waitForExistence(timeout: 10))
+        }
+        XCTAssertEqual(undo.label, "Undo Good")
+        XCTAssertLessThanOrEqual(undo.frame.maxY, navigationBar.frame.maxY + 1)
+        XCTAssertGreaterThanOrEqual(undo.frame.height, 44)
+        attachScreen("3 undo chip")
+        // Then the counts come back, lower, over the next question, and
+        // Undo stays in the bar.
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(counts.waitForExistence(timeout: 10))
         XCTAssertNotEqual(counts.label, countsBefore)
-        attachScreen("3 next question")
+        XCTAssertTrue(undoButton.isEnabled, "Undo stays after the chip has gone")
+        XCTAssertTrue(app.buttons["show-answer"].waitForExistence(timeout: 10))
+        attachScreen("4 next question")
+    }
+
+    func testTheUndoChipUndoesTheRating() throws {
+        openDeck("Geography")
+        let counts = app.navigationBars.firstMatch.descendants(matching: .any)["study-counts"]
+        XCTAssertTrue(counts.waitForExistence(timeout: 20))
+        let countsBefore = counts.label
+        let showAnswer = app.buttons["show-answer"]
+        XCTAssertTrue(showAnswer.waitForEnabled(timeout: 60))
+        showAnswer.tap()
+        let good = app.buttons["rating-good"]
+        XCTAssertTrue(good.waitForExistence(timeout: 10))
+        good.tap()
+
+        let undo = app.buttons["undo-feedback"]
+        if !undo.exists {
+            XCTAssertTrue(undo.waitForExistence(timeout: 10))
+        }
+        undo.tap()
+        // The same card is back on its question, with the counts as before.
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(counts.waitForExistence(timeout: 10))
+        XCTAssertEqual(counts.label, countsBefore)
+        XCTAssertTrue(showAnswer.waitForEnabled(timeout: 20))
     }
 
     func testStudyingADeckToTheEnd() throws {
         openDeck("Geography")
-        let allDone = app.staticTexts["All Done for Today"]
+        let finished = app.staticTexts["finished-title"]
         var reviews = 0
         // Easy takes each card out of today's study, so the deck runs out.
-        while !allDone.waitForExistence(timeout: 3) {
-            XCTAssertTrue(app.buttons["show-answer"].waitForExistence(timeout: 20))
+        while !finished.waitForExistence(timeout: 3) {
+            XCTAssertTrue(app.buttons["show-answer"].waitForEnabled(timeout: 20))
             app.buttons["show-answer"].tap()
             XCTAssertTrue(app.buttons["rating-easy"].waitForExistence(timeout: 10))
             app.buttons["rating-easy"].tap()
@@ -92,23 +148,48 @@ final class StudyUITests: XCTestCase {
             XCTAssertLessThan(reviews, 6, "The session should end")
         }
         XCTAssertGreaterThan(reviews, 0)
-        // The session card shows the cards reviewed as a figure over its label.
-        let summary = app.descendants(matching: .any).matching(NSPredicate(
-            format: "label BEGINSWITH %@ AND label CONTAINS %@", "\(reviews)", "Reviewed"
-        ))
-        XCTAssertTrue(summary.firstMatch.exists)
-        attachScreen("4 summary")
+        XCTAssertEqual(finished.label, "Geography is done for today")
+        // When studying can go on, then the session in one surface: the
+        // cards studied as a figure over its words.
+        XCTAssertTrue(app.staticTexts["finished-when-next"].exists)
+        let studied = app.descendants(matching: .any)["finished-studied"]
+        XCTAssertTrue(studied.exists)
+        XCTAssertTrue(studied.label.hasPrefix("\(reviews)"), studied.label)
+        XCTAssertTrue(studied.label.contains("studied"), studied.label)
+        // Other decks still have cards, so the main button goes on to the
+        // next of them, with its count, once that deck is found.
+        let continueButton = app.buttons["finished-continue"]
+        XCTAssertTrue(continueButton.waitForExistence(timeout: 10))
+        XCTAssertTrue(continueButton.label.hasPrefix("Continue with "), continueButton.label)
+        XCTAssertFalse(app.buttons["finished-back"].exists)
+        XCTAssertTrue(app.buttons["finished-custom-study"].exists)
+        XCTAssertTrue(app.buttons["finished-deck-options"].exists)
+        // No gear in the bar: Deck Options is in the list and in the menu.
+        XCTAssertFalse(app.navigationBars.firstMatch.buttons["Reviewer Settings"].exists)
+        XCTAssertTrue(app.navigationBars.firstMatch.buttons["Study Actions"].exists)
+        attachScreen("4 finished")
 
-        app.buttons["Done"].tap()
+        app.navigationBars.firstMatch.buttons["Close"].tap()
         let geography = deckRow("Geography")
         XCTAssertTrue(geography.waitForExistence(timeout: 10))
-        // The deck list shows the finished deck's current counts.
-        XCTAssertTrue(geography.label.contains("0 new, 0 learning, 0 due"), geography.label)
+        // The deck list shows the finished deck as done for today.
+        XCTAssertTrue(geography.label.contains("done for today"), geography.label)
         attachScreen("5 deck list after")
 
         geography.tap()
-        XCTAssertTrue(app.staticTexts["This deck has nothing left to study today."].waitForExistence(timeout: 10))
+        XCTAssertTrue(finished.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.descendants(matching: .any)["finished-studied"].exists, "Nothing studied in this session")
         attachScreen("6 nothing left")
+
+        // Continue studies the next deck in place, on the same screen.
+        let next = app.buttons["finished-continue"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        let nextDeck = try XCTUnwrap(next.label.components(separatedBy: "Continue with ").last)
+        next.tap()
+        XCTAssertTrue(app.buttons["show-answer"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars.firstMatch.staticTexts[nextDeck].waitForExistence(timeout: 10), nextDeck)
+        XCTAssertTrue(app.navigationBars.firstMatch.descendants(matching: .any)["study-counts"].exists)
+        attachScreen("7 continued")
     }
 
     func testEditingFromReviewerReturnsToTheSameAnswer() {
@@ -117,6 +198,7 @@ final class StudyUITests: XCTestCase {
         XCTAssertTrue(counts.waitForExistence(timeout: 20))
         let countsBefore = counts.label
 
+        XCTAssertTrue(app.buttons["show-answer"].waitForEnabled(timeout: 60))
         app.buttons["show-answer"].tap()
         let good = app.buttons["rating-good"]
         XCTAssertTrue(good.waitForExistence(timeout: 10))
@@ -203,5 +285,14 @@ final class StudyUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+}
+
+extension XCUIElement {
+    /// Waits until the element exists and is enabled, as Show Answer is once
+    /// the card's question has drawn.
+    func waitForEnabled(timeout: TimeInterval) -> Bool {
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND isEnabled == true"), object: self)
+        return XCTWaiter().wait(for: [ready], timeout: timeout) == .completed
     }
 }

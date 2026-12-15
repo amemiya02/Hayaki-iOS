@@ -1,6 +1,174 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "App" : {
+      "comment" : "More: the group with Appearance, General and Advanced.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用"
+          }
+        }
+      }
+    },
+    "Collection" : {
+      "comment" : "More: the group with Import, Export and Backups.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コレクション"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "集合"
+          }
+        }
+      }
+    },
+    "Export" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エクスポート"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出"
+          }
+        }
+      }
+    },
+    "Export deck collection package apkg colpkg text file share" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エクスポート デッキ コレクション パッケージ apkg colpkg テキストファイル 共有"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出 牌组 集合 包 apkg colpkg 文本文件 分享"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Import" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インポート"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入"
+          }
+        }
+      }
+    },
+    "Import deck collection package apkg colpkg text file CSV" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インポート デッキ コレクション パッケージ apkg colpkg テキストファイル CSV"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入 牌组 集合 包 apkg colpkg 文本文件 CSV"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Profiles and Sync" : {
+      "comment" : "The screen behind the account card in More.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プロフィールと同期"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用户配置与同步"
+          }
+        }
+      }
+    },
+    "Reminders" : {
+      "comment" : "More: leads to the daily reminder and the deck review reminders.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リマインダー"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提醒"
+          }
+        }
+      }
+    },
+    "Study" : {
+      "comment" : "More: the group with Reviewer, Reminders and Note Types.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "学習"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "学习"
+          }
+        }
+      }
+    },
+    "Used by the calendar in Stats." : {
+      "comment" : "General settings: under First Day of the Week.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "統計のカレンダーに使われます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于“统计”中的日历。"
+          }
+        }
+      }
+    },
     "Build Date": {
       "localizations": {
         "ja": {
@@ -1991,18 +2159,18 @@
       },
       "extractionState" : "manual"
     },
-    "General language editing deck for new cards paste clipboard images PNG show media filenames in browse" : {
+    "General language editing deck for new cards paste clipboard images PNG show media filenames in browse first day of the week calendar statistics" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一般 言語 編集 新規カードのデッキ クリップボード 画像 貼り付け PNG 音声 ファイル名 表示 ブラウザー"
+            "value" : "一般 言語 編集 新規カードのデッキ クリップボード 画像 貼り付け PNG 音声 ファイル名 表示 ブラウザー 週の開始曜日 カレンダー 統計"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通用 语言 编辑 新卡片的牌组 剪贴板 图片 粘贴 PNG 浏览器 显示 媒体文件名"
+            "value" : "通用 语言 编辑 新卡片的牌组 剪贴板 图片 粘贴 PNG 浏览器 显示 媒体文件名 每周的第一天 星期 日历 统计"
           }
         }
       },

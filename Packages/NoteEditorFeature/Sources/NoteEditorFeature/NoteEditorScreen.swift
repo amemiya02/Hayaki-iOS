@@ -1,14 +1,6 @@
 import CollectionStore
-import CoreTransferable
-import UniformTypeIdentifiers
-#if os(iOS)
-import AVFoundation
-import UIKit
-#endif
+import HayakiAppearance
 import PhotosUI
-#if canImport(UIKit)
-import ImageIO
-#endif
 import SwiftUI
 
 public enum NoteEditorPreferences {
@@ -29,6 +21,7 @@ public struct NoteEditorScreen: View {
     @State private var newTag = ""
     #if os(iOS)
     @State private var occlusionPhoto: PhotosPickerItem?
+    @State private var showsOcclusionPhotos = false
     @State private var showsOcclusionFiles = false
     @State private var pendingOcclusionImage: Data?
     #endif
@@ -42,6 +35,10 @@ public struct NoteEditorScreen: View {
     @State private var failure: String?
     @State private var added: AddedNote?
     @FocusState private var focusedField: Int?
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.hayakiTheme) private var theme
 
     public init(store: CollectionStore, homeDeckID: Int64? = nil) {
         _model = State(initialValue: NoteEditorModel(store: store, homeDeckID: homeDeckID))
@@ -67,29 +64,43 @@ public struct NoteEditorScreen: View {
                 .navigationTitle(model.isEditing ? Text("Edit Note", bundle: .module) : Text("Add Note", bundle: .module))
                 .toolbarTitleDisplayModeInline()
                 .toolbar {
+                    if !model.isEditing {
+                        // The bar reads "Add"; VoiceOver keeps the screen's
+                        // full name, apart from the Add button beside it.
+                        ToolbarItem(placement: .principal) {
+                            Text("Add", bundle: .module)
+                                .font(.headline)
+                                .accessibilityLabel(Text("Add Note", bundle: .module))
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                    }
                     ToolbarItem(placement: .cancellationAction) {
                         Button(role: .close, action: close)
                             .disabled(isBusy)
                     }
                     ToolbarItemGroup(placement: .primaryAction) {
-                        Button {
-                            Task { await showPreview() }
-                        } label: {
-                            Label { Text("Preview", bundle: .module) } icon: { Image(systemName: "eye") }
+                        if model.isEditing {
+                            Button {
+                                Task { await showPreview() }
+                            } label: {
+                                Label { Text("Preview", bundle: .module) } icon: { Image(systemName: "eye") }
+                            }
+                            .accessibilityIdentifier("preview-note")
+                            .disabled(model.state != .ready || isBusy)
                         }
-                        .accessibilityIdentifier("preview-note")
-                        .disabled(model.state != .ready || isBusy)
                         editorMenu
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(role: .confirm) {
                             Task { await submit() }
                         } label: {
-                            if model.isEditing { Text("Save", bundle: .module) }
-                            else { Text("Add", bundle: .module) }
+                            // While disabled the button has no accent behind
+                            // its label, so the system dims the label.
+                            if canSubmit { submitLabel.hayakiProminentLabel() }
+                            else { submitLabel }
                         }
                         .accessibilityIdentifier("submit-note")
-                        .disabled(model.state != .ready || isBusy)
+                        .disabled(!canSubmit)
                         .keyboardShortcut(.return, modifiers: .command)
                     }
                 }
@@ -119,6 +130,10 @@ public struct NoteEditorScreen: View {
                 }
             }
         }
+        .photosPicker(
+            isPresented: $showsOcclusionPhotos, selection: $occlusionPhoto,
+            matching: .images, preferredItemEncoding: .current
+        )
         .fileImporter(isPresented: $showsOcclusionFiles, allowedContentTypes: [.image]) { result in
             Task {
                 do {
@@ -139,7 +154,7 @@ public struct NoteEditorScreen: View {
             Text("The image occlusion note uses different fields.", bundle: .module)
         }
         #endif
-        .interactiveDismissDisabled(isBusy || model.hasChanges || !newTag.isEmpty)
+        .interactiveDismissDisabled(isBusy || hasUnsavedText)
         .alert(Text("Discard Changes?", bundle: .module), isPresented: $confirmDiscard) {
             Button(role: .destructive) { dismiss() } label: { Text("Discard", bundle: .module) }
             Button(role: .cancel) {}
@@ -200,10 +215,10 @@ public struct NoteEditorScreen: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     VStack(spacing: 0) {
-                        addedBanner
+                        banner
                         if model.state == .ready {
                             EditorFormattingToolbar(
-                                layout: toolbarLayout, isCloze: model.isCloze,
+                                layout: toolbarLayout, isCloze: model.isCloze, isEditingField: focusedField != nil,
                                 availableHeight: geometry.size.height, format: applyFormat
                             )
                             .disabled(isBusy)
@@ -237,96 +252,137 @@ public struct NoteEditorScreen: View {
     private var form: some View {
         Form {
             Section {
-                if model.isEditing {
-                    if let name = model.notetypeName {
-                        Button(action: changeNoteType) {
-                            LabeledContent {
-                                HStack {
-                                    Text(name)
-                                    Image(systemName: "chevron.right")
-                                        .font(.caption.weight(.semibold))
-                                        .accessibilityHidden(true)
-                                }
-                            } label: {
-                                Text("Note Type", bundle: .module)
-                            }
-                        }
-                        .foregroundStyle(.primary)
-                        .accessibilityIdentifier("change-editor-note-type")
-                    }
-                    if let name = model.deckName {
-                        LabeledContent { Text(name) } label: { Text("Deck", bundle: .module) }
-                    }
-                } else {
-                    Picker(selection: notetypeSelection) {
-                        if model.isImageOcclusion, let name = model.notetypeName {
-                            Text(name).tag(model.notetypeID)
-                        }
-                        ForEach(model.notetypes) { notetype in
-                            Text(notetype.name).tag(notetype.id)
-                        }
-                    } label: {
-                        Text("Note Type", bundle: .module)
-                    }
-                    .pickerStyle(.menu)
-                    Picker(selection: deckSelection) {
-                        ForEach(model.decks) { deck in
-                            Text(deck.name).tag(deck.id)
-                        }
-                    } label: {
-                        Text("Deck", bundle: .module)
-                    }
-                    .pickerStyle(.menu)
-                }
+                NoteDestinationChips(
+                    model: model, notetypeSelection: notetypeSelection, deckSelection: deckSelection,
+                    changeNoteType: changeNoteType, startOcclusion: startOcclusionAction
+                )
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
             }
             #if os(iOS)
-            if model.isImageOcclusion {
-                if let data = model.occlusionImageData {
-                    ImageOcclusionEditor(model: model, data: data)
-                } else if model.isEditing {
-                    Section {
-                        Text("The image file is missing from this collection.", bundle: .module)
-                    } header: {
-                        Text("Image Occlusion", bundle: .module)
-                    }
-                }
-            }
-            if !model.isEditing, model.occlusionImageData == nil {
-                let isImageOcclusion = model.isImageOcclusion
-                Section {
-                    PhotosPicker(selection: $occlusionPhoto, matching: .images, preferredItemEncoding: .current) {
-                        Label {
-                            if isImageOcclusion { Text("Choose Image", bundle: .module) }
-                            else { Text("Image Occlusion", bundle: .module) }
-                        } icon: {
-                            Image(systemName: "rectangle.dashed")
-                        }
-                    }
-                    .accessibilityIdentifier("start-image-occlusion")
-                    if model.isImageOcclusion {
-                        Button { showsOcclusionFiles = true } label: {
-                            Text("Choose Image from Files", bundle: .module)
-                        }
-                    }
-                }
-            }
+            if model.isImageOcclusion { occlusionSections }
             #endif
-            ForEach(Array(model.fields.enumerated().filter { model.showsEditor(forField: $0.offset) }), id: \.offset) { index, field in
-                FieldSection(
-                    model: model, index: index, field: field,
-                    focusedField: $focusedField,
-                    selection: Binding(get: { selections[index] }, set: { selections[index] = $0 }),
-                    showsMarkup: field.requiresMarkup || markupFields.contains(index),
-                    toggleMarkup: {
-                        selections[index] = nil
-                        if markupFields.contains(index) { markupFields.remove(index) }
-                        else { markupFields.insert(index) }
-                    },
-                    toggleSticky: { Task { await setSticky(index) } }
+            ForEach(Array(model.fields.enumerated()).filter { model.showsEditor(forField: $0.offset) }, id: \.offset) { index, field in
+                Section { fieldCard(index, field) }
+            }
+            detailSection
+        }
+        .formStyle(.grouped)
+        .listSectionSpacingCompact()
+        // The chips belong to the bar above them.
+        .contentMargins(.top, 4, for: .scrollContent)
+        .hayakiScrollBackground()
+    }
+
+    private func fieldCard(_ index: Int, _ field: EditableField) -> some View {
+        let canChooseImage = model.isImageOcclusion && !model.isEditing
+        return NoteFieldCard(
+            model: model, index: index, field: field,
+            focusedField: $focusedField,
+            selection: Binding(get: { selections[index] }, set: { selections[index] = $0 }),
+            showsMarkup: field.requiresMarkup || markupFields.contains(index),
+            toggleMarkup: {
+                selections[index] = nil
+                if markupFields.contains(index) { markupFields.remove(index) }
+                else { markupFields.insert(index) }
+            },
+            toggleSticky: { Task { await setSticky(index) } },
+            chooseOcclusionImage: canChooseImage ? { chooseOcclusionPhoto() } : nil
+        )
+        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 12, trailing: 4))
+    }
+
+    /// What else the note has: its tags, and the cards it makes.
+    private var detailSection: some View {
+        Section {
+            NavigationLink {
+                NoteTagsScreen(model: model, newTag: $newTag)
+            } label: {
+                NoteDetailRow(
+                    title: Text("Tags", bundle: .module), systemImage: "tag",
+                    value: model.tags.joined(separator: ", ")
                 )
             }
-            TagsSection(model: model, newTag: $newTag)
+            .accessibilityIdentifier("note-tags")
+            Button {
+                Task { await showPreview() }
+            } label: {
+                HStack {
+                    NoteDetailRow(
+                        title: Text("Cards", bundle: .module), systemImage: "rectangle.on.rectangle",
+                        value: model.cardNames.joined(separator: ", ")
+                    )
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("Shows a preview of each card", bundle: .module))
+            .accessibilityIdentifier("note-cards")
         }
+    }
+
+    #if os(iOS)
+    /// The image and its masks, or the way to choose the image.
+    @ViewBuilder
+    private var occlusionSections: some View {
+        if let data = model.occlusionImageData {
+            ImageOcclusionEditor(model: model, data: data)
+        } else if model.isEditing {
+            Section {
+                Text("The image file is missing from this collection.", bundle: .module)
+            } header: {
+                Text("Image Occlusion", bundle: .module)
+            }
+        } else {
+            // Without its image this note makes no cards.
+            Section {
+                Button { showsOcclusionPhotos = true } label: {
+                    Label { Text("Choose Image", bundle: .module) } icon: { Image(systemName: "rectangle.dashed") }
+                }
+                .accessibilityIdentifier("start-image-occlusion")
+                Button { showsOcclusionFiles = true } label: {
+                    Label { Text("Choose Image from Files", bundle: .module) } icon: { Image(systemName: "folder") }
+                }
+            }
+            .fontWeight(.semibold)
+        }
+    }
+    #endif
+
+    private var submitLabel: some View {
+        Group {
+            if model.isEditing { Text("Save", bundle: .module) }
+            else { Text("Add", bundle: .module) }
+        }
+        .fontWeight(.semibold)
+    }
+
+    private var canSubmit: Bool {
+        model.state == .ready && !isBusy && (model.isEditing || model.firstFieldHasContent)
+    }
+
+    /// Starts an image occlusion note from a photo or a file, offered with
+    /// the note types since it is one; nil where that is not possible.
+    private var startOcclusionAction: ((_ fromFiles: Bool) -> Void)? {
+        #if os(iOS)
+        guard !model.isEditing else { return nil }
+        return { fromFiles in
+            if fromFiles { showsOcclusionFiles = true }
+            else { showsOcclusionPhotos = true }
+        }
+        #else
+        return nil
+        #endif
+    }
+
+    private func chooseOcclusionPhoto() {
+        #if os(iOS)
+        showsOcclusionPhotos = true
+        #endif
     }
 
     private var editorMenu: some View {
@@ -338,13 +394,6 @@ public struct NoteEditorScreen: View {
             } label: {
                 Text("Toolbar Layout", bundle: .module)
             }
-            #if os(iOS)
-            if !model.isEditing, model.occlusionImageData == nil {
-                Button { showsOcclusionFiles = true } label: {
-                    Label { Text("Image Occlusion from Files", bundle: .module) } icon: { Image(systemName: "folder") }
-                }
-            }
-            #endif
             if model.isEditing {
                 Button(role: .destructive) {
                     confirmDeletion = true
@@ -353,7 +402,7 @@ public struct NoteEditorScreen: View {
                 }
             }
         } label: {
-            Label { Text("Editor Options", bundle: .module) } icon: { Image(systemName: "ellipsis.circle") }
+            Label { Text("Editor Options", bundle: .module) } icon: { Image(systemName: "ellipsis") }
         }
         .disabled(model.state != .ready || isBusy)
     }
@@ -381,8 +430,12 @@ public struct NoteEditorScreen: View {
     }
     #endif
 
+    private var hasUnsavedText: Bool {
+        model.hasChanges || !newTag.isEmpty || model.keptText != nil
+    }
+
     private func close() {
-        if model.hasChanges || !newTag.isEmpty { confirmDiscard = true }
+        if hasUnsavedText { confirmDiscard = true }
         else { dismiss() }
     }
 
@@ -480,8 +533,7 @@ public struct NoteEditorScreen: View {
     }
 
     private func applyFormat(_ format: EditorTextFormat) {
-        let index = focusedField ?? 0
-        guard model.fields.indices.contains(index) else { return }
+        guard let index = focusedField, model.fields.indices.contains(index) else { return }
         let field = model.fields[index]
         let editingMarkup = field.requiresMarkup || markupFields.contains(index)
         let selection: Range<String.Index>?
@@ -497,25 +549,127 @@ public struct NoteEditorScreen: View {
         focusedField = index
     }
 
+    /// "Added to Spanish · Undo", for four seconds. VoiceOver needs longer
+    /// to reach it, so with VoiceOver it stays until the next note is added.
+    /// "Note removed · Restore" stays until the learner answers it, since it
+    /// holds the only copy of what they wrote.
     @ViewBuilder
-    private var addedBanner: some View {
+    private var banner: some View {
         if let added {
-            Text(addedMessage(added))
-                .font(.callout)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .glassEffect()
-                .padding(.bottom, 8)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-                .task(id: added.noteID) {
-                    try? await Task.sleep(for: .seconds(3))
-                    withAnimation { self.added = nil }
+            bannerRow(systemImage: "checkmark", message: Text(addedMessage(added))) {
+                if added.canUndo {
+                    bannerButton(Text("Undo", bundle: .module)) { await undoAdding(added) }
+                        .accessibilityIdentifier("undo-added-note")
                 }
+            }
+            .accessibilityIdentifier("added-banner")
+            .task(id: added.noteID) {
+                guard !voiceOverEnabled else { return }
+                try? await Task.sleep(for: .seconds(4))
+                if !Task.isCancelled { withAnimation { self.added = nil } }
+            }
+        } else if let kept = model.keptText {
+            bannerRow(systemImage: "arrow.uturn.backward", message: keptMessage(kept)) {
+                HStack(spacing: 0) {
+                    bannerButton(Text("Restore", bundle: .module)) { await restoreKeptText() }
+                        .accessibilityIdentifier("restore-kept-text")
+                    Button {
+                        withAnimation { model.discardKeptText() }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(SemanticColor.secondaryInk)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isBusy)
+                    .accessibilityLabel(Text("Discard", bundle: .module))
+                }
+            }
+            .accessibilityIdentifier("kept-text-banner")
+        }
+    }
+
+    private func bannerRow(
+        systemImage: String, message: Text, @ViewBuilder actions: () -> some View
+    ) -> some View {
+        // At the accessibility text sizes the buttons go below the message.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
+            HStack(spacing: 10) {
+                Image(systemName: systemImage)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                message
+                    .font(.subheadline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            actions()
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 6)
+        .padding(.vertical, 4)
+        .frame(minHeight: 52)
+        .glassEffect(.regular, in: .rect(cornerRadius: 26))
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+        .accessibilityElement(children: .contain)
+        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+    }
+
+    private func bannerButton(_ title: Text, action: @escaping () async -> Void) -> some View {
+        Button {
+            Task { await action() }
+        } label: {
+            title
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(theme.accent)
+                .padding(.horizontal, 14)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(isBusy)
+    }
+
+    private func keptMessage(_ kept: KeptText) -> Text {
+        switch kept {
+        case .removedNote: Text("Note removed", bundle: .module)
+        case .replacedDraft: Text("Draft replaced", bundle: .module)
         }
     }
 
     private func addedMessage(_ note: AddedNote) -> String {
-        String(localized: "Note added with \(note.cardCount) cards.", bundle: .module)
+        String(localized: "Added to \(note.deckName)", bundle: .module)
+    }
+
+    private func undoAdding(_ note: AddedNote) async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        withAnimation { added = nil }
+        do {
+            try await model.undoAdding(note)
+            selections = [:]
+            AccessibilityNotification.Announcement(String(localized: "Note removed", bundle: .module)).post()
+        } catch {
+            failure = error.message
+        }
+    }
+
+    private func restoreKeptText() async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        commitTags()
+        do {
+            try await model.restoreKeptText()
+            resetFieldInput()
+        } catch {
+            failure = error.message
+        }
     }
 
     // MARK: Messages
@@ -582,455 +736,13 @@ private struct PreviewRequest {
     let inlineImage: (name: String, dataURL: String)?
 }
 
-/// One field: its text, the images attached to it, and a button to attach
-/// another from the photo library.
-private struct ClipboardFieldImage: Transferable {
-    let data: Data
-
-    static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(importedContentType: .image) { Self(data: $0) }
-    }
-}
-
-private struct FieldSection: View {
-    let model: NoteEditorModel
-    let index: Int
-    let field: EditableField
-    @FocusState.Binding var focusedField: Int?
-    @Binding var selection: TextSelection?
-    let showsMarkup: Bool
-    let toggleMarkup: () -> Void
-    let toggleSticky: () -> Void
-    @State private var photo: PhotosPickerItem?
-    @State private var isLoadingPhoto = false
-    @State private var attachError: AttachImageError?
-    @AppStorage(NoteEditorPreferences.replaceNewlinesKey) private var replaceNewlines = true
-    #if os(iOS)
-    @Environment(\.openURL) private var openURL
-    @State private var media: EditorMediaRequest?
-    @State private var importsFile = false
-    @State private var camera = false
-    @State private var cameraDenied = false
-    @State private var cameraImage: Data?
-    #endif
-
-    var body: some View {
-        Section {
-            // The field name is the section header, so the text field needs no prompt of its own.
-            TextField(text: text, selection: $selection, axis: .vertical) {
-                Text(verbatim: "")
-            }
-            .lineLimit(1...12)
-            .focused($focusedField, equals: index)
-            .accessibilityLabel(Text(field.name))
-            .accessibilityIdentifier("note-field-\(index)")
-            .font(showsMarkup ? .body.monospaced() : .body)
-            .disableMarkupAutocorrection(showsMarkup)
-            ForEach(Array(Set(field.images)).sorted(), id: \.self) { name in
-                ImageRow(file: model.localMediaFile(named: name), fieldName: field.name) {
-                    #if os(iOS)
-                    guard let file = model.localMediaFile(named: name) else { return }
-                    Task {
-                        do {
-                            let data = try await NoteEditorModel.readMediaFile(file)
-                            media = EditorMediaRequest(.image(data, replacing: name))
-                        } catch {
-                            attachError = .notStored(message: error.localizedDescription)
-                        }
-                    }
-                    #endif
-                } remove: {
-                    model.removeImage(named: name, fromField: index)
-                }
-            }
-            #if os(iOS)
-            ForEach(Array(Set(field.sounds)).sorted(), id: \.self) { name in
-                HStack {
-                    Button {
-                        if let file = model.localMediaFile(named: name) {
-                            media = EditorMediaRequest(.playback(file))
-                        }
-                    } label: {
-                        Label(name, systemImage: "play.circle")
-                    }
-                    .buttonStyle(.borderless)
-                    Spacer()
-                    Button(role: .destructive) {
-                        model.removeSound(named: name, fromField: index)
-                    } label: {
-                        Image(systemName: "minus.circle.fill").foregroundStyle(.red)
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(Text("Remove Media", bundle: .module))
-                }
-            }
-            #endif
-            PhotosPicker(selection: $photo, matching: .images, preferredItemEncoding: .current) {
-                Label {
-                    Text("Add Image", bundle: .module)
-                } icon: {
-                    Image(systemName: "photo.badge.plus")
-                }
-            }
-            .disabled(isLoadingPhoto)
-            .accessibilityLabel(Text("Add Image to \(field.name)", bundle: .module))
-            #if os(iOS)
-            PasteButton(payloadType: ClipboardFieldImage.self) { images in
-                guard let image = images.first else { return }
-                Task {
-                    do { try await model.pasteImage(image.data, intoField: index) }
-                    catch let error as AttachImageError { attachError = error }
-                    catch { attachError = .notStored(message: error.localizedDescription) }
-                }
-            }
-            .accessibilityLabel(Text("Paste Image", bundle: .module))
-            mediaMenu
-            #endif
-        } header: {
-            HStack(alignment: .firstTextBaseline) {
-                Text(field.name)
-                    .font(.headline)
-                    .foregroundStyle(.primary)
-                    .textCase(nil)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                if !field.requiresMarkup {
-                    Button(action: toggleMarkup) {
-                        Image(systemName: showsMarkup ? "textformat" : "chevron.left.forwardslash.chevron.right")
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(showsMarkup ? Text("Edit Text", bundle: .module) : Text("Edit HTML", bundle: .module))
-                } else {
-                    Text("HTML", bundle: .module)
-                        .font(.caption.monospaced())
-                }
-                if !model.isEditing {
-                    let pinned = model.isSticky(index)
-                    Button(action: toggleSticky) {
-                        Image(systemName: pinned ? "pin.fill" : "pin")
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(pinned ? Text("Unpin Field", bundle: .module) : Text("Pin Field", bundle: .module))
-                    .accessibilityIdentifier("sticky-field-\(index)")
-                }
-            }
-        }
-        #if os(iOS)
-        .sheet(item: $media) { request in
-            mediaSheet(request)
-        }
-        .fullScreenCover(isPresented: $camera, onDismiss: {
-            if let data = cameraImage {
-                cameraImage = nil
-                media = EditorMediaRequest(.image(data, replacing: nil))
-            }
-        }) {
-            EditorCamera { data in
-                cameraImage = data
-                camera = false
-            }
-            .ignoresSafeArea()
-        }
-        .fileImporter(isPresented: $importsFile, allowedContentTypes: [.audio, .movie, .image]) { result in
-            Task {
-                do {
-                    let file = try result.get()
-                    if UTType(filenameExtension: file.pathExtension)?.conforms(to: .image) == true {
-                        let data = try await NoteEditorModel.readMediaFile(file)
-                        media = EditorMediaRequest(.image(data, replacing: nil))
-                    } else {
-                        try await model.importMedia(from: file, toField: index)
-                    }
-                } catch {
-                    attachError = .notStored(message: error.localizedDescription)
-                }
-            }
-        }
-        .alert(Text("Allow Camera Access", bundle: .module), isPresented: $cameraDenied) {
-            Button(role: .cancel) {}
-            Button {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-            } label: {
-                Text("Open Settings", bundle: .module)
-            }
-        } message: {
-            Text("Allow camera access in Settings to take a picture for this field.", bundle: .module)
-        }
-        #endif
-        .onChange(of: photo) { _, item in
-            guard let item else { return }
-            Task { await attach(item) }
-        }
-        .alert(
-            Text("Could Not Open Media", bundle: .module),
-            isPresented: Binding(get: { attachError != nil }, set: { if !$0 { attachError = nil } }),
-            presenting: attachError
-        ) { _ in
-            Button(role: .cancel) {} label: { Text("OK", bundle: .module) }
-        } message: { error in
-            switch error {
-            case .notAnImage: Text("The selected item is not an image Hayaki can read.", bundle: .module)
-            case .notStored(let message): Text(message)
-            }
-        }
-    }
-
-    #if os(iOS)
-    private var mediaMenu: some View {
-        Menu {
-            if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                Button {
-                    Task {
-                        let granted = await AVCaptureDevice.requestAccess(for: .video)
-                        if granted { camera = true }
-                        else { cameraDenied = true }
-                    }
-                } label: {
-                    Label { Text("Take a Picture", bundle: .module) } icon: { Image(systemName: "camera") }
-                }
-            }
-            Button {
-                media = EditorMediaRequest(.drawing)
-            } label: {
-                Label { Text("Draw", bundle: .module) } icon: { Image(systemName: "pencil.tip") }
-            }
-            Button {
-                media = EditorMediaRequest(.recording)
-            } label: {
-                Label { Text("Record Audio", bundle: .module) } icon: { Image(systemName: "mic") }
-            }
-            Button { importsFile = true } label: {
-                Label { Text("Import from Files", bundle: .module) } icon: { Image(systemName: "folder") }
-            }
-        } label: {
-            Label { Text("Add Media", bundle: .module) } icon: { Image(systemName: "paperclip") }
-        }
-    }
-
-    @ViewBuilder
-    private func mediaSheet(_ request: EditorMediaRequest) -> some View {
-        switch request.kind {
-        case .recording:
-            EditorRecordingScreen { file in try await model.importMedia(from: file, toField: index) }
-        case .drawing:
-            EditorDrawingScreen { data in try await model.attachImage(data, toField: index) }
-        case .playback(let file):
-            EditorMediaPlayback(file: file)
-        case .image(let data, let original):
-            EditorMediaImage(data: data, existing: original != nil) { data, crop in
-                if let original, let crop {
-                    try await model.cropImage(named: original, to: crop, inField: index)
-                } else if original == nil {
-                    let edited: Data
-                    if let crop { edited = try await ImageMedia.cropped(data, to: crop) }
-                    else { edited = data }
-                    try await model.attachImage(edited, toField: index)
-                }
-            }
-        }
-    }
-    #endif
-
-    private var text: Binding<String> {
-        Binding(get: { showsMarkup ? field.content : field.text }, set: {
-            if showsMarkup { model.setMarkup($0, ofField: index) }
-            else { model.setText($0, ofField: index, replaceNewlines: replaceNewlines) }
-        })
-    }
-
-    private func attach(_ item: PhotosPickerItem) async {
-        isLoadingPhoto = true
-        defer {
-            isLoadingPhoto = false
-            photo = nil
-        }
-        do {
-            guard let data = try await item.loadTransferable(type: Data.self) else {
-                attachError = .notAnImage
-                return
-            }
-            #if os(iOS)
-            media = EditorMediaRequest(.image(data, replacing: nil))
-            #else
-            try await model.attachImage(data, toField: index)
-            #endif
-        } catch let error as AttachImageError {
-            attachError = error
-        } catch {
-            attachError = .notStored(message: error.localizedDescription)
-        }
-    }
-}
-
-#if os(iOS)
-private struct EditorMediaRequest: Identifiable {
-    enum Kind {
-        case image(Data, replacing: String?)
-        case drawing
-        case recording
-        case playback(URL)
-    }
-
-    let id = UUID()
-    let kind: Kind
-    init(_ kind: Kind) { self.kind = kind }
-}
-#endif
-
-/// An attached image, small, with a button to remove it from the field.
-private struct ImageRow: View {
-    let file: URL?
-    let fieldName: String
-    let open: () -> Void
-    let remove: () -> Void
-    #if canImport(UIKit)
-    @State private var loadedImage: UIImage?
-    #endif
-
-    var body: some View {
-        HStack {
-            Button(action: open) {
-                thumbnail
-                    .frame(maxWidth: .infinity, maxHeight: 160, alignment: .leading)
-            }
-            .buttonStyle(.borderless)
-            .disabled(file == nil)
-            .accessibilityLabel(Text("Open Image in \(fieldName)", bundle: .module))
-            Button(role: .destructive, action: remove) {
-                Label {
-                    Text("Remove Image", bundle: .module)
-                } icon: {
-                    Image(systemName: "minus.circle.fill")
-                }
-                .labelStyle(.iconOnly)
-                .foregroundStyle(.red)
-            }
-            .buttonStyle(.borderless)
-        }
-        #if canImport(UIKit)
-        .task(id: file) {
-            guard let file else {
-                loadedImage = nil
-                return
-            }
-            let image = await Task.detached(priority: .userInitiated) {
-                Self.decodeThumbnail(at: file, maxPixelSize: 480)
-            }.value
-            if !Task.isCancelled {
-                loadedImage = image
-            }
-        }
-        #endif
-    }
-
-    @ViewBuilder
-    private var thumbnail: some View {
-        #if canImport(UIKit)
-        if let loadedImage {
-            Image(uiImage: loadedImage)
-                .resizable()
-                .scaledToFit()
-                .clipShape(.rect(cornerRadius: 6, style: .continuous))
-        } else {
-            Image(systemName: "photo")
-                .foregroundStyle(.secondary)
-        }
-        #else
-        Image(systemName: "photo")
-        #endif
-    }
-
-    #if canImport(UIKit)
-    private nonisolated static func decodeThumbnail(at url: URL, maxPixelSize: Int) -> UIImage? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else {
-            return nil
-        }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
-        ]
-        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
-            return nil
-        }
-        return UIImage(cgImage: cgImage)
-    }
-    #endif
-}
-
-/// The note's tags, each removable, and a field to add more.
-private struct TagsSection: View {
-    let model: NoteEditorModel
-    @Binding var newTag: String
-
-    var body: some View {
-        Section {
-            ForEach(model.tags, id: \.self) { tag in
-                HStack {
-                    Label(tag, systemImage: "tag")
-                    Spacer()
-                    Button {
-                        model.removeTag(tag)
-                    } label: {
-                        Label {
-                            Text("Remove \(tag)", bundle: .module)
-                        } icon: {
-                            Image(systemName: "xmark.circle.fill")
-                        }
-                        .labelStyle(.iconOnly)
-                        .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.borderless)
-                }
-            }
-            .onDelete { offsets in
-                for tag in offsets.map({ model.tags[$0] }) { model.removeTag(tag) }
-            }
-            TextField(text: $newTag) {
-                Text("Add Tags", bundle: .module)
-            }
-            .noAutocapitalization()
-            .autocorrectionDisabled()
-            .submitLabel(.done)
-            .onSubmit {
-                model.addTags(newTag)
-                newTag = ""
-            }
-        } header: {
-            Text("Tags", bundle: .module)
-        } footer: {
-            Text("Separate tags with spaces.", bundle: .module)
-        }
-    }
-}
-
 private extension View {
+    /// The field cards sit close together, as one group. The spacing exists
+    /// only on iOS.
     @ViewBuilder
-    func disableMarkupAutocorrection(_ enabled: Bool) -> some View {
+    func listSectionSpacingCompact() -> some View {
         #if os(iOS)
-        if enabled { autocorrectionDisabled().textInputAutocapitalization(.never) }
-        else { self }
-        #else
-        autocorrectionDisabled(enabled)
-        #endif
-    }
-
-    /// Inline titles and no automatic capitalisation exist only on iOS; the
-    /// package also builds for macOS so its tests run there.
-    @ViewBuilder
-    func toolbarTitleDisplayModeInline() -> some View {
-        #if os(iOS)
-        navigationBarTitleDisplayMode(.inline)
-        #else
-        self
-        #endif
-    }
-
-    @ViewBuilder
-    func noAutocapitalization() -> some View {
-        #if os(iOS)
-        textInputAutocapitalization(.never)
+        listSectionSpacing(12)
         #else
         self
         #endif

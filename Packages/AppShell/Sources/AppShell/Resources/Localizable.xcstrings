@@ -1,6 +1,192 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    ".colpkg replaces your collection, .apkg adds Decks" : {
+      "comment" : "Welcome: under \"Import a file\". The two kinds of package Anki exports.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".colpkg はコレクションを置き換え、.apkg はデッキを追加します"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".colpkg 会替换你的集合，.apkg 会添加牌组"
+          }
+        }
+      }
+    },
+    "Bring your Anki collection, or start a new one." : {
+      "comment" : "Welcome: under the title.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anki のコレクションを持ち込むか、新しく始めましょう。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入你的 Anki 集合，或新建一个。"
+          }
+        }
+      }
+    },
+    "Browse Decks others have shared on AnkiWeb" : {
+      "comment" : "Welcome: under \"Get Shared Decks\".",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AnkiWeb で共有されているデッキを探します"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浏览他人在 AnkiWeb 上分享的牌组"
+          }
+        }
+      }
+    },
+    "Create a Deck" : {
+      "comment" : "Welcome: starts with a new, empty deck.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デッキを作成"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建牌组"
+          }
+        }
+      }
+    },
+    "Get Shared Decks" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有デッキを入手"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "获取共享牌组"
+          }
+        }
+      }
+    },
+    "Import a file" : {
+      "comment" : "Welcome: chooses a collection or deck package to import.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルをインポート"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入文件"
+          }
+        }
+      }
+    },
+    "Start empty and add your own Notes" : {
+      "comment" : "Welcome: under \"Create a Deck\".",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空の状態から自分のノートを追加します"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从空白开始，添加自己的笔记"
+          }
+        }
+      }
+    },
+    "Sync" : {
+      "comment" : "Welcome: the main button once the learner is signed in.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同期"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步"
+          }
+        }
+      }
+    },
+    "Sync with AnkiWeb" : {
+      "comment" : "Welcome: the main button. It signs in and downloads the collection.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AnkiWeb と同期"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与 AnkiWeb 同步"
+          }
+        }
+      }
+    },
+    "Transfer with a file" : {
+      "comment" : "Welcome: opens the Transfer Guide.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルで移行"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过文件迁移"
+          }
+        }
+      }
+    },
+    "Use a self-hosted sync server" : {
+      "comment" : "Welcome: opens Sync with a self-hosted server chosen.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分の同期サーバーを使う"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用自托管同步服务器"
+          }
+        }
+      }
+    },
     "Keep at least one profile." : {
       "localizations" : {
         "ja" : {
@@ -482,23 +668,6 @@
         }
       }
     },
-    "Done" : {
-      "comment" : "Completes setup after visiting Sync from Welcome.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完了"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完成"
-          }
-        }
-      }
-    },
     "Opening Your Collection…" : {
       "comment" : "Shown while the collection opens at launch.",
       "localizations" : {
@@ -512,40 +681,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在打开你的集合…"
-          }
-        }
-      }
-    },
-    "Set Up Sync" : {
-      "comment" : "Opens the available sync destinations from Welcome.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "同期を設定する"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "设置同步"
-          }
-        }
-      }
-    },
-    "Start Empty" : {
-      "comment" : "Continues to Decks with a fresh collection.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "空のコレクションで始める"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "从空集合开始"
           }
         }
       }
@@ -628,23 +763,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "共享笔记的添加位置已更改"
-          }
-        }
-      }
-    },
-    "Flashcards with spaced repetition. Import your decks or sync your collection to begin." : {
-      "comment" : "Value line under the Welcome title.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "間隔反復で覚えるフラッシュカード。デッキをインポートするか、コレクションを同期して始めましょう。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "基于间隔重复的记忆卡片。导入牌组或同步集合即可开始。"
           }
         }
       }

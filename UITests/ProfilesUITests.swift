@@ -10,7 +10,7 @@ final class ProfilesUITests: XCTestCase {
         app.launchEnvironment["HAYAKI_UI_TEST_EMPTY_COLLECTION"] = UUID().uuidString
         app.launch()
 
-        startEmpty(app)
+        waitForWelcome(app)
         openProfiles(app)
 
         let addProfile = app.buttons["add-profile"]
@@ -28,7 +28,9 @@ final class ProfilesUITests: XCTestCase {
         let confirm = app.alerts["Switch Profile?"].buttons["Switch Profile"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
         confirm.tap()
-        startEmpty(app)
+        // The new profile has no decks yet, so it opens its own welcome.
+        app.tabBars.buttons["Decks"].tap()
+        waitForWelcome(app)
 
         app.terminate()
         app.launch()
@@ -37,16 +39,19 @@ final class ProfilesUITests: XCTestCase {
         XCTAssertTrue(french.isSelected)
     }
 
-    private func startEmpty(_ app: XCUIApplication) {
-        let button = app.buttons["Start Empty"]
-        XCTAssertTrue(button.waitForExistence(timeout: 30))
-        button.tap()
+    private func waitForWelcome(_ app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["welcome-sync"].waitForExistence(timeout: 30))
     }
 
     private func openProfiles(_ app: XCUIApplication) {
         let tab = app.tabBars.buttons["More"]
         XCTAssertTrue(tab.waitForExistence(timeout: 30))
         tab.tap()
+        let account = app.buttons["account-card"].firstMatch
+        XCTAssertTrue(account.waitForExistence(timeout: 10))
+        // No Sync button until there is an account.
+        XCTAssertFalse(app.buttons["account-sync"].exists)
+        account.tap()
         let settings = app.descendants(matching: .any)["profiles-settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()

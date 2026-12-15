@@ -89,17 +89,17 @@ struct AppearanceTests {
 }
 
 extension AppearanceTests {
-    @Test func theDefaultHayakiThemeUsesTheIconTealAsItsAccent() {
-        #expect(HayakiTheme(.hayaki, .light).accentRGB == 0x2C776E)
-        #expect(HayakiTheme(.hayaki, .dark).accentRGB == 0x7ED6CA)
+    @Test func theDefaultHayakiThemeUsesTheIconSlateAsItsAccent() {
+        #expect(HayakiTheme(.hayaki, .light).accentRGB == 0x2E4266)
+        #expect(HayakiTheme(.hayaki, .dark).accentRGB == 0xECEEF2)
         // Black mode reuses the dark accent.
-        #expect(HayakiTheme(.hayaki, .black).accentRGB == 0x7ED6CA)
+        #expect(HayakiTheme(.hayaki, .black).accentRGB == 0xECEEF2)
     }
 
     @Test func eachThemeHasItsOwnAccentInLightAndDark() {
         #expect(HayakiTheme(.sumi, .light).accentRGB == 0x4A4A4F)
-        #expect(HayakiTheme(.sumi, .black).accentRGB == 0xC7C7CC)
-        #expect(HayakiTheme(.ocean, .dark).accentRGB == 0x5EC4F0)
+        #expect(HayakiTheme(.sumi, .black).accentRGB == 0xE6E6F6)
+        #expect(HayakiTheme(.ocean, .dark).accentRGB == 0xD4F0FF)
         let lightAccents = Set(Theme.allCases.map { HayakiTheme($0, .light).accentRGB })
         #expect(lightAccents.count == Theme.allCases.count)
     }
@@ -122,12 +122,12 @@ extension AppearanceTests {
         for theme in Theme.allCases {
             for (appearance, backgrounds) in systemBackgrounds {
                 let resolved = HayakiTheme(theme, appearance)
-                var all = backgrounds.map { blend(resolved.accentRGB, over: $0, opacity: resolved.tintOpacity) }
+                var all = backgrounds.map { SRGB.blend(resolved.accentRGB, over: $0, opacity: resolved.tintOpacity) }
                 all += backgrounds
                 all.append(resolved.canvasRGB)
                 for background in all {
                     #expect(
-                        contrast(resolved.accentRGB, background) >= 4.5,
+                        SRGB.contrast(resolved.accentRGB, background) >= 4.5,
                         "\(theme) \(appearance) accent on \(String(format: "%06X", background))"
                     )
                 }
@@ -140,7 +140,7 @@ extension AppearanceTests {
             for appearance in [ResolvedAppearance.light, .dark, .black] {
                 let resolved = HayakiTheme(theme, appearance)
                 #expect(
-                    contrast(resolved.onAccentRGB, resolved.accentRGB) >= 4.5,
+                    SRGB.contrast(resolved.onAccentRGB, resolved.accentRGB) >= 4.5,
                     "\(theme) \(appearance) label on accent"
                 )
             }
@@ -148,8 +148,8 @@ extension AppearanceTests {
     }
 
     @Test func theCardCanvasMatchesTheTintedStudyBackground() {
-        #expect(HayakiTheme(.hayaki, .light).canvasRGB == 0xF7FAF9)
-        #expect(HayakiTheme(.hayaki, .dark).canvasRGB == 0x080D0C)
+        #expect(HayakiTheme(.hayaki, .light).canvasRGB == 0xF7F7F9)
+        #expect(HayakiTheme(.hayaki, .dark).canvasRGB == 0x0E0E0F)
         #expect(HayakiTheme(.hayaki, .black).canvasRGB == 0x000000)
     }
 
@@ -164,39 +164,70 @@ extension AppearanceTests {
         #expect(overriding == [.paper, .midnight])
         for theme in Theme.allCases where !overriding.contains(theme) {
             let resolved = HayakiTheme(theme, .light)
-            #expect(resolved.canvasRGB == blend(resolved.accentRGB, over: 0xFFFFFF, opacity: resolved.tintOpacity))
+            #expect(resolved.canvasRGB == SRGB.blend(resolved.accentRGB, over: 0xFFFFFF, opacity: resolved.tintOpacity))
         }
     }
 
-    @Test func ratingAndCountColorsAreFixedSystemColors() {
-        #expect(SemanticColor.again.color == .red)
-        #expect(SemanticColor.hard.color == .orange)
-        #expect(SemanticColor.good.color == .green)
-        #expect(SemanticColor.easy.color == .blue)
-        #expect(SemanticColor.new.color == .blue)
-        #expect(SemanticColor.learning.color == .red)
-        #expect(SemanticColor.due.color == .green)
-    }
-
-    private func blend(_ foreground: UInt32, over background: UInt32, opacity: Double) -> UInt32 {
-        [16, 8, 0].reduce(0) { result, shift in
-            let top = Double((foreground >> shift) & 255)
-            let bottom = Double((background >> shift) & 255)
-            return result | UInt32((top * opacity + bottom * (1 - opacity)).rounded()) << shift
+    @Test func ratingAndCountColorsAreAnkisTunedSignals() {
+        let expected: [(SemanticColor, light: UInt32, dark: UInt32)] = [
+            (.new, 0x1F5BC4, 0xA8C7FA), (.easy, 0x1F5BC4, 0xA8C7FA),
+            (.learning, 0xB3261E, 0xF2B8B5), (.again, 0xB3261E, 0xF2B8B5),
+            (.due, 0x1B6E3A, 0x8BD8A0), (.good, 0x1B6E3A, 0x8BD8A0),
+            (.hard, 0x7A5900, 0xF0C36D),
+        ]
+        for (signal, light, dark) in expected {
+            #expect(signal.rgb(for: .light) == light, "\(signal)")
+            #expect(signal.rgb(for: .dark) == dark, "\(signal)")
+            #expect(signal.rgb(for: .black) == dark, "\(signal)")
         }
     }
 
-    private func contrast(_ first: UInt32, _ second: UInt32) -> Double {
-        let a = luminance(first)
-        let b = luminance(second)
-        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    @Test func eachRatingSharesItsCountsTint() {
+        for appearance in [ResolvedAppearance.light, .dark, .black] {
+            #expect(SemanticColor.again.tintRGB(for: appearance) == SemanticColor.learning.tintRGB(for: appearance))
+            #expect(SemanticColor.good.tintRGB(for: appearance) == SemanticColor.due.tintRGB(for: appearance))
+            #expect(SemanticColor.easy.tintRGB(for: appearance) == SemanticColor.new.tintRGB(for: appearance))
+        }
+        #expect(SemanticColor.new.tintRGB(for: .light) == 0xD5DEED)
+        #expect(SemanticColor.learning.tintRGB(for: .dark) == 0x3F3C45)
+        #expect(SemanticColor.due.tintRGB(for: .black) == 0x293634)
+        #expect(SemanticColor.hard.tintRGB(for: .light) == 0xDEDEDA)
+        #expect(SemanticColor.hard.tintRGB(for: .dark) == 0x3F3E3B)
+        #expect(SemanticColor.hard.tintRGB(for: .black) == 0x37332C)
     }
 
-    private func luminance(_ rgb: UInt32) -> Double {
-        let channels = [16, 8, 0].map { shift in
-            let value = Double((rgb >> shift) & 255) / 255
-            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+    @Test func ratingLabelsAndIntervalsAreReadableOnTheirTints() {
+        for signal in SemanticColor.allCases {
+            for appearance in [ResolvedAppearance.light, .dark, .black] {
+                let tint = signal.tintRGB(for: appearance)
+                #expect(
+                    SRGB.contrast(signal.rgb(for: appearance), tint) >= 4.5,
+                    "\(signal) \(appearance) label on its tint"
+                )
+                #expect(
+                    SRGB.contrast(SemanticColor.secondaryOnTintRGB(for: appearance), tint) >= 4.5,
+                    "\(signal) \(appearance) interval on its tint"
+                )
+            }
         }
-        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+    }
+
+    @Test func signalsAreReadableOnTheSystemBackgrounds() {
+        // systemBackground, systemGroupedBackground and the grouped surface.
+        let backgrounds: [ResolvedAppearance: [UInt32]] = [
+            .light: [0xFFFFFF, 0xF2F2F7],
+            .dark: [0x000000, 0x1C1C1E, 0x2C2C2E],
+            .black: [0x000000, 0x1C1C1E],
+        ]
+        for signal in SemanticColor.allCases {
+            for (appearance, colors) in backgrounds {
+                for background in colors {
+                    #expect(
+                        SRGB.contrast(signal.rgb(for: appearance), background) >= 4.5,
+                        "\(signal) \(appearance) on \(String(format: "%06X", background))"
+                    )
+                }
+            }
+        }
     }
 }

@@ -129,7 +129,7 @@ extension DeckListModel {
     /// Collapses or expands a parent deck, hiding or showing its child decks.
     /// The deck list shows it at once; the core keeps it for next time.
     public func setCollapsed(_ collapsed: Bool, deck id: DeckNode.ID) async throws(CoreError) {
-        decks = Self.updating(id, in: decks) { $0.isCollapsed = collapsed }
+        showCollapsed(collapsed, deck: id)
         do {
             try await store.modify(.setDeckCollapsed(.with {
                 $0.deckID = id
@@ -142,11 +142,10 @@ extension DeckListModel {
         }
     }
 
-    /// Whether the learner has decks of their own, beyond an empty Default
-    /// deck. A collection with decks but no cards is shown as a deck list,
-    /// so a deck the learner just created appears.
-    public var hasOwnDecks: Bool {
-        decks.contains { $0.id != Self.defaultDeckID || !$0.children.isEmpty || $0.totalCards > 0 }
+    /// Shows the deck collapsed or expanded at once, before the core has
+    /// saved it, so the list can animate the change.
+    func showCollapsed(_ collapsed: Bool, deck id: DeckNode.ID) {
+        decks = Self.updating(id, in: decks) { $0.isCollapsed = collapsed }
     }
 
     /// The id of the Default deck every collection has.

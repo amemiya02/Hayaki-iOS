@@ -417,6 +417,23 @@
         }
       }
     },
+    "Filtered Deck" : {
+      "comment" : "VoiceOver label of the funnel glyph after a filtered deck's name in the deck list.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィルター単語帳"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "筛选牌组"
+          }
+        }
+      }
+    },
     "Filter" : {
       "localizations" : {
         "ja" : {
@@ -804,23 +821,6 @@
         }
       }
     },
-    "%lld due today" : {
-      "comment" : "Available cards in all decks for the current study day.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日の学習対象 %lld 枚"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日待学 %lld 张"
-          }
-        }
-      }
-    },
     "%lld new, %lld learning, %lld due" : {
       "comment" : "VoiceOver label for a deck's counts for today: new cards, learning cards and due review cards.",
       "localizations" : {
@@ -834,23 +834,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新卡片 %lld 张，学习中 %lld 张，待复习 %lld 张"
-          }
-        }
-      }
-    },
-    "%lld studied today" : {
-      "comment" : "Number of reviews recorded across all decks in the current study day.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日の学習回数 %lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日已学 %lld 次"
           }
         }
       }
@@ -1059,23 +1042,6 @@
         }
       }
     },
-    "Import a deck package (.apkg) or a collection package (.colpkg) from Hayaki, Anki or AnkiDroid." : {
-      "comment" : "Explains how to bring existing cards into an empty collection.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hayaki、Anki、AnkiDroid のデッキパッケージ（.apkg）またはコレクションパッケージ（.colpkg）をインポートできます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可以从 Hayaki、Anki 或 AnkiDroid 导入牌组包（.apkg）或集合包（.colpkg）。"
-          }
-        }
-      }
-    },
     "Inside" : {
       "comment" : "New Deck sheet: label of the choice of deck the new deck goes inside.",
       "localizations" : {
@@ -1260,23 +1226,6 @@
         }
       }
     },
-    "No Cards Yet" : {
-      "comment" : "Title of the first-launch screen when the collection has no cards.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カードがありません"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "还没有卡片"
-          }
-        }
-      }
-    },
     "None (Top Level)" : {
       "comment" : "New Deck sheet: choice that puts the new deck at the top level, inside no other deck.",
       "localizations" : {
@@ -1290,23 +1239,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无（顶层）"
-          }
-        }
-      }
-    },
-    "Nothing due today" : {
-      "comment" : "Shown when no cards are left to study today.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日の学習対象はありません"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日没有待学卡片"
           }
         }
       }
@@ -1392,23 +1324,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "学习此牌组。"
-          }
-        }
-      }
-    },
-    "Study Now · %@" : {
-      "comment" : "Starts a study session in the named deck.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@を学習する"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开始学习 · %@"
           }
         }
       }
@@ -1513,9 +1428,16 @@
         }
       }
     },
-    "New" : {
-      "comment" : "Today card label under the number of new cards left today.",
+    "deck_column_new" : {
+      "comment" : "Deck list column heading over the new card counts: Anki's own heading (actions-new).",
+      "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1525,14 +1447,21 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新卡片"
+            "value" : "未学习"
           }
         }
       }
     },
-    "Learning" : {
-      "comment" : "Today card label under the number of learning cards left today.",
+    "deck_column_learn" : {
+      "comment" : "Deck list column heading over the learning card counts: Anki's own heading (decks-learn-header).",
+      "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Learn"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1547,9 +1476,16 @@
         }
       }
     },
-    "Due" : {
-      "comment" : "Today card label under the number of review cards due today.",
+    "deck_column_due" : {
+      "comment" : "Deck list column heading over the due review counts: Anki's own heading (decks-review-header).",
+      "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1564,36 +1500,665 @@
         }
       }
     },
-    "Study All" : {
-      "comment" : "Button on the Today card that studies every deck with cards left today.",
+    "study_action" : {
+      "comment" : "The Study action above the tab bar: studies the cards left today, starting with the current deck.",
+      "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Study"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "すべて学習"
+            "value" : "学習"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "全部学习"
+            "value" : "学习"
           }
         }
       }
     },
-    "Studies every deck with cards left today." : {
-      "comment" : "VoiceOver hint for the Study All button.",
+    "%lld cards left" : {
+      "comment" : "Today strip, first line: cards left today over all decks.",
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards left"
+                }
+              }
+            }
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今日学習するカードがあるすべてのデッキを学習します。"
+            "value" : "残り %lld 枚"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "学习今天还有卡片的所有牌组。"
+            "value" : "还剩 %lld 张卡片"
+          }
+        }
+      }
+    },
+    "about %lld min" : {
+      "comment" : "Today strip, after the cards left: the estimated minutes to study them.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "about %lld min"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "約 %lld 分"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "约 %lld 分钟"
+          }
+        }
+      }
+    },
+    "%lld studied" : {
+      "comment" : "Today strip: answers recorded today.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld studied"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 枚学習済み"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已学 %lld 张"
+          }
+        }
+      }
+    },
+    "All caught up" : {
+      "comment" : "Today strip, first line, when nothing is left today.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日の分は完了"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天的卡片都学完了"
+          }
+        }
+      }
+    },
+    "All caught up." : {
+      "comment" : "VoiceOver, Today strip, when nothing is left today.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日の分は完了。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天的卡片都学完了。"
+          }
+        }
+      }
+    },
+    "Next cards tomorrow at %@" : {
+      "comment" : "Today strip when nothing is left: the time the next study day starts.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次のカードは明日 %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一批卡片明天 %@ 到期"
+          }
+        }
+      }
+    },
+    "Next cards today at %@" : {
+      "comment" : "Today strip when nothing is left, between midnight and the hour the next study day starts: that time.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next cards today at %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次のカードは今日 %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一批卡片今天 %@ 到期"
+          }
+        }
+      }
+    },
+    "Next card in %@" : {
+      "comment" : "Today strip when nothing is left: when the next learning card comes back, such as \"8 min\".",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次のカードは %@ 後"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一张卡片 %@ 后到期"
+          }
+        }
+      }
+    },
+    "%lld new" : {
+      "comment" : "Today strip legend: new cards left, after a blue dot.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新規 %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新卡片 %lld"
+          }
+        }
+      }
+    },
+    "%lld learning" : {
+      "comment" : "Today strip legend: learning cards left, after a red dot.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "学習中 %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "学习中 %lld"
+          }
+        }
+      }
+    },
+    "%lld due" : {
+      "comment" : "Today strip legend: review cards due, after a green dot.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復習 %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待复习 %lld"
+          }
+        }
+      }
+    },
+    "%lld cards left, about %lld minutes." : {
+      "comment" : "VoiceOver, Today strip: cards left and the estimated minutes.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@cards@, about %#@minutes@."
+          },
+          "substitutions" : {
+            "cards" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg card left"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg cards left"
+                    }
+                  }
+                }
+              }
+            },
+            "minutes" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minute"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minutes"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残り %lld 枚、約 %lld 分。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还剩 %lld 张卡片，约 %lld 分钟。"
+          }
+        }
+      }
+    },
+    "%lld cards left." : {
+      "comment" : "VoiceOver, Today strip: cards left, without an estimate.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card left."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards left."
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残り %lld 枚。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还剩 %lld 张卡片。"
+          }
+        }
+      }
+    },
+    "%lld new, %lld learning, %lld due." : {
+      "comment" : "VoiceOver, Today strip: new, learning and due cards left today.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新規%lld枚、学習中%lld枚、復習待ち%lld枚。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新卡片 %lld 张，学习中 %lld 张，待复习 %lld 张。"
+          }
+        }
+      }
+    },
+    "%lld studied." : {
+      "comment" : "VoiceOver, Today strip: answers recorded today.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 枚学習済み。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已学 %lld 张。"
+          }
+        }
+      }
+    },
+    "%lld cards · %lld min" : {
+      "comment" : "Study action detail: cards left and the estimated minutes.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@cards@ · %2$lld min"
+          },
+          "substitutions" : {
+            "cards" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg card"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg cards"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 枚 · %lld 分"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 张 · %lld 分钟"
+          }
+        }
+      }
+    },
+    "%lld cards" : {
+      "comment" : "Study action detail without an estimate: cards left.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 枚"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 张"
+          }
+        }
+      }
+    },
+    "Study, %lld cards, about %lld minutes" : {
+      "comment" : "VoiceOver label of the Study action.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Study, %#@cards@, about %#@minutes@"
+          },
+          "substitutions" : {
+            "cards" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg card"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg cards"
+                    }
+                  }
+                }
+              }
+            },
+            "minutes" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minute"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minutes"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "学習、%lld 枚、約 %lld 分"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "学习，%lld 张卡片，约 %lld 分钟"
+          }
+        }
+      }
+    },
+    "Study, %lld cards" : {
+      "comment" : "VoiceOver label of the Study action, without an estimate.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Study, %lld card"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Study, %lld cards"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "学習、%lld 枚"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "学习，%lld 张卡片"
+          }
+        }
+      }
+    },
+    "Study %@" : {
+      "comment" : "Context menu item of the Study action: studies the current deck.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を学習"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "学习「%@」"
+          }
+        }
+      }
+    },
+    "Expand %@" : {
+      "comment" : "VoiceOver label of the disclosure chevron of a deck with child decks.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を展開"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展开“%@”"
+          }
+        }
+      }
+    },
+    "Collapse %@" : {
+      "comment" : "VoiceOver label of the disclosure chevron of an expanded deck.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を折りたたむ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "折叠“%@”"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "comment" : "In place of the counts of a deck with nothing left today.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完了"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已完成"
+          }
+        }
+      }
+    },
+    "current Deck" : {
+      "comment" : "VoiceOver, after the name of the current deck in the deck list.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在のデッキ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前牌组"
+          }
+        }
+      }
+    },
+    "done for today" : {
+      "comment" : "VoiceOver, after the name of a deck with nothing left today.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日の分は完了"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日已完成"
           }
         }
       }

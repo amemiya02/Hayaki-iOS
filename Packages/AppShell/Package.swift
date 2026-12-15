@@ -58,6 +58,7 @@ let package = Package(
                 .product(name: "SyncTesting", package: "SyncFeature"),
                 .product(name: "CollectionTesting", package: "CollectionStore"),
                 .product(name: "PackagesFeature", package: "PackagesFeature"),
+                .product(name: "DecksFeature", package: "DecksFeature"),
             ]
         ),
     ],

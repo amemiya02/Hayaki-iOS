@@ -68,7 +68,8 @@ public struct StudyScreen: View {
     @State private var bottomControlsHeight: CGFloat = 0
     @State private var autoAdvance = false
     @State private var timebox: StudyTimebox?
-    @State private var feedback: ReviewFeedback?
+    /// What takes the place of the counts in the study bar for a moment.
+    @State private var barMessage: StudyBarMessage?
     @State private var templateFullscreen: TemplateFullscreen = .standard
     @State private var templateMenu: TemplateMenu?
     @Environment(\.reviewerDestination) private var destinations
@@ -93,6 +94,7 @@ public struct StudyScreen: View {
     @Environment(\.hayakiTheme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(store: CollectionStore, deck: StudyDeck) {
         self.store = store
@@ -107,10 +109,16 @@ public struct StudyScreen: View {
     public var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                if messagePlacement == .aboveCard, let barMessage {
+                    messageRow(barMessage)
+                        // Level with Leave Full Screen, and clear of it.
+                        .padding(.top, 8)
+                        .padding(.horizontal, 60)
+                }
                 content
                 // A card's template can hide the navigation bar but keep the
                 // reviewer's actions, which then sit below the card.
-                if templateFullscreen.showsActions, !showsNavigationBar {
+                if messagePlacement == .besideActions {
                     reviewerActions
                 }
             }
@@ -125,30 +133,13 @@ public struct StudyScreen: View {
         }
         .task(id: ObjectIdentifier(model)) { await model.run() }
         .task(id: autoAdvanceTask) { await runAutoAdvance() }
-        .task(id: feedback) {
-            guard feedback != nil else { return }
-            let duration = feedback?.duration ?? .seconds(2)
-            try? await Task.sleep(for: duration)
-            if !Task.isCancelled { feedback = nil }
+        .task(id: barMessage?.id) { await retireBarMessage() }
+        .onChange(of: model.lastAnswer) {
+            // Undo would no longer revert the rating the chip names.
+            if model.lastAnswer == nil, barMessage?.answer != nil { show(nil) }
         }
         .onChange(of: model.reviewedCount) {
             if model.state.card != nil, let progress = model.timeboxProgress() { timebox = progress }
-        }
-        .overlay(alignment: .top) {
-            ZStack {
-                if let feedback {
-                    ReviewFeedbackToast(feedback: feedback)
-                        .id(feedback.id)
-                        .transition(.asymmetric(
-                            insertion: .move(edge: .top).combined(with: .opacity).combined(with: .scale(scale: 0.85, anchor: .top)),
-                            removal: .opacity.combined(with: .scale(scale: 0.95, anchor: .top))
-                        ))
-                }
-            }
-            .padding(.top, 56)
-            .padding(.horizontal, 24)
-            .allowsHitTesting(false)
-            .animation(.spring(response: 0.36, dampingFraction: 0.78), value: feedback)
         }
         .modifier(TemplateMenuPresentation(selection: $templateMenu, dispatch: dispatch, onSettings: { showingSettings = true }))
         .overlay(alignment: .topLeading) {
@@ -276,12 +267,20 @@ public struct StudyScreen: View {
             Task { await model.refreshAfterExternalChanges() }
             return
         }
+        switchSession(to: requested)
+    }
+
+    /// Studies another deck in place, as Continue on the finished screen and
+    /// a destination that hands back a deck to study (such as Custom Study)
+    /// do: a new session over that deck, on this same screen.
+    private func switchSession(to requested: StudyDeck) {
         deckName = requested.name
         typedAnswer = ""
         autoAdvance = false
         templateFullscreen = .standard
         templateMenu = nil
         timebox = nil
+        barMessage = nil
         #if os(iOS)
         recorder.discard()
         deckTools = ReviewerDeckTools.load(profile: profileFolder, deckID: requested.id)
@@ -325,9 +324,9 @@ public struct StudyScreen: View {
         case .deleteNote, .setDueDate, .resetProgress: requestedAction = command
         case .toggleAutoAdvance:
             autoAdvance.toggle()
-            feedback = ReviewFeedback(label: autoAdvance
-                ? Text("Auto Advance Enabled", bundle: .module)
-                : Text("Auto Advance Disabled", bundle: .module))
+            show(.notice(autoAdvance
+                ? reviewerLocalized("Auto Advance Enabled")
+                : reviewerLocalized("Auto Advance Disabled")))
         case .browse:
             guard destinations != nil else { return }
             Task {
@@ -388,22 +387,62 @@ public struct StudyScreen: View {
                 webCommand = ReviewerWebCommand(javascript: "window.ankidroid?.userAction?.(\(number))")
             } else {
                 let typed = typedAnswer
-                let interval = model.showsRatingIntervals
-                    ? command.rating.flatMap { model.state.card?.intervals[$0] } : nil
                 Task {
-                    guard await model.perform(command, typed: typed), let rating = command.rating else { return }
-                    switch model.leechFeedback {
-                    case .tagged:
-                        feedback = ReviewFeedback(label: Text("Card was a leech.", bundle: .module))
-                    case .suspended:
-                        feedback = ReviewFeedback(label: Text("Card was a leech and has been suspended.", bundle: .module))
-                    case nil:
-                        if preferences.showFeedback {
-                            feedback = ReviewFeedback(label: rating.title, rating: rating, interval: interval)
-                        }
+                    guard await model.perform(command, typed: typed) else { return }
+                    if command.rating != nil {
+                        showAnswerFeedback()
+                    } else if command == .undo, barMessage?.concernsLastAnswer == true {
+                        show(nil)
                     }
                 }
             }
+        }
+    }
+
+    /// After a rating: the Undo chip, when the learner keeps rating feedback
+    /// on, or the leech notice, which stays until the next answer.
+    private func showAnswerFeedback() {
+        switch model.leechFeedback {
+        case .tagged:
+            show(.leech(reviewerLocalized("Card was a leech.")))
+        case .suspended:
+            show(.leech(reviewerLocalized("Card was a leech and has been suspended.")))
+        case nil:
+            if preferences.showFeedback, let answer = model.lastAnswer {
+                show(.answer(answer, showsInterval: model.showsRatingIntervals))
+            } else if barMessage?.concernsLastAnswer == true {
+                show(nil)
+            }
+        }
+    }
+
+    /// The Undo chip's action: undoes the rating it names, and only that.
+    private func undoAnswer(_ answer: AnsweredReview) {
+        guard model.lastAnswer == answer else {
+            show(nil)
+            return
+        }
+        dispatch(.undo)
+    }
+
+    /// Puts a message in the study bar in place of the counts, or with nil
+    /// brings the counts back, and has VoiceOver announce it once.
+    private func show(_ message: StudyBarMessage?) {
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .snappy(duration: 0.18)) {
+            barMessage = message
+        }
+        message?.announce()
+    }
+
+    /// Takes the message down once it has been held long enough.
+    private func retireBarMessage() async {
+        guard let message = barMessage, let hold = message.hold else { return }
+        do {
+            try await Task.sleep(for: StudyBarMessage.appearing + hold)
+        } catch { return }
+        guard barMessage?.id == message.id else { return }
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .easeOut(duration: 0.22)) {
+            barMessage = nil
         }
     }
 
@@ -442,7 +481,8 @@ public struct StudyScreen: View {
     }
 
     private var autoAdvanceTask: AutoAdvanceTask? {
-        guard autoAdvance, let side, let plan = model.autoAdvancePlan,
+        // The delay counts from when the side can be seen.
+        guard autoAdvance, let side, let plan = model.autoAdvancePlan, model.isShownSideRendered,
               scenePhase == .active, !showingSettings, editedCard == nil, editedNoteTags == nil,
               requestedAction == nil, route == nil, timebox == nil else { return nil }
         #if os(iOS)
@@ -466,15 +506,17 @@ public struct StudyScreen: View {
         if let command = task.plan.command {
             dispatch(command)
         } else {
-            feedback = ReviewFeedback(label: task.side == .question
-                ? Text("Question Time Elapsed", bundle: .module)
-                : Text("Answer Time Elapsed", bundle: .module))
+            show(.notice(task.side == .question
+                ? reviewerLocalized("Question Time Elapsed")
+                : reviewerLocalized("Answer Time Elapsed")))
         }
     }
 
-    private var showsNavigationBar: Bool {
-        templateFullscreen.showsTopBar || model.state.card == nil
+    private var messagePlacement: StudyMessagePlacement {
+        templateFullscreen.messagePlacement(isShowingCard: model.state.card != nil)
     }
+
+    private var showsNavigationBar: Bool { messagePlacement == .studyBar }
 
     private var title: String {
         preferences.showDeckTitle && !model.currentDeckName.isEmpty ? model.currentDeckName : deckName
@@ -496,30 +538,17 @@ public struct StudyScreen: View {
             }
             .keyboardShortcut(.cancelAction)
         }
-        #if os(iOS)
-        if showsNavigationDetail {
-            ToolbarItem(placement: .subtitle) { navigationDetail }
+        ToolbarItem(placement: .principal) { studyBarTitle }
+            .sharedBackgroundVisibility(.hidden)
+        // Undo, then `⋯`, on every side and on the finished screen too:
+        // Undo stays after the chip has gone, and the menu keeps the
+        // reviewer settings (Deck Options is in it and on the finished
+        // screen).
+        ToolbarItemGroup(placement: .primaryAction) {
+            reviewerToolbar.barButtons
         }
-        #else
-        ToolbarItem(placement: .principal) {
-            VStack(spacing: 1) {
-                Text(title).font(.headline).lineLimit(1)
-                if showsNavigationDetail { navigationDetail }
-            }
-        }
-        #endif
-        if model.state.card != nil {
-            ToolbarItemGroup(placement: .primaryAction) {
-                reviewerToolbar.barButtons
-            }
-            ToolbarItem(placement: .primaryAction) {
-                reviewerToolbar.menu
-            }
-        } else {
-            // With no card to act on, only the settings remain.
-            ToolbarItem(placement: .primaryAction) {
-                Button(reviewerLocalized("Reviewer Settings"), systemImage: "gear") { showingSettings = true }
-            }
+        ToolbarItem(placement: .primaryAction) {
+            reviewerToolbar.menu
         }
     }
 
@@ -527,45 +556,114 @@ public struct StudyScreen: View {
         model.state.card != nil && (model.showsRemainingCounts || model.showsAnswerTimer)
     }
 
+    /// Whether the study bar shows the deck: while studying and while the
+    /// first card loads. The finished screen says the deck in its headline.
+    private var showsDeckInBar: Bool {
+        model.state.card != nil || model.state == .loading
+    }
+
+    /// The deck and the time left over the counts with their words. After a
+    /// rating the counts give way to the Undo chip for a moment, and the
+    /// whole title undoes it; other notices take the same place.
+    @ViewBuilder
+    private var studyBarTitle: some View {
+        if showsDeckInBar || barMessage != nil {
+            VStack(spacing: 2) {
+                if showsDeckInBar {
+                    studyBarHeadline
+                }
+                studyBarSlot
+            }
+            .frame(minHeight: 44)
+            .undoArea(for: barMessage, undo: undoAnswer)
+        }
+    }
+
+    /// "N3 語彙 · 9 min": the deck in semibold, the time in the tertiary ink.
+    private var studyBarHeadline: some View {
+        HStack(spacing: 4) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+            if model.state.card != nil, model.showsRemainingCounts {
+                // VoiceOver hears the time with the counts.
+                Text(verbatim: "· " + StudyBarCounts.minutesText(model.remainingMinutes))
+                    .font(.subheadline)
+                    .foregroundStyle(SemanticColor.tertiaryInk)
+                    .hayakiNumeric()
+                    .lineLimit(1)
+                    .fixedSize()
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private var studyBarSlot: some View {
+        ZStack {
+            if let barMessage {
+                StudyBarMessageView(message: barMessage)
+                    .id(barMessage.id)
+                    .accessibilityHidden(barMessage.answer != nil)
+                    .transition(StudyBarMessageView.transition(reduceMotion: reduceMotion))
+            } else if showsNavigationDetail {
+                navigationDetail
+                    .transition(.opacity)
+            }
+        }
+    }
+
     private var navigationDetail: some View {
         HStack(spacing: 8) {
             if model.showsRemainingCounts {
-                StudyCountsView(counts: model.counts, activeQueue: model.activeQueue)
+                StudyCountsView(status: model.barCounts)
             }
             if model.showsAnswerTimer {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     Text(model.answerTimer().formatted(.time(pattern: .minuteSecond)))
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SemanticColor.secondaryInk)
                         .accessibilityLabel(reviewerLocalized("Answer Timer"))
                 }
             }
         }
         .hayakiNumeric()
-        .contentTransition(.numericText())
-        .animation(.snappy(duration: 0.2), value: model.counts)
+        .contentTransition(reduceMotion ? .opacity : .numericText())
+        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: model.counts)
         .lineLimit(1)
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// A crisp 3pt continuous progress line along the bottom edge of the navigation bar.
+    /// A 2pt line under the bar: the session's progress, cards studied over
+    /// those plus the cards left, in the secondary ink on a hairline. The
+    /// accent never marks a status.
     @ViewBuilder
     private var progressLine: some View {
-        if showsNavigationBar, preferences.showProgress, model.showsRemainingCounts, model.hasStudyProgress {
+        if showsNavigationBar, preferences.showProgress, model.showsRemainingCounts,
+           model.state.card != nil, model.hasStudyProgress {
             GeometryReader { geometry in
                 let fraction = min(max(model.progress, 0), 1)
                 ZStack(alignment: .leading) {
                     Rectangle()
-                        .fill(theme.accent.opacity(0.16))
-                    Capsule()
-                        .fill(theme.accent.gradient)
+                        .fill(Color(hayakiRGB: Self.hairlineRGB(for: theme.appearance)))
+                    Rectangle()
+                        .fill(SemanticColor.secondaryOnTint(for: theme.appearance))
                         .frame(width: max(0, geometry.size.width * fraction))
                 }
             }
-            .frame(height: 3)
-            .animation(.spring(duration: 0.3, bounce: 0), value: model.progress)
+            .frame(height: 2)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: model.progress)
+            .accessibilityElement()
             .accessibilityLabel(reviewerLocalized("Study Progress"))
             .accessibilityValue(Text(model.progress, format: .percent.precision(.fractionLength(0))))
+        }
+    }
+
+    /// The hairline under the study bar (§4.2 `hairline`).
+    static func hairlineRGB(for appearance: ResolvedAppearance) -> UInt32 {
+        switch appearance {
+        case .light: 0xD9DEE6
+        case .dark: 0x2E3440
+        case .black: 0x262A31
         }
     }
 
@@ -588,12 +686,17 @@ public struct StudyScreen: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .finished(let summary):
             FinishedView(
+                deckName: deckName,
                 summary: summary,
+                nextDeck: model.nextDeck,
+                onContinue: { switchSession(to: $0) },
+                onBack: { dismiss() },
+                onStudyNow: { Task { await model.showNextCard() } },
                 onUnbury: { Task { await model.unburyDeck() } },
                 onRebuild: { Task { await model.rebuildFinishedFilteredDeck() } },
+                onEmpty: { Task { await model.emptyFinishedFilteredDeck() } },
                 onOptions: destinations == nil || summary.isFiltered ? nil : { route = .deckOptions(deckID: model.deckID) },
-                onCustomStudy: destinations == nil || summary.isFiltered ? nil : { route = .customStudy(deckID: model.deckID) },
-                onDone: { dismiss() }
+                onCustomStudy: destinations == nil || summary.isFiltered ? nil : { route = .customStudy(deckID: model.deckID) }
             )
         case .failed(let message):
             ContentUnavailableView {
@@ -701,14 +804,15 @@ public struct StudyScreen: View {
             if preferences.showAnswerButtons, templateFullscreen.showsAnswer {
                 AnswerBar(
                     card: card, showingAnswer: showingAnswer, isAnswering: model.isBusy,
+                    isRendered: model.isShownSideRendered,
                     minimumPress: Double(preferences.minimumPressMilliseconds) / 1000,
                     cooldown: .milliseconds(preferences.doubleTapMilliseconds),
-                    buttonHeight: Double(preferences.answerButtonSize) * 0.52,
+                    scale: Double(preferences.answerButtonSize) / 100,
                     hideHardAndEasy: preferences.hideHardAndEasy, showsIntervals: model.showsRatingIntervals
                 ) {
                     dispatch(.showAnswer)
                 } onShortPress: {
-                    feedback = ReviewFeedback(label: Text("Hold Show Answer to reveal the card.", bundle: .module))
+                    show(.notice(reviewerLocalized("Hold Show Answer to reveal the card.")))
                 } onRate: { rating in
                     dispatch(rating.reviewerCommand)
                 }
@@ -751,7 +855,9 @@ public struct StudyScreen: View {
             switch event {
             case .tap: break
             case .background(let canvas): cardCanvas = canvas
-            case .rendered: cardHostUnavailable = false
+            case .rendered(let shown):
+                cardHostUnavailable = false
+                model.sideDidRender(shown.side)
             case .unavailable: cardHostUnavailable = true
             case .submitTypedAnswer: dispatch(.showAnswer)
             case .reviewer(let input): handleWebInput(input)
@@ -796,6 +902,7 @@ public struct StudyScreen: View {
         }
         #else
         Text(verbatim: display.html)
+            .onChange(of: display, initial: true) { model.sideDidRender(display.side) }
         #endif
     }
 
@@ -818,10 +925,7 @@ public struct StudyScreen: View {
             route = .browse(search: query)
         case "showToast":
             guard let toast = request.decoded(TemplateToast.self) else { return .unavailable }
-            feedback = ReviewFeedback(
-                label: Text(verbatim: toast.decodedText),
-                duration: .seconds(toast.shortLength ? 2 : 4)
-            )
+            show(.notice(toast.decodedText, hold: toast.shortLength ? .milliseconds(2500) : .seconds(4)))
         case "isActiveNetworkMetered":
             return .value(.boolean(await templateNetwork.isMetered()))
         default:
@@ -844,10 +948,15 @@ public struct StudyScreen: View {
             ) {
                 return response
             }
-            return await model.handleTemplate(
+            let reviewed = model.reviewedCount
+            let reply = await model.handleTemplate(
                 request, cardID: context.cardID, isAnswer: context.isAnswer, typedAnswer: typedAnswer,
                 allowsCollectionAccess: allowsTemplateCollectionAccess
             )
+            // Rated with the template's own buttons, the only ones when it
+            // hides the answer bar.
+            if model.reviewedCount > reviewed { showAnswerFeedback() }
+            return reply
         }
         return .accepted
     }
@@ -860,9 +969,26 @@ public struct StudyScreen: View {
         )
     }
 
+    /// The reviewer's actions below the card, when the card's template hides
+    /// the navigation bar; the study bar's messages then show beside them.
     private var reviewerActions: some View {
-        reviewerToolbar
-            .padding(.horizontal, 8)
+        HStack(spacing: 8) {
+            if let barMessage {
+                messageRow(barMessage)
+            }
+            reviewerToolbar
+        }
+        .padding(.horizontal, 8)
+    }
+
+    /// A message outside the study bar, when a card's template hides it.
+    private func messageRow(_ message: StudyBarMessage) -> some View {
+        StudyBarMessageView(message: message)
+            .id(message.id)
+            .accessibilityHidden(message.answer != nil)
+            .frame(minHeight: 44)
+            .undoArea(for: message, undo: undoAnswer)
+            .transition(StudyBarMessageView.transition(reduceMotion: reduceMotion))
     }
 }
 
@@ -908,43 +1034,75 @@ private struct SideShown: Equatable {
     }
 }
 
-/// The new, learning and due counts left today in Anki's blue, red and green,
-/// with a subtle tinted capsule around the queue the current card came from.
+/// The new, learning and due cards left, each number in its signal colour
+/// with its word in the tertiary ink: "8 new · 1 learning · 12 due". The
+/// current card's queue is underlined. When the bar is too narrow (large
+/// text, a long deck name) the words drop and the numbers stay; VoiceOver
+/// always hears the whole sentence. A zero is set in the tertiary ink.
 private struct StudyCountsView: View {
-    let counts: StudyCounts
-    let activeQueue: StudySessionModel.ActiveQueue?
+    let status: StudyBarCounts
+    @Environment(\.hayakiTheme) private var theme
 
     var body: some View {
-        HStack(spacing: 4) {
-            countChip(counts.new, color: SemanticColor.new.color, isActive: activeQueue == .new)
-            countChip(counts.learning, color: SemanticColor.learning.color, isActive: activeQueue == .learning)
-            countChip(counts.due, color: SemanticColor.due.color, isActive: activeQueue == .due)
+        ViewThatFits(in: .horizontal) {
+            line(withWords: true)
+            line(withWords: false)
         }
+        .font(.footnote)
+        .hayakiNumeric()
         .layoutPriority(1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(
-            "\(counts.new) new, \(counts.learning) learning, \(counts.due) due left",
-            bundle: .module
-        ))
+        .accessibilityLabel(Text(verbatim: status.accessibilityLabel()))
         .accessibilityIdentifier("study-counts")
     }
 
-    private func countChip(_ value: Int, color: Color, isActive: Bool) -> some View {
-        Text(value, format: .number)
-            .font(.subheadline.weight(value > 0 ? .semibold : .regular))
-            .foregroundStyle(value > 0 ? color : Color.secondary)
-            .padding(.horizontal, isActive ? 7 : 4)
-            .padding(.vertical, 1)
-            .background {
-                if isActive {
-                    Capsule().fill(color.opacity(0.16))
+    private func line(withWords: Bool) -> some View {
+        HStack(spacing: 4) {
+            ForEach(Array(status.segments.enumerated()), id: \.element.id) { index, segment in
+                if index > 0 {
+                    Text(verbatim: "·")
+                        .foregroundStyle(SemanticColor.tertiaryInk)
+                }
+                HStack(spacing: 3) {
+                    number(segment)
+                    if withWords {
+                        Text(verbatim: StudyBarCounts.word(for: segment.queue))
+                            .foregroundStyle(SemanticColor.tertiaryInk)
+                    }
                 }
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
+        }
+        .lineLimit(1)
+        .fixedSize()
+    }
+
+    private func number(_ segment: StudyBarCounts.Segment) -> some View {
+        let color = segment.value > 0 ? signal(segment.queue) : SemanticColor.tertiaryInk
+        return Text(segment.value, format: .number)
+            .fontWeight(segment.value > 0 ? .semibold : .regular)
+            .foregroundStyle(color)
+            // The current queue: a 2pt underline in the number's colour,
+            // in place of the old tinted capsule.
+            .overlay(alignment: .bottom) {
+                if segment.isCurrent {
+                    Capsule()
+                        .fill(color)
+                        .frame(height: 2)
+                        .offset(y: 3)
+                        .accessibilityHidden(true)
+                }
+            }
+    }
+
+    private func signal(_ queue: StudyBarCounts.Queue) -> Color {
+        let semantic: SemanticColor = switch queue {
+        case .new: .new
+        case .learning: .learning
+        case .due: .due
+        }
+        return Color(hayakiRGB: semantic.rgb(for: theme.appearance))
     }
 }
-
 
 extension Rating {
     var title: Text {
@@ -1006,88 +1164,7 @@ private struct AutoAdvanceTask: Equatable {
     let plan: AutoAdvancePlan
 }
 
-private struct ReviewFeedback: Equatable {
-    let id = UUID()
-    let label: Text
-    /// The rating just given, when the notice confirms an answer.
-    var rating: Rating?
-    /// The interval that rating scheduled, when intervals show.
-    var interval: String?
-    var duration: Duration = .seconds(2)
-
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.id == rhs.id
-    }
-}
-
-/// A short notice under the navigation bar: the rating just given, in its
-/// colour with the interval it scheduled, or a plain reviewer notice.
-private struct ReviewFeedbackToast: View {
-    let feedback: ReviewFeedback
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: feedback.rating?.symbol ?? "info.circle.fill")
-                .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(feedback.rating == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.white))
-                .frame(width: 30, height: 30)
-                .background {
-                    if feedback.rating != nil {
-                        Circle().fill(tint.gradient)
-                    }
-                }
-                .symbolEffect(.bounce, value: feedback.id)
-            VStack(alignment: .leading, spacing: 0) {
-                feedback.label
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
-                if let interval = feedback.interval {
-                    Text("Next review in \(interval)", bundle: .module)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .hayakiNumeric()
-                }
-            }
-            .lineLimit(2)
-            .multilineTextAlignment(.leading)
-        }
-        .padding(.leading, feedback.rating == nil ? 12 : 6)
-        .padding(.trailing, 16)
-        .padding(.vertical, 6)
-        .frame(minHeight: 42)
-        .background { surface }
-        .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.12), radius: 12, y: 4)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.updatesFrequently)
-    }
-
-    private var tint: Color { feedback.rating?.semanticColor.color ?? .secondary }
-
-    @ViewBuilder
-    private var surface: some View {
-        if reduceTransparency {
-            Capsule().fill(.background.secondary)
-                .overlay(Capsule().strokeBorder(tint.opacity(0.5), lineWidth: 1))
-        } else {
-            Capsule().fill(.clear)
-                .glassEffect(.regular.tint(feedback.rating == nil ? nil : tint.opacity(0.18)), in: .capsule)
-        }
-    }
-}
-
 private extension Rating {
-    /// The mark the answer notice shows for this rating.
-    var symbol: String {
-        switch self {
-        case .again: "arrow.counterclockwise"
-        case .hard: "tortoise.fill"
-        case .good: "checkmark"
-        case .easy: "hare.fill"
-        }
-    }
-
     var reviewerCommand: ReviewerCommand {
         switch self {
         case .again: .rateAgain

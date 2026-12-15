@@ -3,11 +3,18 @@ import PackagesFeature
 import SwiftUI
 import SyncFeature
 
-struct TransferGuideScreen: View {
-    let store: CollectionStore
-    let sync: SyncModel
+/// How to move a collection between Hayaki, Anki and AnkiDroid: by file or
+/// by syncing. Opened from More and from the welcome.
+public struct TransferGuideScreen: View {
+    private let store: CollectionStore
+    private let sync: SyncModel
 
-    var body: some View {
+    public init(store: CollectionStore, sync: SyncModel) {
+        self.store = store
+        self.sync = sync
+    }
+
+    public var body: some View {
         List {
             Section {
                 Text("A deck package (.apkg) merges into the receiving collection.", bundle: .module)

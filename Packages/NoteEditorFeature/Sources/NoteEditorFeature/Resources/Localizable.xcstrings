@@ -1,6 +1,312 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Draft replaced" : {
+      "comment" : "Banner after restoring a removed note's text over what had been typed since. A Restore button follows, which brings the typed text back.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下書きを置き換えました"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已替换草稿"
+          }
+        }
+      }
+    },
+    "Added to %@" : {
+      "comment" : "Banner after adding a note; the argument is the deck's name. An Undo button follows.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」に追加しました"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已添加到「%@」"
+          }
+        }
+      }
+    },
+    "Note removed" : {
+      "comment" : "After undoing the note just added: announced by VoiceOver, and shown with a Restore button if its text was put aside.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ノートを取り除きました"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已移除笔记"
+          }
+        }
+      }
+    },
+    "The collection changed since the note was added. You can delete the note in Browse." : {
+      "comment" : "Shown when Undo in the added banner can no longer remove the note.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ノートの追加後にコレクションが変更されました。ノートは「閲覧」で削除できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加笔记后集合已发生更改。你可以在浏览中删除该笔记。"
+          }
+        }
+      }
+    },
+    "Image" : {
+      "comment" : "Attach menu of a field: an image from the photo library.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片"
+          }
+        }
+      }
+    },
+    "Image from Files" : {
+      "comment" : "Attach menu of a field.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルから画像を選択"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从文件选取图片"
+          }
+        }
+      }
+    },
+    "Camera" : {
+      "comment" : "Attach menu of a field: take a picture.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カメラ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机"
+          }
+        }
+      }
+    },
+    "Audio File" : {
+      "comment" : "Attach menu of a field: choose an audio file.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声ファイル"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音频文件"
+          }
+        }
+      }
+    },
+    "Video File" : {
+      "comment" : "Attach menu of a field: choose a video file.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画ファイル"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频文件"
+          }
+        }
+      }
+    },
+    "Attach to %@" : {
+      "comment" : "VoiceOver label of a field's attach menu; the argument is the field's name.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」に添付"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "附加到「%@」"
+          }
+        }
+      }
+    },
+    "Pin %@" : {
+      "comment" : "VoiceOver label of a field's pin, which is a toggle; the argument is the field's name.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を固定"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "固定「%@」"
+          }
+        }
+      }
+    },
+    "A pinned field keeps its text for the next note" : {
+      "comment" : "VoiceOver hint of a field's pin.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "固定したフィールドのテキストは次のノートに引き継がれます"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "固定的字段会为下一条笔记保留文本"
+          }
+        }
+      }
+    },
+    "Edit %@ as HTML" : {
+      "comment" : "VoiceOver label; the argument is the field's name.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を HTML で編集"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以 HTML 编辑「%@」"
+          }
+        }
+      }
+    },
+    "Edit %@ as Text" : {
+      "comment" : "VoiceOver label; the argument is the field's name.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」をテキストで編集"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以文本编辑「%@」"
+          }
+        }
+      }
+    },
+    "No Image on the Clipboard" : {
+      "comment" : "Alert title after Paste Image.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリップボードに画像がありません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剪贴板中没有图片"
+          }
+        }
+      }
+    },
+    "Copy an image, then paste it here." : {
+      "comment" : "Alert message after Paste Image.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像をコピーしてから、ここに貼り付けてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先拷贝一张图片，再粘贴到这里。"
+          }
+        }
+      }
+    },
+    "Cards" : {
+      "comment" : "Row in Add Note: the cards this note makes.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カード"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卡片"
+          }
+        }
+      }
+    },
+    "Shows a preview of each card" : {
+      "comment" : "VoiceOver hint of the Cards row.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各カードのプレビューを表示します"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示每张卡片的预览"
+          }
+        }
+      }
+    },
     "Align Bottom" : {
       "localizations" : {
         "ja" : {
@@ -321,22 +627,6 @@
         }
       }
     },
-    "Add Media" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "メディアを追加"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加媒体"
-          }
-        }
-      }
-    },
     "Allow Camera Access" : {
       "localizations" : {
         "ja" : {
@@ -577,22 +867,6 @@
         }
       }
     },
-    "Draw" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "描く"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "绘图"
-          }
-        }
-      }
-    },
     "Draw at least one mask to make a card." : {
       "localizations" : {
         "ja" : {
@@ -765,22 +1039,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "图片预览"
-          }
-        }
-      }
-    },
-    "Import from Files" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ファイルから読み込む"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "从文件导入"
           }
         }
       }
@@ -1085,22 +1343,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停止播放"
-          }
-        }
-      }
-    },
-    "Take a Picture" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "写真を撮る"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拍照"
           }
         }
       }
@@ -1585,22 +1827,6 @@
         }
       }
     },
-    "Edit HTML" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "HTML を編集"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "编辑 HTML"
-          }
-        }
-      }
-    },
     "Edit Note" : {
       "localizations" : {
         "ja" : {
@@ -1613,22 +1839,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "编辑笔记"
-          }
-        }
-      }
-    },
-    "Edit Text" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "テキストを編集"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "编辑文本"
           }
         }
       }
@@ -1837,22 +2047,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有可预览的卡片"
-          }
-        }
-      }
-    },
-    "Pin Field" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フィールドを固定"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "固定字段"
           }
         }
       }
@@ -2193,22 +2387,6 @@
         }
       }
     },
-    "Unpin Field" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フィールドの固定を解除"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取消固定字段"
-          }
-        }
-      }
-    },
     "Add" : {
       "comment" : "Button in the note editor that adds the note to the collection.",
       "localizations" : {
@@ -2239,40 +2417,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仍要添加"
-          }
-        }
-      }
-    },
-    "Add Image" : {
-      "comment" : "Button below a field that opens the photo library to attach an image to the field.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "画像を追加"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加图像"
-          }
-        }
-      }
-    },
-    "Add Image to %@" : {
-      "comment" : "VoiceOver label of the button that attaches an image; the argument is the field's name, such as Back.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」に画像を追加"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "向“%@”添加图片"
           }
         }
       }
@@ -2494,41 +2638,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有填空"
-          }
-        }
-      }
-    },
-    "Note added with %lld cards." : {
-      "comment" : "Confirmation shown after a note was added; the argument is the number of cards it made.",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Note added with %lld card."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Note added with %lld cards."
-                }
-              }
-            }
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ノートを追加し、%lld枚のカードを作成しました。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已添加笔记并创建 %lld 张卡片。"
           }
         }
       }

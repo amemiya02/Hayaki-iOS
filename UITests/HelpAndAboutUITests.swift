@@ -21,9 +21,12 @@ final class HelpAndAboutUITests: XCTestCase {
 
     func testAboutIdentifiesThisBuildAndOpensItsChangelog() {
         openMoreLink("About")
-        XCTAssertTrue(app.staticTexts["0.1.0"].exists)
-        XCTAssertTrue(app.staticTexts["26.09.4"].exists)
-        XCTAssertTrue(app.staticTexts["6.6.2"].exists)
+        // Versions change with every release, so check their rows and forms rather than fixed numbers.
+        let version = NSPredicate(format: "label MATCHES %@", #"\d+\.\d+\.\d+(?:[-+].+)?"#)
+        XCTAssertTrue(app.staticTexts["App Version"].exists)
+        XCTAssertTrue(app.staticTexts["Anki Core"].exists)
+        XCTAssertTrue(app.staticTexts["FSRS"].exists)
+        XCTAssertGreaterThanOrEqual(app.staticTexts.matching(version).count, 3)
         XCTAssertTrue(app.staticTexts["Build Date"].exists)
         let copy = app.buttons["Copy Debug Information"]
         reveal(copy)
@@ -89,8 +92,40 @@ final class HelpAndAboutUITests: XCTestCase {
         screenshot("Help")
     }
 
+    func testSearchFindsRowsByWhatTheirScreensHold() {
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "The search field shows without scrolling")
+        screenshot("More")
+        search.tap()
+        search.typeText("first day")
+        XCTAssertTrue(link("General").waitForExistence(timeout: 10))
+        XCTAssertTrue(link("Reviewer").waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["account-card"].exists)
+        screenshot("More filtered by a search")
+        link("General").tap()
+        XCTAssertTrue(app.navigationBars["General"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["first-day-of-week"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["app-language-settings"].firstMatch.exists)
+    }
+
+    func testExportMenuOpensTheExportChoices() {
+        let export = app.buttons["more-export"]
+        reveal(export)
+        export.tap()
+        let package = app.buttons["Export…"]
+        XCTAssertTrue(package.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Export Text File"].exists)
+        package.tap()
+        XCTAssertTrue(app.navigationBars["Export"].waitForExistence(timeout: 10))
+    }
+
+    /// A row of More. Its label ends with its value, if it has one.
+    private func link(_ label: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", label, label + ",")).firstMatch
+    }
+
     private func openMoreLink(_ label: String) {
-        let link = app.buttons[label]
+        let link = link(label)
         reveal(link)
         link.tap()
         XCTAssertTrue(app.navigationBars[label].waitForExistence(timeout: 15))

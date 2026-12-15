@@ -64,6 +64,8 @@ struct ImageOcclusionEditor: View {
                             Text("Apply", bundle: .module)
                         }
                         .buttonStyle(.borderless)
+                        // The accent alone never marks a control: in dark mode it reads like ink.
+                        .fontWeight(.semibold)
                     }
                 }
                 if tool == .polygon, !polygon.isEmpty {
