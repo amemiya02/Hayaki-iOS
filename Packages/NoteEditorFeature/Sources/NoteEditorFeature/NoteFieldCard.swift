@@ -111,6 +111,8 @@ struct NoteFieldCard: View {
                 camera = false
             }
             .ignoresSafeArea()
+            // The editor behind a full-screen cover may count as gone.
+            .keepingCollectionOpen(model.store)
         }
         .fileImporter(isPresented: $importsFile, allowedContentTypes: importedTypes) { result in
             Task {

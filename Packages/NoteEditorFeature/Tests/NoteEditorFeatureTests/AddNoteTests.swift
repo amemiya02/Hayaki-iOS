@@ -255,6 +255,27 @@ struct AddNoteTests {
         }
     }
 
+    @Test("When the core cannot switch to another note type, the draft stays as it is")
+    func failedNoteTypeChange() async throws {
+        try await withTemporaryCollection { store in
+            let model = NoteEditorModel(store: store)
+            await model.load()
+            let basic = model.notetypeID
+            let reversed = try #require(model.notetypes.first { $0.name == "Basic (and reversed card)" })
+            model.setText("gato", ofField: 0)
+            model.setText("cat", ofField: 1)
+            // Another device removed the type since the editor listed it.
+            _ = try await store.core.removeNotetype(.with { $0.ntid = reversed.id })
+
+            await #expect(throws: CoreError.self) { try await model.selectNotetype(reversed.id) }
+
+            #expect(model.state == .ready)
+            #expect(model.notetypeID == basic)
+            #expect(model.fields.map(\.text) == ["gato", "cat"])
+            #expect(await model.add().cardCount == 1)
+        }
+    }
+
     @Test("A note can be added once its first field has text")
     func firstFieldHasContent() async throws {
         try await withTemporaryCollection { store in
@@ -494,7 +515,11 @@ extension NoteEditorModel {
             Issue.record("No note type named \(name)")
             return
         }
-        await selectNotetype(notetype.id)
+        do {
+            try await selectNotetype(notetype.id)
+        } catch {
+            Issue.record(error)
+        }
     }
 }
 

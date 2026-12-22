@@ -46,7 +46,7 @@ public final class FilteredDeckModel {
     public var previewHardSeconds: UInt32 = 0
     public var previewGoodSeconds: UInt32 = 0
 
-    @ObservationIgnored private let store: CollectionStore
+    @ObservationIgnored let store: CollectionStore
     private var request: Anki_Decks_FilteredDeckForUpdate?
 
     public init(store: CollectionStore, deckID: Int64? = nil) {

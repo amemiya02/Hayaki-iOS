@@ -22,7 +22,7 @@ public struct RootView: View {
         #if DEBUG
         if let testModel = UITestLaunch.model { return testModel }
         #endif
-        return AppModel(extensionBridge: .appGroup)
+        return AppModel(extensionBridge: .appGroup, reminderCentre: SystemNotificationCentre())
     }()
 
     public init() {
@@ -49,7 +49,7 @@ public struct RootView: View {
         case .active:
             Task { await foregroundSync(model, sync: sync) }
         case .background:
-            guard model.collectionIsIdle else { return }
+            guard sync.isBusy || model.collectionIsIdle else { return }
             #if os(iOS)
             let time = SyncBackgroundTime { sync.interruptTransfer() }
             guard time.isValid else { return }
@@ -61,8 +61,14 @@ public struct RootView: View {
                 #if os(iOS)
                 guard time.isValid else { return }
                 #endif
+                // A sync the app was left during only has to finish.
+                let wasSyncing = sync.isTransferring
+                for await busy in Observations({ sync.isBusy }) where !busy { break }
                 guard model.sync === sync, model.collectionIsIdle else { return }
-                await sync.automaticSync(.background)
+                let hasSynced = if wasSyncing { true } else { await sync.automaticSync(.background) }
+                if hasSynced, model.sync === sync {
+                    await model.updateWidgetsAndReminders()
+                }
                 #if os(iOS)
                 guard time.isValid else { return }
                 #endif
@@ -229,7 +235,9 @@ private struct ReadyView: View {
 
     var body: some View {
         SectionsView(store: store, sync: sync, backups: backups, model: model)
-        .keepingDailyReminderCurrent(store: store, profileID: model.activeProfile.id)
+        .keepingDailyReminderCurrent(
+            store: store, profileID: model.activeProfile.id, isStudying: { model.isStudying }
+        )
         .modifier(ExtensionIntegration(store: store, profile: model.activeProfile, model: model))
         .packageImport(packageImport)
         .textImport(textImport)

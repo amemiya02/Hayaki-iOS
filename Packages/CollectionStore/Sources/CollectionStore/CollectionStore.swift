@@ -35,11 +35,26 @@ public final class CollectionStore: Sendable {
     @MainActor public func endPackageExport() {
         isExportingPackage = false
     }
+
+    /// The editors now open: screens whose edits reach the collection only
+    /// when saved. The app does not leave this store for another profile's
+    /// until they close; see `keepingCollectionOpen(_:)`.
+    public let openEditors = OpenScreens()
+    @MainActor public var isEditing: Bool { !openEditors.isEmpty }
+
+    /// The study sessions now open. What only follows the counts waits for
+    /// the last one to close.
+    public let openStudySessions = OpenScreens()
+    @MainActor public var isStudying: Bool { !openStudySessions.isEmpty }
+
     private struct Changes {
         var revision: UInt64 = 0
         var subscribers: [UUID: AsyncStream<CollectionChange>.Continuation] = [:]
     }
     @MainActor var preparingRwkv: (model: Anki_ZzHayaki_RwkvModel, task: Task<Anki_ZzHayaki_RwkvStatusResponse, any Error>)?
+    /// Until when reading the decks leaves a model that could not be prepared alone.
+    @MainActor var rwkvRetry: (model: Anki_ZzHayaki_RwkvModel, at: ContinuousClock.Instant)?
+    @MainActor var rwkvPreparation = RwkvPreparation()
     private let changeState = Mutex(Changes())
 
     /// Advances whenever the store signals a change, even with no subscribers.

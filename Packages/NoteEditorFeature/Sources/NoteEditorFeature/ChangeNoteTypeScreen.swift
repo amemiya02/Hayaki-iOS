@@ -45,6 +45,7 @@ public struct ChangeNoteTypeScreen: View {
                 .noteTypeError($failure)
         }
         .interactiveDismissDisabled(busy)
+        .keepingCollectionOpen(model.store)
         .task { await load() }
     }
 

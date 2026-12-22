@@ -5,6 +5,7 @@ import ExtensionBridge
 import Foundation
 import Observation
 import PackagesFeature
+import ReminderFeature
 import SyncFeature
 
 /// Opens the active profile and keeps its collection separate from the other profiles.
@@ -41,7 +42,7 @@ public final class AppModel {
     var packageLinkError: String?
     @ObservationIgnored private var isRouting = false
 
-    var isStudying = false
+    var isStudying: Bool { store?.isStudying == true }
 
     var collectionIsIdle: Bool {
         store?.isExportingPackage == false && !isSwitchingProfile && sync?.isBusy == false
@@ -50,6 +51,7 @@ public final class AppModel {
 
     var canHandleExtensionWork: Bool {
         collectionIsIdle && appExtensions?.isConsuming != true && appExtensions?.editorDraft == nil
+            && store?.isEditing == false
     }
 
     @ObservationIgnored private let location: @Sendable () throws -> CollectionLocation
@@ -57,6 +59,7 @@ public final class AppModel {
     @ObservationIgnored private let language: String
     @ObservationIgnored private let preferences: UserDefaults
     @ObservationIgnored private let accountStorage: @Sendable (UUID?) -> any SyncAccountStorage
+    @ObservationIgnored private let reminderCentre: (any NotificationCentre)?
     @ObservationIgnored private var isOpening = false
     private static let profilesKey = "hayakiProfiles"
     private struct ImportRequest {
@@ -110,19 +113,22 @@ public final class AppModel {
     ///   - language: The language for the core's own text, which must be the one the app's screens resolved to.
     ///   - preferences: Where profile and first-run preferences are saved.
     ///   - accountStorage: Where each profile's sign-in is stored, using nil for the original profile.
+    ///   - reminderCentre: Where the reminders are scheduled, if anywhere.
     public init(
         location: @escaping @Sendable () throws -> CollectionLocation = { try .standard() },
         backupFolder: @escaping @Sendable () throws -> URL = { try PackageImportModel.standardBackupFolder() },
         language: String = AppModel.screenLanguage,
         preferences: UserDefaults = .standard,
         accountStorage: @escaping @Sendable (UUID?) -> any SyncAccountStorage = { KeychainSyncAccountStorage(profileID: $0) },
-        extensionBridge: ExtensionBridge? = nil
+        extensionBridge: ExtensionBridge? = nil,
+        reminderCentre: (any NotificationCentre)? = nil
     ) {
         self.location = location
         self.backupFolder = backupFolder
         self.language = language
         self.preferences = preferences
         self.accountStorage = accountStorage
+        self.reminderCentre = reminderCentre
         appExtensions = extensionBridge.map(AppExtensions.init)
         let saved = preferences.data(forKey: Self.profilesKey)
             .flatMap { try? PropertyListDecoder().decode(SavedProfiles.self, from: $0) }
@@ -222,7 +228,11 @@ public final class AppModel {
             profiles: profiles, activeID: id, pendingDeletions: pendingProfileDeletions
         ))
 
+        // From here on, nothing else starts that would refuse the switch.
         switchDestination = id
+        // The last changes may not have reached the reminders yet: they let
+        // changes settle, and wait for a study session to close.
+        await updateReminders(of: previous)
         previous.allowsNewProfileWork = false
 
         let next: CollectionStore
@@ -259,6 +269,24 @@ public final class AppModel {
         showCollection(next, backupFolder: folder)
         switchDestination = nil
         await routeWaitingImport()
+    }
+
+    /// Brings the widgets and reminders in line with the collection now, for
+    /// when the app may be suspended before they follow its changes by themselves.
+    func updateWidgetsAndReminders() async {
+        guard let store, !isSwitchingProfile else { return }
+        let profile = activeProfile
+        await appExtensions?.publish(store: store, profile: profile) {
+            self.activeProfile == profile && self.store === store
+        }
+        await updateReminders(of: store)
+    }
+
+    private func updateReminders(of store: CollectionStore) async {
+        guard let reminderCentre else { return }
+        await ReminderSchedule(
+            store: store, centre: reminderCentre, defaults: preferences, profileID: activeProfile.id
+        ).update()
     }
 
     private struct ProfilePaths: Sendable {

@@ -599,16 +599,6 @@ private struct DeckRow: View {
     }
 }
 
-public extension DeckListScreen where SyncControl == EmptyView, Welcome == EmptyView {
-    init(
-        model: DeckListModel,
-        profileID: UUID? = nil,
-        presentation: Binding<DeckPresentation?> = .constant(nil)
-    ) {
-        self.init(model: model, profileID: profileID, presentation: presentation) { EmptyView() } welcome: { _ in EmptyView() }
-    }
-}
-
 extension EnvironmentValues {
     /// How solid deck rows are over the learner's background image, or nil
     /// with no image.

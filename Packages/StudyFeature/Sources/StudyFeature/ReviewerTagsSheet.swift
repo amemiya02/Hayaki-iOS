@@ -1,4 +1,5 @@
 import AnkiCore
+import CollectionStore
 import HayakiAppearance
 import SwiftUI
 
@@ -36,6 +37,7 @@ struct ReviewerTagsSheet: View {
             }
         }
         .interactiveDismissDisabled(isSaving)
+        .keepingCollectionOpen(model.store)
         .task {
             do {
                 draft = try await model.tags(of: noteID).joined(separator: " ")

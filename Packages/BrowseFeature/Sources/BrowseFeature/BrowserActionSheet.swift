@@ -1,4 +1,5 @@
 import AnkiCore
+import CollectionStore
 import SwiftUI
 
 enum BrowserActionPrompt: String, Identifiable {
@@ -130,6 +131,7 @@ struct BrowserActionSheet: View {
             }
             .task { await loadDefaults() }
         }
+        .keepingCollectionOpen(model.store)
     }
 
     private var action: BulkAction? {

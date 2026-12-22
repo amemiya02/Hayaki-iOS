@@ -10,6 +10,8 @@ final class RecordingNotificationCentre: NotificationCentre {
     private let learnerAllows: Bool
     private var pending: [String: ScheduledReminder] = [:]
     private(set) var permissionRequests = 0
+    /// How many times a schedule looked at the pending reminders.
+    private(set) var reads = 0
 
     /// - Parameters:
     ///   - permission: Whether the learner has already answered the request.
@@ -32,7 +34,8 @@ final class RecordingNotificationCentre: NotificationCentre {
     }
 
     func pendingReminders() async -> [ScheduledReminder] {
-        snapshot
+        reads += 1
+        return snapshot
     }
 
     /// The pending reminders, soonest first, read without waiting.

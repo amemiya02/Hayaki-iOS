@@ -197,10 +197,8 @@ public final class DeckListModel {
         do {
             let root = try await store.dueDeckTree()
             let coreDeck = try await store.core.getCurrentDeck()
-            // The core groups reviews by the scheduling day and excludes
-            // manual rescheduling from Today.
-            let graphs = try await store.core.graphs(.with { $0.days = 1 })
             let timing = try await store.core.schedTimingToday()
+            let answers = try await store.core.answersToday(nextDayAt: timing.nextDayAt)
             let nodes = root.children.map { DeckNode($0) }
             // The estimate and the time cards come back are extras: without
             // them the strip shows the count alone.
@@ -216,7 +214,7 @@ public final class DeckListModel {
             // Refreshes can overlap; keep what a newer one has shown.
             if let refreshedRevision, revision < refreshedRevision { return }
             decks = nodes
-            studiedToday = Int(graphs.today.answerCount)
+            studiedToday = answers
             if followsCoreDeck || currentDeckID.flatMap(deck) == nil {
                 currentDeckID = coreDeck.id
                 followsCoreDeck = false

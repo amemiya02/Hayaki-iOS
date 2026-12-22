@@ -86,6 +86,7 @@ public struct FilteredDeckScreen: View {
             }
         }
         .interactiveDismissDisabled(model.isWorking)
+        .keepingCollectionOpen(model.store)
         .task { await model.load(initialSearch: initialSearch) }
     }
 }

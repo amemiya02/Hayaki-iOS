@@ -10,29 +10,35 @@ extension View {
     ///
     /// The reminders are computed again after the collection changes, and
     /// whenever the app comes to the foreground or moves to the background;
-    /// see `ReminderSchedule` for why.
+    /// see `ReminderSchedule` for why. While `isStudying`, they wait until the
+    /// session closes or the app moves to the background.
     public func keepingDailyReminderCurrent(
         store: CollectionStore,
-        profileID: UUID? = nil
+        profileID: UUID? = nil,
+        isStudying: @escaping @MainActor () -> Bool = { false }
     ) -> some View {
-        modifier(DailyReminderKeeper(store: store, profileID: profileID))
+        modifier(DailyReminderKeeper(store: store, profileID: profileID, isStudying: isStudying))
     }
 }
 
 private struct DailyReminderKeeper: ViewModifier {
     let store: CollectionStore
     let profileID: UUID?
+    let isStudying: @MainActor () -> Bool
 
     @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
         content
             .task {
-                await schedule.keepCurrent()
+                await schedule.keepCurrent(isStudying: isStudying)
+            }
+            .onChange(of: isStudying()) { _, studying in
+                if !studying { Task { await schedule.update() } }
             }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
-                case .active:
+                case .active where !isStudying():
                     Task { await schedule.update() }
                 case .background:
                     updateBeforeSuspension()

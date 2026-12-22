@@ -190,9 +190,8 @@ public struct BrowseScreen: View {
         .onSubmit(of: .search) {
             Task { await model.submitSearch() }
         }
-        .onChange(of: model.searchText) { _, text in
-            // Clearing the field shows every card again.
-            if text.isEmpty { Task { await model.search() } }
+        .onChange(of: model.searchText) {
+            Task { await model.searchTextDidChange() }
         }
     }
 

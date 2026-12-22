@@ -23,6 +23,7 @@ public struct DeckOptionsScreen: View {
                 .toolbar { toolbar }
         }
         .interactiveDismissDisabled(model.hasChanges || model.isOptimizingFSRS)
+        .keepingCollectionOpen(model.store)
         .onDisappear { model.cancelFSRSOptimization() }
         .task {
             // Only the first time: loading again would discard edits.

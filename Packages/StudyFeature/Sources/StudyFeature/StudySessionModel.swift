@@ -261,7 +261,8 @@ public final class StudySessionModel {
     /// Starts the session, then keeps the shown card current until the
     /// calling task is cancelled: when its note or note type is edited (for
     /// example from the study screen), the same card and side are drawn
-    /// again with the new content. The study screen runs this in its `.task`.
+    /// again with the new content; after a sync, the queue is read again. The
+    /// study screen runs this in its `.task`.
     public func run() async {
         // Subscribed before starting, so no change in between is missed.
         let changes = store.changes()
@@ -270,11 +271,23 @@ public final class StudySessionModel {
             await start()
         }
         for await change in changes where !change.isDisjoint(with: [.note, .noteText, .notetype]) {
+            if change == .everything {
+                // The card may have been reviewed on another device, and the
+                // core refuses an answer from its old scheduling states.
+                await finishCurrentAction()
+                await refreshAfterExternalChanges()
+                continue
+            }
             // Reviewer actions refresh after applying their own changes.
             guard !isPerformingAction else { continue }
             await redrawShownCard()
             await refreshUndoStatus()
         }
+    }
+
+    /// Returns once no answer or action is under way.
+    private func finishCurrentAction() async {
+        for await _ in Observations({ self.isBusy }) where !isBusy { return }
     }
 
     private func invalidatePrefetch() {
@@ -493,7 +506,6 @@ public final class StudySessionModel {
         leechFeedback = nil
         lastAnswer = nil
         lastAnswerStep = nil
-        defer { isAnswering = false }
         do {
             let taken = min(ContinuousClock.now - questionShownAt, try await answerTimeCap(for: card))
             let millisecondsTaken = UInt32(taken.components.seconds * 1000
@@ -516,10 +528,7 @@ public final class StudySessionModel {
             reviewedCount += 1
             count(review, sign: 1)
             previousCardID = card.id
-            let answered = AnsweredReview(
-                number: reviewedCount, rating: rating, interval: card.intervals[rating],
-                spokenInterval: await spokenInterval(of: newState)
-            )
+            let answered = AnsweredReview(number: reviewedCount, rating: rating, interval: card.intervals[rating])
             var undoStatus: Anki_Collection_UndoStatus?
             if rating == .again, (try? await store.core.stateIsLeech(newState).val) == true {
                 let updated = try? await store.core.getCard(.with { $0.cid = card.id })
@@ -535,7 +544,13 @@ public final class StudySessionModel {
             }
             revertedReviews.removeAll()
             await loadQueue(keepingVisibleSide: false, undoStatus: undoStatus)
+            // Only VoiceOver needs the interval in words, so the next card
+            // does not wait for them.
+            isAnswering = false
+            let spoken = await spokenInterval(of: newState)
+            if lastAnswer == answered { lastAnswer?.spokenInterval = spoken }
         } catch {
+            isAnswering = false
             state = .failed(message: error.message)
         }
     }
@@ -820,9 +835,16 @@ public final class StudySessionModel {
     private func lookUpNextDeck() {
         nextDeckLookup?.cancel()
         nextDeckLookup = Task { [weak self, store, deckID] in
-            let root = try? await store.dueDeckTree()
-            guard !Task.isCancelled else { return }
-            self?.nextDeck = root.flatMap { NextStudyDeck.after(deckID, in: $0.children.map(DeckListEntry.init)) }
+            do {
+                let root = try await store.dueDeckTree()
+                guard !Task.isCancelled else { return }
+                self?.nextDeck = NextStudyDeck.after(deckID, in: root.children.map(DeckListEntry.init))
+            } catch {
+                // Without Continue the screen would read as if every other
+                // deck were done.
+                guard !Task.isCancelled else { return }
+                self?.actionError = error.localizedDescription
+            }
         }
     }
 
@@ -865,15 +887,6 @@ public final class StudySessionModel {
         let reviewed = Int(studied.review) + (includesNew ? Int(studied.new) : 0)
         guard congrats.reviewRemaining || includesNew, reviewed >= reviewLimit else { return nil }
         return DailyLimitReached(kind: .review, studied: reviewed, limit: Int(reviewLimit))
-    }
-
-    func refreshReviewerDeckOptions() async {
-        cardOptions.removeAll()
-        guard let card = state.card, let options = try? await options(for: card), state.card?.id == card.id else { return }
-        activeOptions = options
-        audioOptions = options.audio
-        showsAnswerTimer = options.showsAnswerTimer
-        currentDeckName = options.deckName
     }
 
     public func refreshReviewerPreferences() async {
@@ -1048,8 +1061,8 @@ public struct AnsweredReview: Equatable, Sendable {
     /// The interval the rating gave, as its button showed it, such as "3d".
     public let interval: String
     /// The same interval spelt out for VoiceOver, such as "3 days"; empty
-    /// when the core could not describe it.
-    public let spokenInterval: String
+    /// until the core has described it, and when it could not.
+    public internal(set) var spokenInterval = ""
 }
 
 extension Anki_Scheduler_SchedulingState {

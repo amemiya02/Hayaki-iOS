@@ -93,7 +93,7 @@ public final class NoteEditorModel {
     private let homeDeckID: Int64?
     public var isEditing: Bool { editingCardID != nil || editingNoteID != nil }
     public private(set) var preferredPreviewOrdinal: UInt32 = 0
-    @ObservationIgnored private let store: CollectionStore
+    @ObservationIgnored let store: CollectionStore
     /// The note being built, as the core made it for the chosen note type.
     @ObservationIgnored private var note = Anki_Notes_Note()
     private var notetype = Anki_Notetypes_Notetype()
@@ -267,20 +267,16 @@ public final class NoteEditorModel {
 
     /// Switches to another note type. What was typed and attached is carried
     /// over field by field, in order; fields beyond the new type's are dropped.
-    public func selectNotetype(_ id: Int64) async {
+    /// When the core cannot switch, the draft stays as it is.
+    public func selectNotetype(_ id: Int64) async throws(CoreError) {
         guard !isEditing, id != notetypeID else { return }
         let previous = fields.filter { field in
             guard let indexes = occlusionFields else { return true }
             return field.name != fields[Int(indexes.occlusions)].name && field.name != fields[Int(indexes.image)].name
         }
-        do {
-            let rememberedDeck = try await store.core.defaultDeckForNotetype(.with { $0.ntid = id }).did
-            try await startNote(notetypeID: id)
-            if decks.contains(where: { $0.id == rememberedDeck }) { deckID = rememberedDeck }
-        } catch {
-            state = .failed(message: error.message)
-            return
-        }
+        let rememberedDeck = try await store.core.defaultDeckForNotetype(.with { $0.ntid = id }).did
+        try await startNote(notetypeID: id)
+        if decks.contains(where: { $0.id == rememberedDeck }) { deckID = rememberedDeck }
         occlusionFields = nil
         pendingOcclusionImage = nil
         occlusionMasks = []
@@ -313,25 +309,21 @@ public final class NoteEditorModel {
     // MARK: Image Occlusion
 
     /// Begins a new image occlusion draft. The image is written when the note is added.
-    public func startImageOcclusion(with data: Data, notetypeID requestedType: Int64? = nil) async throws(CoreError) {
+    public func startImageOcclusion(with data: Data) async throws(CoreError) {
         guard !isEditing, state == .ready, let image = ImageMedia(data: data) else {
             throw CoreError(kind: .invalidInput, message: String(localized: "Choose a readable image.", bundle: .module))
         }
         try await store.modify(.addImageOcclusionNotetype())
         let entries = try await store.core.getNotetypeNames().entries
-        var selected = requestedType
-        if selected == nil {
-            for entry in entries {
-                let type = try await store.core.getNotetype(.with { $0.ntid = entry.id })
-                if type.config.originalStockKind == .imageOcclusion {
-                    selected = entry.id
-                    break
-                }
+        var selected: Int64?
+        for entry in entries {
+            let type = try await store.core.getNotetype(.with { $0.ntid = entry.id })
+            if type.config.originalStockKind == .imageOcclusion {
+                selected = entry.id
+                break
             }
         }
         guard let selected else { throw missingOcclusionType }
-        let type = try await store.core.getNotetype(.with { $0.ntid = selected })
-        guard type.config.originalStockKind == .imageOcclusion else { throw missingOcclusionType }
         let indexes = try await store.core.getImageOcclusionFields(.with { $0.notetypeID = selected }).fields
         let existingTypeID = notetypeID
         if selected != existingTypeID {

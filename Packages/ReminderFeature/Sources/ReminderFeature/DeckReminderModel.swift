@@ -88,7 +88,7 @@ public final class DeckReminderModel {
     @ObservationIgnored private let profileID: UUID
     @ObservationIgnored private let centre: any NotificationCentre
     @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let store: CollectionStore
+    @ObservationIgnored let store: CollectionStore
     @ObservationIgnored private let schedule: ReminderSchedule
 
     public init(

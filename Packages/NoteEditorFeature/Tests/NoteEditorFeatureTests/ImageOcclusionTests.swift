@@ -148,7 +148,7 @@ struct ImageOcclusionTests {
                 Issue.record("Could not create occlusion note")
                 return
             }
-            await editor.selectNotetype(basic)
+            try await editor.selectNotetype(basic)
             editor.setText("hueso", ofField: 0)
             try await editor.undoAdding(added)
             #expect(editor.keptText == .removedNote)

@@ -1138,23 +1138,6 @@
         }
       }
     },
-    "This deck has its own limits, set in Anki on another device. They apply instead of these and are kept." : {
-      "comment" : "Footer of the daily limits when the deck has deck-only or today-only limits, which this screen does not edit.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このデッキでは別の端末のAnkiで設定した上限が優先され、その設定は維持されます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此牌组有在另一台设备上的 Anki 中设定的专用上限。这些专用上限将保留并优先使用。"
-          }
-        }
-      }
-    },
     "This deck will use the Default preset instead. Takes effect when you save." : {
       "comment" : "Message of the confirmation before deleting a preset only this deck uses.",
       "localizations" : {

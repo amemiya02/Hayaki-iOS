@@ -21,7 +21,6 @@ struct StudyBarMessage: Equatable, Identifiable {
     let hold: Duration?
 
     static let appearing = Duration.milliseconds(180)
-    static let disappearing = Duration.milliseconds(220)
 
     static func answer(_ answer: AnsweredReview, showsInterval: Bool) -> Self {
         Self(content: .answer(answer, showsInterval: showsInterval), hold: .milliseconds(1600))

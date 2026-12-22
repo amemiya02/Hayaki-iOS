@@ -1,5 +1,8 @@
+@testable import CollectionStore
 import CollectionTesting
 import DecksFeature
+import Foundation
+import Synchronization
 import Testing
 
 @MainActor
@@ -13,6 +16,33 @@ struct DeckListModelTests {
 
             #expect(model.state == .loaded)
             #expect(model.outline == ["Default: 0 new, 0 learning, 0 due"])
+        }
+    }
+
+    @Test("With an RWKV model that cannot be prepared, the decks are shown and the list does not keep refreshing itself", arguments: [true, false])
+    func rwkvUnavailable(isDownloaded: Bool) async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            try await store.addBasicNotes(count: 2, toDeck: spanish)
+            let attempts = Mutex(0)
+            store.rwkvPreparation.status = { _ in
+                .with { $0.enabled = true; $0.state = isDownloaded ? .failed : .notPrepared }
+            }
+            store.rwkvPreparation.download = { _ in
+                attempts.withLock { $0 += 1 }
+                if !isDownloaded { throw URLError(.notConnectedToInternet) }
+            }
+            store.rwkvPreparation.start = { _ in .with { $0.enabled = true; $0.state = .failed } }
+
+            let model = DeckListModel(store: store)
+            let screen = Task { await model.run() }
+            defer { screen.cancel() }
+            try await eventually("the deck list read") { model.state != .loading }
+            try await Task.sleep(for: .seconds(1))
+
+            #expect(model.state == .loaded)
+            #expect(model.outline.contains("Spanish: 2 new, 0 learning, 0 due"))
+            #expect(attempts.withLock { $0 } <= 1)
         }
     }
 

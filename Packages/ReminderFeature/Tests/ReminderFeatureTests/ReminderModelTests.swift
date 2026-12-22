@@ -188,6 +188,42 @@ struct ReminderModelTests {
         }
     }
 
+    @Test("During a study session the reminders wait until it closes")
+    func studySessionDefersTheUpdate() async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            try await store.makeDueToday(store.addBasicNotes(count: 3, toDeck: spanish))
+            let centre = RecordingNotificationCentre()
+            let defaults = UserDefaults.throwaway()
+            let model = ReminderModel(store: store, centre: centre, defaults: defaults)
+            await model.setTime(Date.now.addingTimeInterval(3600))
+            await model.setOn(true)
+
+            let schedule = ReminderSchedule(store: store, centre: centre, defaults: defaults)
+            let earlier = centre.reads
+            let app = Task { await schedule.keepCurrent(settling: .zero, isStudying: { true }) }
+            defer { app.cancel() }
+            try await eventually("the first update started") { centre.reads > earlier }
+            // Updates run one after another, so the first has ended too.
+            await schedule.update()
+            let read = centre.reads
+
+            try await store.answerNextCard(inDeck: spanish, rating: .easy)
+            try await Task.sleep(for: .milliseconds(500))
+            #expect(centre.reads == read)
+            #expect(centre.snapshot.first?.body == "3 cards are due.")
+
+            // A sync brings more than the session's own answers.
+            store.signal(.everything)
+            try await eventually("the synced counts scheduled") { centre.snapshot.first?.body == "2 cards are due." }
+
+            // Closing the session, or leaving the app, updates them.
+            try await store.answerNextCard(inDeck: spanish, rating: .easy)
+            await schedule.update()
+            #expect(centre.snapshot.first?.body == "1 card is due.")
+        }
+    }
+
     @Test("The reminder's choices are kept for the next time")
     func choicesPersist() async throws {
         try await withTemporaryCollection { store in

@@ -134,6 +134,25 @@ struct FinishedOutcomeTests {
         }
     }
 
+    @MainActor
+    @Test("When the other decks cannot be read, the finished screen says why")
+    func nextDeckLookupFails() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Only")
+            store.rwkvPreparation.status = { _ async throws(CoreError) in
+                throw CoreError(kind: .dbError, message: "The database is locked.")
+            }
+
+            let session = StudySessionModel(store: store, deckID: deck)
+            await session.start()
+            await session.nextDeckLookup?.value
+
+            #expect(session.state.finished != nil)
+            #expect(session.nextDeck == nil)
+            #expect(session.actionError == "The database is locked.")
+        }
+    }
+
     // MARK: When next
 
     @Test("When next: the next learning card's time, or the new day's hour")

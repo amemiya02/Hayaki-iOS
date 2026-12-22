@@ -66,7 +66,14 @@ extension CardBrowserModel {
         isPerformingAction = true
         failure = nil
         completedAction = nil
-        defer { isPerformingAction = false }
+        // A link to another profile waits for the action as it does for an
+        // editor: the sheet that asked for it is already gone.
+        let work = OpenScreen()
+        work.open(in: store.openEditors)
+        defer {
+            work.close()
+            isPerformingAction = false
+        }
         do {
             let undoBefore = try await store.core.getUndoStatus()
             let result = try await apply(action, selected: selected, mode: mode)

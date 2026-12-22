@@ -30,17 +30,25 @@ final class AppExtensions {
 
     init(bridge: ExtensionBridge) { self.bridge = bridge }
 
-    func keepSnapshotCurrent(store: CollectionStore, profile: CollectionProfile, isCurrent: @escaping () -> Bool) async {
+    /// Publishes the decks now and after every change that could alter them.
+    /// Answers in a study session wait: whoever closes it publishes again. A
+    /// sync, which changes everything, does not.
+    func keepSnapshotCurrent(
+        store: CollectionStore, profile: CollectionProfile,
+        isStudying: @escaping () -> Bool, isCurrent: @escaping () -> Bool
+    ) async {
         let changes = store.changes()
         await publish(store: store, profile: profile, isCurrent: isCurrent)
         var refresh: Task<Void, Never>?
         defer { refresh?.cancel() }
         for await event in changes where !event.isDisjoint(with: [.deck, .card, .notetype, .note, .config, .deckConfig, .studyQueues]) {
             if event.contains(.notetype) { invalidateNoteTypes() }
+            let isSync = event == .everything
+            guard isSync || !isStudying() else { continue }
             refresh?.cancel()
             refresh = Task {
                 try? await Task.sleep(for: .milliseconds(400))
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, isSync || !isStudying() else { return }
                 await publish(store: store, profile: profile, isCurrent: isCurrent)
             }
         }
@@ -144,8 +152,10 @@ final class AppExtensions {
             guard editor.state == .ready, !Task.isCancelled else { return }
             let deckExists = editor.decks.contains { $0.id == draft.deckID }
             let typeExists = editor.notetypes.contains { $0.id == draft.noteTypeID }
-            if typeExists { await editor.selectNotetype(draft.noteTypeID) }
-            guard editor.state == .ready, !Task.isCancelled else { return }
+            if typeExists {
+                do { try await editor.selectNotetype(draft.noteTypeID) } catch { return }
+            }
+            guard !Task.isCancelled else { return }
             if deckExists { editor.selectDeck(draft.deckID) }
             let fieldsMatch = editor.fields.map(\.name) == draft.fieldNames && editor.fields.count == draft.values.count
             if fieldsMatch {
@@ -193,12 +203,23 @@ struct ExtensionIntegration: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task(id: profile) {
-                await model.appExtensions?.keepSnapshotCurrent(store: store, profile: profile, isCurrent: isCurrent)
+                await model.appExtensions?.keepSnapshotCurrent(
+                    store: store, profile: profile, isStudying: { model.isStudying }, isCurrent: isCurrent
+                )
             }
             .task(id: scenePhase) {
                 guard (scenePhase == .active || scenePhase == .background), isCurrent() else { return }
-                await model.appExtensions?.publish(store: store, profile: profile, isCurrent: isCurrent)
+                if scenePhase == .background || !model.isStudying {
+                    await model.appExtensions?.publish(store: store, profile: profile, isCurrent: isCurrent)
+                }
                 if scenePhase == .active { await consume() }
+            }
+            .onChange(of: model.isStudying) { _, studying in
+                guard !studying else { return }
+                Task { await model.appExtensions?.publish(store: store, profile: profile, isCurrent: isCurrent) }
+            }
+            .onChange(of: store.isEditing) { _, editing in
+                if !editing && scenePhase == .active { Task { await consume() } }
             }
             .onChange(of: model.collectionIsIdle) { _, ready in
                 if ready && scenePhase == .active { Task { await consume() } }

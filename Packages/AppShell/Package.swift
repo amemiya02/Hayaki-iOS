@@ -59,6 +59,11 @@ let package = Package(
                 .product(name: "CollectionTesting", package: "CollectionStore"),
                 .product(name: "PackagesFeature", package: "PackagesFeature"),
                 .product(name: "DecksFeature", package: "DecksFeature"),
+                .product(name: "ReminderFeature", package: "ReminderFeature"),
+                .product(name: "DeckOptionsFeature", package: "DeckOptionsFeature"),
+                .product(name: "NoteEditorFeature", package: "NoteEditorFeature"),
+                .product(name: "StudyFeature", package: "StudyFeature"),
+                .product(name: "BrowseFeature", package: "BrowseFeature"),
             ]
         ),
     ],

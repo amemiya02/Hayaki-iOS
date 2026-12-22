@@ -27,7 +27,7 @@ public final class CustomStudyModel {
     public var includedTags: Set<String> = []
     public var excludedTags: Set<String> = []
 
-    @ObservationIgnored private let store: CollectionStore
+    @ObservationIgnored let store: CollectionStore
     public let deckID: Int64
     @ObservationIgnored private var lastNewAmount: UInt32 = 1
     @ObservationIgnored private var lastReviewAmount: UInt32 = 1

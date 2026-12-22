@@ -1243,23 +1243,6 @@
         }
       }
     },
-    "OK" : {
-      "comment" : "Button that closes an error alert.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OK"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "好"
-          }
-        }
-      }
-    },
     "Options" : {
       "comment" : "Deck context menu: open the deck's options (preset, daily limits, steps, display order, burying).",
       "localizations" : {

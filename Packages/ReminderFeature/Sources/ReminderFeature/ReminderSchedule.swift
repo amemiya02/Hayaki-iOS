@@ -16,7 +16,9 @@ import Foundation
 /// as they will be). That count assumes no studying in between, which holds
 /// because cards are only studied in Hayaki itself; whenever the collection
 /// changes, the app returns to the foreground or moves to the background, the
-/// whole schedule is computed again. A day with nothing to study gets no
+/// whole schedule is computed again. That reads every deck's counts for each
+/// day, so during a study session it waits until the session closes or the app
+/// moves to the background. A day with nothing to study gets no
 /// daily reminder. Review reminder rules use their own thresholds.
 ///
 /// Limitations, stated plainly:
@@ -75,16 +77,21 @@ public final class ReminderSchedule {
     /// Updates the reminders now, then again after every change to the
     /// collection that could alter the counts, until the calling task is
     /// cancelled. Changes that arrive within `settling` of one another (a
-    /// learner answering card after card) lead to one update.
-    public func keepCurrent(settling: Duration = .seconds(2)) async {
+    /// learner answering card after card) lead to one update. Changes made
+    /// while `isStudying` lead to none: whoever closes the session updates. A
+    /// sync, which changes everything, leads to one even then.
+    public func keepCurrent(
+        settling: Duration = .seconds(2), isStudying: @escaping @MainActor () -> Bool = { false }
+    ) async {
         let changes = store.changes()
         await update()
         for await change in changes where !change.isDisjoint(with: Self.relevantChanges) {
-            guard settlingUpdate == nil else { continue }
+            let isSync = change == .everything
+            guard settlingUpdate == nil, isSync || !isStudying() else { continue }
             settlingUpdate = Task {
                 try? await Task.sleep(for: settling)
                 self.settlingUpdate = nil
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, isSync || !isStudying() else { return }
                 await self.update()
             }
         }

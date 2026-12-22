@@ -200,5 +200,6 @@ private struct DeckReminderEditor: View {
             .interactiveDismissDisabled(isSaving)
             .onAppear { threshold = rule.minimumCards.formatted(.number.grouping(.never)) }
         }
+        .keepingCollectionOpen(model.store)
     }
 }

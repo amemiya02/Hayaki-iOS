@@ -25,6 +25,10 @@ struct SectionsView: View {
     /// The deck list and today's summary. Kept here rather than in Decks so
     /// the Study action on every tab has it, and kept current on every tab.
     @State private var decks: DeckListModel
+    /// Whether a study session covers this window, and its entry among those
+    /// of all windows.
+    @State private var isStudying = false
+    @State private var session = OpenScreen()
     @Environment(\.scenePhase) private var scenePhase
 
     init(store: CollectionStore, sync: SyncModel, backups: BackupModel, model: AppModel) {
@@ -42,7 +46,10 @@ struct SectionsView: View {
                     model: decks,
                     profileID: model.activeProfile.id,
                     presentation: $model.deckPresentation,
-                    onStudyingChange: { model.isStudying = $0 }
+                    onStudyingChange: { studying in
+                        isStudying = studying
+                        if studying { session.open(in: store.openStudySessions) } else { session.close() }
+                    }
                 ) {
                     DeckSyncButton(model: sync)
                 } welcome: { createDeck in
@@ -101,13 +108,13 @@ struct SectionsView: View {
         // action stays current after studying, syncing, importing or
         // undoing. It waits while a session covers the screen and catches up
         // when it closes.
-        .task(id: model.isStudying) {
-            guard !model.isStudying else { return }
+        .task(id: isStudying) {
+            guard !isStudying else { return }
             await decks.run()
         }
         .onChange(of: scenePhase) { _, phase in
             // A new study day may have begun while the app was away.
-            if phase == .active, !model.isStudying {
+            if phase == .active, !isStudying {
                 Task { await decks.refresh() }
             }
         }

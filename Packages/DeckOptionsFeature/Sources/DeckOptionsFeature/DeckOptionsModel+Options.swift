@@ -104,11 +104,6 @@ extension DeckOptionsModel {
         value.map { UInt32($0.clamped(to: Self.dailyLimitRange)) }
     }
 
-    /// Whether this deck currently overrides daily limits from its preset.
-    public var deckHasOwnLimits: Bool {
-        deckNewCardsLimit != nil || deckReviewsLimit != nil || todayNewCardsLimit != nil || todayReviewsLimit != nil
-    }
-
     // MARK: Display order
 
     /// Which new cards are gathered first, across the deck and its subdecks.

@@ -1,6 +1,8 @@
 import CollectionTesting
 import Foundation
+import Observation
 import StudyFeature
+import Synchronization
 import Testing
 
 @MainActor
@@ -101,6 +103,30 @@ struct StudySessionTests {
             await session.undo()
             #expect(session.lastAnswer == nil)
             #expect(session.state.question?.id == card.id)
+        }
+    }
+
+    @Test("The next card does not wait for the interval spelt out for VoiceOver")
+    func nextCardComesBeforeTheSpokenInterval() async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            try await store.addBasicNotes(count: 2, toDeck: spanish)
+            let session = StudySessionModel(store: store, deckID: spanish)
+            await session.start()
+            session.showAnswer()
+
+            // The spoken interval at the moment the next card is shown.
+            let spokenWithNextCard = Mutex<String?>(nil)
+            withObservationTracking { _ = session.state } onChange: {
+                MainActor.assumeIsolated {
+                    let spoken = session.lastAnswer?.spokenInterval
+                    spokenWithNextCard.withLock { $0 = spoken }
+                }
+            }
+            await session.answer(.good)
+
+            #expect(spokenWithNextCard.withLock { $0 } == "")
+            #expect(session.lastAnswer?.spokenInterval == "10 minutes")
         }
     }
 

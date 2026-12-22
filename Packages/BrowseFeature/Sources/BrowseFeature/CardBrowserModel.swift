@@ -174,6 +174,13 @@ public final class CardBrowserModel {
         await refreshResults()
     }
 
+    /// Clearing the search field shows every card again, unless that search
+    /// was already asked for, as by turning the last chip off.
+    func searchTextDidChange() async {
+        guard searchText.isEmpty, submittedSearch != "" else { return }
+        await search()
+    }
+
     /// Refreshes the displayed query without submitting any unfinished text.
     func refreshResults() async {
         let text = submittedSearch ?? searchText

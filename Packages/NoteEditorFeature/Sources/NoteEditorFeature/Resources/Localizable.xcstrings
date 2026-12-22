@@ -2523,23 +2523,6 @@
         }
       }
     },
-    "Could Not Add the Image" : {
-      "comment" : "Title of the message shown when an image from the photo library could not be attached.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "画像を追加できませんでした"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法添加图片"
-          }
-        }
-      }
-    },
     "Could Not Add the Note" : {
       "comment" : "Title of the message shown when adding the note failed unexpectedly.",
       "localizations" : {

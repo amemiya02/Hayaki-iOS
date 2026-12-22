@@ -184,6 +184,32 @@ struct CardBrowserModelTests {
         }
     }
 
+    @Test("Turning the last chip off searches once, and clearing a submitted search still shows every card")
+    func clearingTheSearch() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Spanish")
+            let perro = try await store.addBasicCard(front: "perro", back: "dog", inDeck: deck)
+            let gato = try await store.addBasicCard(front: "gato", back: "cat", inDeck: deck)
+            let model = CardBrowserModel(store: store)
+
+            // The screen reports every change of the field after the chip's own search.
+            await model.toggle(.new)
+            await model.searchTextDidChange()
+            let withChip = model.generation
+            await model.toggle(.new)
+            await model.searchTextDidChange()
+            #expect(model.searchText.isEmpty)
+            #expect(model.generation == withChip + 1)
+
+            model.searchText = "perro"
+            await model.search()
+            #expect(model.cardIDs == [perro])
+            model.searchText = ""
+            await model.searchTextDidChange()
+            #expect(model.cardIDs == [gato, perro])
+        }
+    }
+
     @Test("Returning to Browse keeps loaded rows and refreshes after an offscreen change")
     func returningToBrowse() async throws {
         try await withTemporaryCollection { store in

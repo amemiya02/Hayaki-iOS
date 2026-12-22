@@ -91,6 +91,7 @@ struct CardTemplateEditorScreen: View {
                 .noteTypeError($failure)
         }
         .interactiveDismissDisabled(isBusy || model.hasChanges)
+        .keepingCollectionOpen(model.store)
         .task {
             do { try await model.load() }
             catch { failure = error.localizedDescription }

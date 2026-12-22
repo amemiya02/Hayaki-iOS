@@ -101,3 +101,36 @@ func cancellingSharedDraft() async throws {
         #expect(try await store.cardCount(matching: "deck:Phrases") == 0)
     }
 }
+
+@MainActor
+@Test("The widgets' decks follow a change at once, but answers in a study session wait for whoever closes it")
+func studyingDefersTheSnapshot() async throws {
+    try await withTemporaryCollection { store in
+        let folder = try TemporaryFolder()
+        let bridge = ExtensionBridge(directory: folder.url)
+        let service = AppExtensions(bridge: bridge)
+        let profile = CollectionProfile(id: UUID(), name: "Italian")
+        let deck = try await store.addDeck(named: "Phrases")
+        try await store.addBasicNotes(count: 1, toDeck: deck)
+        var isStudying = false
+        func newCards() -> Int? { bridge.snapshot()?.decks.first { $0.id == deck }?.new }
+        let app = Task {
+            await service.keepSnapshotCurrent(
+                store: store, profile: profile, isStudying: { isStudying }, isCurrent: { true }
+            )
+        }
+        defer { app.cancel() }
+        try await eventually("the decks published") { newCards() == 1 }
+        try await store.addBasicNotes(count: 1, toDeck: deck)
+        try await eventually("the added card published") { newCards() == 2 }
+
+        isStudying = true
+        try await store.answerNextCard(inDeck: deck, rating: .easy)
+        try await Task.sleep(for: .seconds(1))
+        #expect(newCards() == 2)
+
+        // A sync brings more than the session's own answers.
+        store.signal(.everything)
+        try await eventually("the synced decks published") { newCards() == 1 }
+    }
+}

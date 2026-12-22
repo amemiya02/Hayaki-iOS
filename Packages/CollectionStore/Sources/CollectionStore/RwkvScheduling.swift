@@ -66,16 +66,33 @@ public enum RwkvScheduling {
     }
 }
 
+/// What preparing a model asks of the core and the network, so that a test can
+/// stand in for a model that cannot be prepared.
+struct RwkvPreparation: Sendable {
+    typealias Status = Anki_ZzHayaki_RwkvStatusResponse
+
+    var status: @Sendable (CoreClient) async throws(CoreError) -> Status = { core async throws(CoreError) in
+        try await core.rwkvStatus()
+    }
+    var download: @Sendable (Anki_ZzHayaki_RwkvWeights) async throws -> Void = { weights in
+        try await RwkvScheduling.ensureWeights(weights)
+    }
+    var start: @Sendable (CoreClient) async throws -> Status = { core in
+        try await core.prepareRwkv(.with { $0.weightsDir = RwkvScheduling.weightsDirectory.path(percentEncoded: false) })
+    }
+}
+
 extension CollectionStore {
     public func rwkvStatus() async throws(CoreError) -> Anki_ZzHayaki_RwkvStatusResponse {
-        try await core.rwkvStatus()
+        let preparation = await rwkvPreparation
+        return try await preparation.status(core)
     }
 
     /// Downloads the weights if needed and starts preparing the open
     /// collection in the background.
     @discardableResult
     @MainActor public func prepareRwkv() async throws -> Anki_ZzHayaki_RwkvStatusResponse {
-        let status = try await core.rwkvStatus()
+        let status = try await rwkvStatus()
         if let current = preparingRwkv {
             if current.model == status.model {
                 return try await current.task.value
@@ -83,15 +100,35 @@ extension CollectionStore {
             current.task.cancel()
             preparingRwkv = nil
         }
+        let preparation = rwkvPreparation
         let task = Task {
-            try await RwkvScheduling.ensureWeights(status.weights)
-            return try await core.prepareRwkv(.with { $0.weightsDir = RwkvScheduling.weightsDirectory.path(percentEncoded: false) })
+            do {
+                try await preparation.download(status.weights)
+                let response = try await preparation.start(core)
+                rwkvRetry = nil
+                return response
+            } catch {
+                // Choosing another model cancels this one's preparation.
+                if !Task.isCancelled { postponeRwkv(status.model) }
+                throw error
+            }
         }
         preparingRwkv = (status.model, task)
         defer { if preparingRwkv?.task == task { preparingRwkv = nil } }
         let response = try await task.value
         signal(.studyQueues)
         return response
+    }
+
+    /// After a failed download, reading the decks again soon must not wait
+    /// for another one. The learner can still ask for it in Settings.
+    @MainActor private func postponeRwkv(_ model: Anki_ZzHayaki_RwkvModel) {
+        rwkvRetry = (model, .now + .seconds(60))
+    }
+
+    @MainActor private func isRwkvPostponed(_ model: Anki_ZzHayaki_RwkvModel) -> Bool {
+        guard let rwkvRetry, rwkvRetry.model == model else { return false }
+        return ContinuousClock.now < rwkvRetry.at
     }
 
     public func setRwkvEnabled(_ enabled: Bool) async throws {
@@ -136,15 +173,22 @@ extension CollectionStore {
         _ = try? await startRwkvIfNeeded()
     }
 
+    /// Starts a model that was not prepared yet. One that failed is left to
+    /// the core, which tries again by itself after ten minutes: starting it at
+    /// every read of the decks would signal a change, and so another read.
     private func startRwkvIfNeeded() async throws -> Anki_ZzHayaki_RwkvStatusResponse {
         let status = try await rwkvStatus()
-        if status.enabled && (status.state == .notPrepared || status.state == .failed) {
+        guard status.enabled, status.state == .notPrepared, await !isRwkvPostponed(status.model) else { return status }
+        do {
             return try await prepareRwkv()
+        } catch {
+            try Task.checkCancellation()
+            return try await rwkvStatus()
         }
-        return status
     }
 
     /// Read a tree with counts after restoration and any replay triggered by the count itself.
+    /// When the model cannot be prepared, the core counts by the usual schedule, and so does the tree.
     public func dueDeckTree() async throws -> Anki_Decks_DeckTreeNode {
         var status = try await startRwkvIfNeeded()
         var pollDelayMs = 16
@@ -160,11 +204,12 @@ extension CollectionStore {
                 try await Task.sleep(for: .milliseconds(pollDelayMs))
                 pollDelayMs = min(pollDelayMs * 2, 250)
                 status = try await rwkvStatus()
-            } else if status.state == .notPrepared, prepareRetries < 2 {
+            } else if status.state == .notPrepared, prepareRetries < 2, await !isRwkvPostponed(status.model) {
                 prepareRetries += 1
-                status = try await prepareRwkv()
+                status = try await startRwkvIfNeeded()
             } else {
-                throw CoreError(kind: .invalidInput, message: status.error.isEmpty ? "RWKV preparation did not become ready" : status.error)
+                if status.state == .notPrepared, prepareRetries == 2 { await postponeRwkv(status.model) }
+                break
             }
         }
         return try await core.deckTree(.with { $0.now = Int64(Date().timeIntervalSince1970) })

@@ -37,6 +37,35 @@ struct TodaySummaryTests {
         }
     }
 
+    @Test("Today's answers are the ones the core's statistics count: from the start of the study day, without manual rescheduling")
+    func answersMatchTheStatistics() async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            let cards = try await store.addBasicNotes(count: 2, toDeck: spanish)
+            try await store.answerNextCard(inDeck: spanish, rating: .again)
+            let nextDayAt = try await store.core.schedTimingToday().nextDayAt
+            let dayStart = (nextDayAt - 86_400) * 1000
+
+            // One review of every kind, then one at the day's first
+            // millisecond, one just before it, and one of a deleted card.
+            for kind in 0...5 {
+                try await store.addReview(at: dayStart + 1000 + Int64(kind), ofCard: cards[0], kind: kind)
+            }
+            try await store.addReview(at: dayStart, ofCard: cards[0], kind: 1)
+            try await store.addReview(at: dayStart - 1, ofCard: cards[0], kind: 1)
+            try await store.addReview(at: dayStart + 2000, ofCard: 1, kind: 1)
+
+            let statistics = try await store.core.graphs(.with { $0.days = 1 }).today.answerCount
+            let answers = try await store.core.answersToday(nextDayAt: nextDayAt)
+            #expect(answers == Int(statistics))
+            #expect(answers == 7)
+
+            let model = DeckListModel(store: store)
+            await model.refresh()
+            #expect(model.studiedToday == 7)
+        }
+    }
+
     @Test("Without history, the minutes left assume 20 seconds a card, as Android does")
     func minutesWithoutHistory() async throws {
         try await withTemporaryCollection { store in
@@ -338,5 +367,23 @@ struct TimedRefreshTests {
                 calendar: calendar
             ) == now.addingTimeInterval(60)
         )
+    }
+}
+
+private extension CollectionStore {
+    /// Records a review as a sync brings it, at a time and of a kind the
+    /// learner cannot choose.
+    func addReview(at millisecond: Int64, ofCard cardID: Int64, kind: Int) async throws {
+        let request: [String: Any] = [
+            "kind": "query",
+            "sql": """
+                insert into revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type)
+                values (?, ?, -1, 3, 1, 1, 2500, 1000, ?)
+                """,
+            "args": [millisecond, cardID, Int64(kind)],
+            "first_row_only": false,
+        ]
+        let json = try JSONSerialization.data(withJSONObject: request)
+        _ = try await core.runDbCommandProto(.with { $0.json = json })
     }
 }

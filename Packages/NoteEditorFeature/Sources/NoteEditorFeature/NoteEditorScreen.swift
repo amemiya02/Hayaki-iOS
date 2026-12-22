@@ -116,6 +116,7 @@ public struct NoteEditorScreen: View {
                 }
         }
         .task { await model.load() }
+        .keepingCollectionOpen(model.store)
         #if os(iOS)
         .onChange(of: occlusionPhoto) { _, item in
             guard let item else { return }
@@ -711,9 +712,13 @@ public struct NoteEditorScreen: View {
         guard !isBusy, id != model.notetypeID else { return }
         isBusy = true
         defer { isBusy = false }
-        await model.selectNotetype(id)
-        selections = [:]
-        markupFields = []
+        do {
+            try await model.selectNotetype(id)
+            selections = [:]
+            markupFields = []
+        } catch {
+            failure = error.message
+        }
     }
 
     private var notetypeSelection: Binding<Int64> {

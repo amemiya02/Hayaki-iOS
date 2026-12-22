@@ -174,6 +174,31 @@ struct BulkActionTests {
         }
     }
 
+    @Test("A link to another profile waits until the action is done")
+    func holdsTheCollectionOpen() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Spanish")
+            try await store.addBasicNotes(count: 3, toDeck: deck)
+            let model = CardBrowserModel(store: store)
+            await model.search()
+            model.selectAll()
+            var wasHeld = false
+            let watcher = Task {
+                for await isHeld in Observations({ store.isEditing }) where isHeld {
+                    wasHeld = true
+                    return
+                }
+            }
+            defer { watcher.cancel() }
+            await Task.yield()
+
+            await model.perform(.addTags("verb"))
+
+            #expect(wasHeld)
+            #expect(!store.isEditing)
+        }
+    }
+
     @Test("Undo leaves alone a later change made elsewhere")
     func undoAfterAnotherChange() async throws {
         try await withTemporaryCollection { store in

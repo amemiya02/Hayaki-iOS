@@ -66,6 +66,18 @@ extension TodaySummary.Next {
 }
 
 extension CoreClient {
+    /// Answers recorded since the current study day began, as the core counts
+    /// Today for its statistics: every review but manual rescheduling. Its
+    /// `graphs` call gives the same number, but reads every card for it.
+    func answersToday(nextDayAt: Int64) async throws(CoreError) -> Int {
+        // The review log's kinds: 4 manual, 5 rescheduled.
+        let row = try await firstRow(
+            "select count() from revlog where id >= ? and type not in (4, 5)",
+            arguments: [(nextDayAt - 86_400) * 1000]
+        )
+        return Int((row.first ?? nil) ?? 0)
+    }
+
     /// When the next learning card not counted at `now` joins today's counts:
     /// once it is due within the learn-ahead limit. Nil when there is none.
     func nextLearningCard(after now: Date, learnAhead: TimeInterval) async throws(CoreError) -> Date? {

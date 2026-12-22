@@ -91,6 +91,7 @@ public struct CustomStudyScreen: View {
             }
         }
         .interactiveDismissDisabled(model.isWorking)
+        .keepingCollectionOpen(model.store)
         .task { await model.load() }
     }
 
