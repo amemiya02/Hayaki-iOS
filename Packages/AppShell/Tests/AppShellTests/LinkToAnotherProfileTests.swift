@@ -35,6 +35,42 @@ struct LinkToAnotherProfileTests {
         }
     }
 
+    @Test("A link to a deck that no longer exists says so, in any profile", arguments: [DeckLink.Action.study, .options], [false, true])
+    func missingDeck(action: DeckLink.Action, inOtherProfile: Bool) async throws {
+        try await withApp { app, french, _ in
+            let profile = inOtherProfile ? french : app.activeProfile
+            app.waitingDeckLink = .init(link: .deck(profileID: profile.id, deckID: 999, action: action))
+
+            await app.routeWaitingDeckLink()
+
+            #expect(app.activeProfile == profile)
+            #expect(app.deckLinkError == "This Deck is no longer in your collection.")
+            #expect(app.deckPresentation == nil)
+            #expect(app.waitingDeckLink == nil)
+        }
+    }
+
+    @Test("A link that launches the app opens its deck, also a filtered one", arguments: ["Spanish", "Cram"])
+    func fromAColdStart(name: String) async throws {
+        try await withApp { app, french, _ in
+            let store = try #require(app.store)
+            let spanish = try await store.addDeck(named: "Spanish")
+            try await store.addBasicNotes(count: 1, toDeck: spanish)
+            try await store.addFilteredDeck(named: "Cram", search: "deck:Spanish")
+            let deck = try await store.deckID(named: name)
+            let original = app.activeProfile
+            // The app opens on French, as it was left.
+            try await app.switchProfile(to: french.id)
+            app.waitingDeckLink = .init(link: .deck(profileID: original.id, deckID: deck, action: .study))
+
+            await app.routeWaitingDeckLink()
+
+            #expect(app.deckLinkError == nil)
+            #expect(app.deckPresentation?.deckID == deck)
+            #expect(app.decksRequested != nil)
+        }
+    }
+
     @Test("A link waits while a screen with unsaved edits is open, and is followed once it closes", arguments: Editor.allCases)
     func whileEditing(in editor: Editor) async throws {
         try await withApp { app, french, _ in

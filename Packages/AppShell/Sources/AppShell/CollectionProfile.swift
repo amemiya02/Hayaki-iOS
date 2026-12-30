@@ -11,6 +11,13 @@ public struct CollectionProfile: Codable, Equatable, Identifiable, Sendable {
     var usesLegacyStorage: Bool { id == Self.legacyID }
 }
 
+/// A link or reminder is for a deck that was deleted since.
+struct MissingDeck: LocalizedError {
+    var errorDescription: String? {
+        String(localized: "This Deck is no longer in your collection.", bundle: .module)
+    }
+}
+
 public enum ProfileError: LocalizedError, Equatable {
     case emptyName
     case nameTooLong

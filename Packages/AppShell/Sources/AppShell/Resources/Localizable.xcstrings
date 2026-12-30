@@ -834,6 +834,23 @@
           }
         }
       }
+    },
+    "This Deck is no longer in your collection." : {
+      "comment" : "Under \"Could Not Open Deck\": a widget, link or reminder is for a deck that was deleted since.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデッキはコレクションにありません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此牌组已不在你的集合中。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

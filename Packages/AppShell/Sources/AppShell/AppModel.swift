@@ -390,6 +390,7 @@ public final class AppModel {
                 if let profileID = request.link.profileID, profileID != activeProfile.id {
                     try await switchProfile(to: profileID)
                 }
+                if case .deck(_, let id, _) = request.link, try await !showsDeck(id) { throw MissingDeck() }
                 guard request == waitingDeckLink else { continue }
                 if case .deck(_, let id, let action) = request.link {
                     deckPresentation = DeckPresentation(deckID: id, showsOptions: action == .options)
@@ -403,6 +404,18 @@ public final class AppModel {
             }
             waitingDeckLink = nil
         }
+    }
+
+    /// Whether the deck list has the deck. Like Anki's, it leaves out an empty
+    /// Default deck beside others.
+    private func showsDeck(_ id: Int64) async throws -> Bool {
+        guard let store else { return false }
+        var decks = [try await store.core.deckTree(.init())]
+        while let deck = decks.popLast() {
+            if deck.deckID == id { return true }
+            decks += deck.children
+        }
+        return false
     }
 
     private func validatedName(_ name: String, ignoring id: UUID? = nil) throws -> String {
