@@ -8,6 +8,9 @@ import SwiftUI
 struct BrowseChipBar: View {
     let model: CardBrowserModel
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Room for 100,000 cards beside the longest order in any of the app's
+    /// languages, 253 points at the default text size.
+    @ScaledMetric(relativeTo: .footnote) private var oneLineWidth = 255.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -30,6 +33,8 @@ struct BrowseChipBar: View {
             }
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
+            // One line or two by the room there is, not by what they say: the
+            // list would jump once the rows are read or the order changes.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
                     // Without it the order is cut at half the width, though there is room.
@@ -37,6 +42,7 @@ struct BrowseChipBar: View {
                     Spacer(minLength: 0)
                     sortMenu
                 }
+                .frame(idealWidth: oneLineWidth, maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 0) {
                     resultCount
                     sortMenu
@@ -145,7 +151,8 @@ struct BrowseChipBar: View {
             SortMenuContent(model: model)
         } label: {
             HStack(spacing: 4) {
-                Text(verbatim: column).lineLimit(1)
+                // Empty text would be lower than a line of large text.
+                Text(verbatim: column.isEmpty ? " " : column).lineLimit(1)
                 Image(systemName: model.sort.reverse ? "arrow.down" : "arrow.up").imageScale(.small)
             }
             .fontWeight(.semibold)
