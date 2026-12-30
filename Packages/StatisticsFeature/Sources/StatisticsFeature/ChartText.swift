@@ -27,7 +27,12 @@ func inkYAxisMarks(upTo top: Double = .infinity, isCount: Bool = true) -> some A
     AxisMarks { value in
         if let number = value.as(Double.self), number <= top, !isCount || number == number.rounded() {
             AxisGridLine()
-            AxisValueLabel().foregroundStyle(SemanticColor.secondaryInk)
+            if isCount {
+                // Between lines at halves, the system would name 1 as "1.0".
+                AxisValueLabel(format: FloatingPointFormatStyle<Double>.number).foregroundStyle(SemanticColor.secondaryInk)
+            } else {
+                AxisValueLabel().foregroundStyle(SemanticColor.secondaryInk)
+            }
         }
     }
 }

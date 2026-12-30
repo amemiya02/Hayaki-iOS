@@ -25,4 +25,11 @@ struct DistributionTests {
         #expect(try words(.intervals, [60: 1, 90: 2], range: .month).contains("There are no cards in this range."))
         #expect(try !words(.intervals, [60: 1, 90: 2], range: .all).contains("There are no cards in this range."))
     }
+
+    @Test("An axis of counts names 1 and 2, not 1.0 and 2.0", arguments: [UInt32(1), 2, 3])
+    func wholeCounts(highest: UInt32) throws {
+        let words = try words(.intervals, [5: highest, 15: 1, 25: 1], range: .all)
+        #expect(!words.contains(".0"))
+        #expect(words.contains("Cards"))
+    }
 }
