@@ -57,6 +57,15 @@ public struct ReviewDay: Identifiable, Equatable, Sendable {
     public var milliseconds: Int { entries.reduce(0) { $0 + $1.milliseconds } }
 }
 
+extension [ReviewDay] {
+    /// The kinds of review with something to show, in the order they are stacked.
+    func kinds(by value: (ReviewDay.Entry) -> Int) -> [StatisticsReviewKind] {
+        StatisticsReviewKind.allCases.filter { kind in
+            contains { $0.entries.contains { $0.kind == kind && value($0) > 0 } }
+        }
+    }
+}
+
 extension StatisticsGraphs {
     public var reviewDays: [ReviewDay] {
         let reviews = response.reviews

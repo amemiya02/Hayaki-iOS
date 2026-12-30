@@ -7,10 +7,6 @@ import SwiftUI
 extension View {
     /// Both axes as the system draws them, with their numbers in ink.
     func inkChartAxes() -> some View {
-        inkChartXAxis().chartYAxis { inkYAxisMarks() }
-    }
-
-    func inkChartXAxis() -> some View {
         chartXAxis {
             AxisMarks {
                 AxisGridLine()
@@ -18,6 +14,7 @@ extension View {
                 AxisValueLabel().foregroundStyle(SemanticColor.secondaryInk)
             }
         }
+        .chartYAxis { inkYAxisMarks() }
     }
 }
 
@@ -33,6 +30,26 @@ func inkYAxisMarks(upTo top: Double = .infinity, isCount: Bool = true) -> some A
             AxisValueLabel().foregroundStyle(SemanticColor.secondaryInk)
         }
     }
+}
+
+/// A horizontal axis with whole numbers at `ticks`.
+@AxisContentBuilder
+func inkXAxisMarks(at ticks: [Int]) -> some AxisContent {
+    AxisMarks(values: ticks.map(Double.init)) {
+        AxisGridLine()
+        AxisTick()
+        AxisValueLabel(format: FloatingPointFormatStyle<Double>.number).foregroundStyle(SemanticColor.secondaryInk)
+    }
+}
+
+/// Up to six round whole numbers in a range, for charts of days or percent,
+/// where the system would name fractions when the range is short.
+func wholeTicks(in range: ClosedRange<Int>) -> [Int] {
+    let length = range.upperBound - range.lowerBound
+    var magnitude = 1
+    while length / magnitude > 50 { magnitude *= 10 }
+    let step = magnitude * ([1, 2, 5].first { length / (magnitude * $0) <= 5 } ?? 10)
+    return Array(stride(from: (range.lowerBound + step - 1) / step * step, through: range.upperBound, by: step))
 }
 
 /// The days named under a chart of days.

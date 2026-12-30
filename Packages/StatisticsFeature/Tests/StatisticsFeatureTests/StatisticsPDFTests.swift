@@ -74,6 +74,26 @@ struct StatisticsPDFTests {
         }
     }
 
+    @Test("A chart names the ends of its days, only the kinds of review it has, and no fraction of a percent")
+    func chartText() async throws {
+        try await withTemporaryCollection { store in
+            let cards = try await store.addBasicNotes(count: 3, toDeck: store.addDeck(named: "Spanish"))
+            try await store.makeReviewCardsDueToday(cards, intervalDays: 40)
+            for (index, card) in cards.enumerated() {
+                try await store.review(card, rating: .good, daysAgo: 3 + index)
+            }
+            let pages = try await pages(store, period: .month)
+            let reviews = try #require(pages.first { $0.contains("Average over Period") })
+            #expect(reviews.contains("30 days ago"))
+            #expect(reviews.contains("Mature"))
+            #expect(!reviews.contains("Filtered") && !reviews.contains("Relearning"))
+            // Every card has the same ease, so there is nothing to chart.
+            let ease = try #require(pages.first { $0.contains("Card Ease") })
+            #expect(ease.contains("All 3 cards have an ease of 250%"))
+            #expect(!ease.contains("249.6") && !ease.contains("250.4"))
+        }
+    }
+
     @Test("Hourly Breakdown names both of its plots and its hours")
     func hours() async throws {
         try await withTemporaryCollection { store in

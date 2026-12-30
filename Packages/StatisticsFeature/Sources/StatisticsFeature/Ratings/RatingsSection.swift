@@ -60,7 +60,7 @@ struct RatingsSection: View {
             range: ReviewedCardKind.allCases.map(\.color)
         )
         .chartLegend(position: .bottom) {
-            InkChartLegend(entries: ReviewedCardKind.allCases.map { ($0.title, $0.color) })
+            InkChartLegend(entries: ratings.kinds.map { ($0.title, $0.color) })
         }
         .inkChartAxes()
         .chartXSelection(value: $selectedRating)

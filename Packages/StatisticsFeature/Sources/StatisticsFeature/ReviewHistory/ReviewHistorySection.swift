@@ -66,7 +66,7 @@ struct ReviewHistorySection: View {
         )
         .chartLegend {
             if !showCumulative {
-                InkChartLegend(entries: StatisticsReviewKind.allCases.map { ($0.title, $0.color) })
+                InkChartLegend(entries: days.kinds(by: value).map { ($0.title, $0.color) })
             }
         }
         .chartXSelection(value: $position)
@@ -115,24 +115,22 @@ struct ReviewHistorySection: View {
     private func summary(_ days: [ReviewDay], firstDay: Int) -> some View {
         let total = days.reduce(0) { $0 + value($1) }
         let count = days.reduce(0) { $0 + $1.count }
-        let numberOfDays = 1 - firstDay
+        let averageOnDaysStudied = Int((Double(total) / Double(days.count)).rounded())
+        let averageOverPeriod = Int((Double(total) / Double(1 - firstDay)).rounded())
         LabeledContent {
             valueText(total)
         } label: {
             Text("Total", bundle: .module)
         }
-        LabeledContent {
-            Text("\(days.count.formatted()) / \(numberOfDays.formatted())")
-        } label: {
-            Text("Days Studied", bundle: .module)
+        if averageOnDaysStudied != averageOverPeriod {
+            LabeledContent {
+                valueText(averageOnDaysStudied)
+            } label: {
+                Text("Average on Days Studied", bundle: .module)
+            }
         }
         LabeledContent {
-            valueText(Int((Double(total) / Double(days.count)).rounded()))
-        } label: {
-            Text("Average on Days Studied", bundle: .module)
-        }
-        LabeledContent {
-            valueText(Int((Double(total) / Double(numberOfDays)).rounded()))
+            valueText(averageOverPeriod)
         } label: {
             Text("Average over Period", bundle: .module)
         }

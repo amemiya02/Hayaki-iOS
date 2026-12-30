@@ -4,6 +4,7 @@ import SwiftUI
 
 struct DistributionSection: View {
     let data: CardDistribution
+    @Environment(\.locale) private var locale
     @Environment(\.statisticsReportPeriod) private var reportPeriod
     @State private var range: DistributionRange?
     @State private var showCumulative = false
@@ -90,11 +91,14 @@ struct DistributionSection: View {
                 Text("There are no cards in this range.", bundle: .module)
                     .foregroundStyle(SemanticColor.secondaryInk)
             } else {
-                chart(shown)
+                if data.onlyValue == nil { chart(shown) }
                 summary
             }
         } header: {
-            StatisticsCardHeader(title: Text(data.kind.title), reading: data.buckets.isEmpty ? nil : reading) {
+            StatisticsCardHeader(
+                title: Text(data.kind.title), reading: data.buckets.isEmpty ? nil : reading,
+                showsOptions: data.onlyValue == nil
+            ) {
                 if !availableRanges.isEmpty {
                     Picker(selection: selectedRange) {
                         ForEach(availableRanges, id: \.self) { range in
@@ -111,7 +115,9 @@ struct DistributionSection: View {
     }
 
     private var reading: Text {
-        if data.kind.usesDays {
+        if let value = data.onlyValue {
+            Text(verbatim: data.kind.text(cards: data.total, all: value, locale: locale))
+        } else if data.kind.usesDays {
             Text(
                 "Half of these cards are at \(Int(data.typicalValue.rounded())) days or less",
                 bundle: .module,
@@ -137,17 +143,23 @@ struct DistributionSection: View {
         let runningTotals = shown.reduce(into: [Int]()) { values, bin in
             values.append((values.last ?? 0) + bin.count)
         }
+        let selected = position.flatMap { position in
+            shown.firstIndex { $0.bounds.contains(Int(position.rounded())) }
+        }
         return Chart {
-            ForEach(shown.indices, id: \.self) { index in
-                let bin = shown[index]
-                if showCumulative {
-                    cumulativeMark(bin, fraction: Double(runningTotals[index]) / Double(total))
-                } else {
+            if showCumulative {
+                RunningTotalMarks(
+                    values: shown.indices.map { share(of: shown[$0], runningTotal: runningTotals[$0], total: total) },
+                    color: .primary,
+                    selected: selected.map { share(of: shown[$0], runningTotal: runningTotals[$0], total: total) }
+                )
+            } else {
+                ForEach(shown) { bin in
                     countMark(bin)
                 }
             }
             if let position {
-                RuleMark(x: .value("Range", position))
+                RuleMark(x: .value("Range", selected.map { shown[$0].center } ?? position))
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
                     .annotation(position: .top, spacing: 4, overflowResolution: calloutOverflow) {
@@ -157,7 +169,7 @@ struct DistributionSection: View {
         }
         .chartXScale(domain: (Double(bounds.lowerBound) - 0.5)...(Double(bounds.upperBound) + 0.5))
         .chartXSelection(value: $position)
-        .inkChartXAxis()
+        .chartXAxis { inkXAxisMarks(at: wholeTicks(in: bounds)) }
         .chartXAxisLabel {
             (data.kind.usesDays ? Text("Days", bundle: .module) : Text("Percent", bundle: .module))
                 .foregroundStyle(SemanticColor.secondaryInk)
@@ -167,13 +179,15 @@ struct DistributionSection: View {
                 .foregroundStyle(SemanticColor.secondaryInk)
         }
         .chartYAxis {
-            AxisMarks { value in
-                AxisGridLine()
-                if showCumulative, let fraction = value.as(Double.self) {
-                    AxisValueLabel { Text(fraction, format: .percent).foregroundStyle(SemanticColor.secondaryInk) }
-                } else {
-                    AxisValueLabel().foregroundStyle(SemanticColor.secondaryInk)
+            if showCumulative {
+                AxisMarks { value in
+                    AxisGridLine()
+                    if let fraction = value.as(Double.self) {
+                        AxisValueLabel { Text(fraction, format: .percent).foregroundStyle(SemanticColor.secondaryInk) }
+                    }
                 }
+            } else {
+                inkYAxisMarks()
             }
         }
         .frame(height: 180)
@@ -192,15 +206,12 @@ struct DistributionSection: View {
         .accessibilityValue(Text(bin.count, format: .number))
     }
 
-    @ChartContentBuilder
-    private func cumulativeMark(_ bin: Bin, fraction: Double) -> some ChartContent {
-        LineMark(x: .value("Range", bin.center), y: .value("Share", fraction))
-            .foregroundStyle(.primary)
-            .accessibilityHidden(true)
-        PointMark(x: .value("Range", bin.center), y: .value("Share", fraction))
-            .foregroundStyle(.primary)
-            .accessibilityLabel(bucketLabel(bin.bounds))
-            .accessibilityValue(Text(fraction, format: .percent.precision(.fractionLength(1))))
+    private func share(of bin: Bin, runningTotal: Int, total: Int) -> RunningTotalMarks.Value {
+        let fraction = Double(runningTotal) / Double(total)
+        return .init(
+            x: bin.center, total: fraction,
+            spoken: (bucketLabel(bin.bounds), Text(fraction, format: .percent.precision(.fractionLength(1))))
+        )
     }
 
     @ViewBuilder

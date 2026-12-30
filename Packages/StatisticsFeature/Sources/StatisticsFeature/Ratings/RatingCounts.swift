@@ -71,6 +71,11 @@ public struct RatingCounts: Equatable, Sendable {
         entries.filter { $0.kind == kind }.reduce(0) { $0 + $1.count }
     }
 
+    /// The kinds of card that were reviewed, in the order they are stacked.
+    var kinds: [ReviewedCardKind] {
+        ReviewedCardKind.allCases.filter { reviews(of: $0) > 0 }
+    }
+
     /// The share of reviews of one kind of card not rated Again, from 0 to 1;
     /// nil when there were none.
     public func correctFraction(of kind: ReviewedCardKind) -> Double? {

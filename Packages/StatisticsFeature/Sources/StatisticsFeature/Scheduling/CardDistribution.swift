@@ -17,6 +17,33 @@ public struct CardDistribution: Equatable, Sendable {
 
         var usesDays: Bool { self == .intervals || self == .stability }
         var usesPercentageRange: Bool { self == .difficulty || self == .retrievability }
+
+        /// The card's reading when all its cards have one value, in days or percent.
+        func text(cards: Int, all value: Int, bundle: Bundle = .module, locale: Locale = .current) -> String {
+            let percent = (Double(value) / 100).formatted(.percent.locale(locale))
+            return switch self {
+            case .intervals: String(
+                localized: "All \(cards) cards have an interval of \(value) days", bundle: bundle, locale: locale,
+                comment: "Review Intervals card reading when there is only one interval, instead of a chart."
+            )
+            case .stability: String(
+                localized: "All \(cards) cards have a stability of \(value) days", bundle: bundle, locale: locale,
+                comment: "Card Stability card reading when there is only one stability, instead of a chart."
+            )
+            case .ease: String(
+                localized: "All \(cards) cards have an ease of \(percent)", bundle: bundle, locale: locale,
+                comment: "Card Ease card reading when there is only one ease, instead of a chart. The second value is a percentage."
+            )
+            case .difficulty: String(
+                localized: "All \(cards) cards have a difficulty of \(percent)", bundle: bundle, locale: locale,
+                comment: "Card Difficulty card reading when there is only one difficulty, instead of a chart. The second value is a percentage."
+            )
+            case .retrievability: String(
+                localized: "All \(cards) cards have a retrievability of \(percent)", bundle: bundle, locale: locale,
+                comment: "Card Retrievability card reading when there is only one retrievability, instead of a chart. The second value is a percentage."
+            )
+            }
+        }
     }
 
     public struct Bucket: Identifiable, Equatable, Sendable {
@@ -33,6 +60,9 @@ public struct CardDistribution: Equatable, Sendable {
     public let estimatedRememberedCards: Double?
     public let estimatedRememberedNotes: Double?
     public var total: Int { buckets.reduce(0) { $0 + $1.count } }
+    /// The value every card has, when there is only one. A chart of it would be
+    /// a single block. A range that happens to show one bar is not this.
+    var onlyValue: Int? { buckets.count == 1 ? buckets[0].value : nil }
 
     init(
         kind: Kind,
