@@ -1,30 +1,30 @@
-#if os(iOS)
-import AVFoundation
-import OSLog
-import Synchronization
+/// What `CardAudioPlayer` plays sounds with: `DeviceAudio`, or a stand-in in
+/// tests.
+@MainActor
+protocol CardAudioOutput {
+    /// Returns whether the audio session could be activated.
+    func activateSession() async -> Bool
+    func releaseSession(waiting: Bool)
+    /// Plays one sound and returns when it has ended: false when the system
+    /// cut it short, as a phone call, Siri or unplugged headphones do.
+    func play(_ sound: CardSound) async -> Bool
+    /// Ends the sound now playing early.
+    func stop()
+}
 
-/// Plays a card's audio natively, one sound after another: files from the
-/// media folder with AVFoundation and text to speech with the system's
-/// speech synthesizer. Starting new audio stops whatever was playing, as
-/// turning a card over or tapping a replay button does in Anki.
+/// Plays a card's audio natively, one sound after another. Starting new
+/// audio stops whatever was playing, as turning a card over or tapping a
+/// replay button does in Anki.
 @MainActor
 final class CardAudioPlayer {
+    private let output: any CardAudioOutput
     private var queue: Task<Void, Never>?
     private var pending: [CardSound] = []
-    private var player: AVPlayer?
-    /// Ends the sound now playing early, when the player is stopped.
-    private var currentEnd: PlaybackEnd?
-    private let synthesizer = AVSpeechSynthesizer()
-    private let speechDelegate = SpeechDelegate()
     /// Whether this player activated the audio session and has not released it.
     private var holdsSession = false
-    /// Where the audio session is activated and released, in order, off the
-    /// main thread: releasing it right after stopping a sound blocks until
-    /// the audio hardware has stopped, which takes more than half a second.
-    nonisolated private static let sessionQueue = DispatchQueue(label: "io.github.amemiya02.hayaki.card-audio-session")
 
-    init() {
-        synthesizer.delegate = speechDelegate
+    init(output: any CardAudioOutput) {
+        self.output = output
     }
 
     /// Plays the sounds in order, optionally after sounds already queued for the question.
@@ -44,13 +44,11 @@ final class CardAudioPlayer {
             guard let self, !Task.isCancelled else { return }
             await activateSession()
             while !pending.isEmpty, !Task.isCancelled {
-                let sound = pending.removeFirst()
-                await playOne(sound)
+                let completed = await output.play(pending.removeFirst())
+                if !completed, !Task.isCancelled { pending.removeAll() }
             }
             guard !Task.isCancelled else { return }
             queue = nil
-            currentEnd = nil
-            player = nil
             releaseSession()
         }
     }
@@ -76,6 +74,57 @@ final class CardAudioPlayer {
         queue?.cancel()
         queue = nil
         pending.removeAll()
+        output.stop()
+    }
+
+    private func activateSession() async {
+        guard !holdsSession else { return }
+        if await output.activateSession() {
+            holdsSession = true
+            // Stopped meanwhile. Newer sounds, if any, go on with the session.
+            if queue == nil {
+                releaseSession()
+            }
+        }
+    }
+
+    private func releaseSession(waiting: Bool = false) {
+        guard holdsSession else { return }
+        holdsSession = false
+        output.releaseSession(waiting: waiting)
+    }
+}
+
+#if os(iOS)
+import AVFoundation
+import OSLog
+import Synchronization
+
+extension CardAudioPlayer {
+    convenience init() {
+        self.init(output: DeviceAudio())
+    }
+}
+
+/// Plays files from the media folder with AVFoundation and text to speech
+/// with the system's speech synthesizer.
+@MainActor
+private final class DeviceAudio: CardAudioOutput {
+    private var player: AVPlayer?
+    /// Ends the sound now playing early, when it is stopped.
+    private var currentEnd: PlaybackEnd?
+    private let synthesizer = AVSpeechSynthesizer()
+    private let speechDelegate = SpeechDelegate()
+    /// Where the audio session is activated and released, in order, off the
+    /// main thread: releasing it right after stopping a sound blocks until
+    /// the audio hardware has stopped, which takes more than half a second.
+    nonisolated private static let sessionQueue = DispatchQueue(label: "io.github.amemiya02.hayaki.card-audio-session")
+
+    init() {
+        synthesizer.delegate = speechDelegate
+    }
+
+    func stop() {
         player?.pause()
         player = nil
         if synthesizer.isSpeaking {
@@ -85,9 +134,11 @@ final class CardAudioPlayer {
         currentEnd = nil
     }
 
-    private func playOne(_ sound: CardSound) async {
+    func play(_ sound: CardSound) async -> Bool {
         let end = PlaybackEnd()
         currentEnd = end
+        let interruptions = Self.observeInterruptions(of: end)
+        let completed: Bool
         switch sound {
         case .file(let url):
             let item = AVPlayerItem(url: url)
@@ -104,14 +155,38 @@ final class CardAudioPlayer {
                 }
             }
             player.play()
-            await end.wait()
+            completed = await end.wait()
             observers.forEach(center.removeObserver)
             status.invalidate()
         case .speech(let speech):
             speechDelegate.current.withLock { $0 = end }
             synthesizer.speak(Self.utterance(speech))
-            await end.wait()
+            completed = await end.wait()
         }
+        interruptions.forEach(NotificationCenter.default.removeObserver)
+        // Newer audio may have replaced this sound already.
+        if currentEnd === end {
+            if !completed { stop() }
+            currentEnd = nil
+            player = nil
+        }
+        return completed
+    }
+
+    /// Ends the sound when the system takes the audio away. It only pauses
+    /// the player then, and nothing else says that the sound will not go on.
+    nonisolated private static func observeInterruptions(of end: PlaybackEnd) -> [any NSObjectProtocol] {
+        let center = NotificationCenter.default
+        return [
+            center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) {
+                let type = $0.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                if type == AVAudioSession.InterruptionType.began.rawValue { end.signal(completed: false) }
+            },
+            center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil) {
+                let reason = $0.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+                if reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue { end.signal(completed: false) }
+            },
+        ]
     }
 
     private static func utterance(_ speech: CardSound.Speech) -> AVSpeechUtterance {
@@ -126,9 +201,8 @@ final class CardAudioPlayer {
     /// Card audio plays even with the ring/silent switch on silent, as the
     /// learner asked for it by studying, and lowers other apps' audio while
     /// it plays. Runs off the main actor so audio hardware startup never stalls UI.
-    private func activateSession() async {
-        guard !holdsSession else { return }
-        let activated = await withCheckedContinuation { continuation in
+    func activateSession() async -> Bool {
+        await withCheckedContinuation { continuation in
             Self.sessionQueue.async {
                 do {
                     let session = AVAudioSession.sharedInstance()
@@ -141,17 +215,9 @@ final class CardAudioPlayer {
                 }
             }
         }
-        if activated {
-            holdsSession = true
-            if Task.isCancelled {
-                releaseSession()
-            }
-        }
     }
 
-    private func releaseSession(waiting: Bool = false) {
-        guard holdsSession else { return }
-        holdsSession = false
+    func releaseSession(waiting: Bool) {
         let release: @Sendable () -> Void = {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
@@ -166,31 +232,33 @@ final class CardAudioPlayer {
 }
 
 /// The end of one sound: signalled once, by whichever comes first of the
-/// sound ending, failing or being stopped.
+/// sound ending, failing, being stopped or being interrupted.
 private final class PlaybackEnd: Sendable {
     private struct State {
-        var ended = false
-        var waiter: CheckedContinuation<Void, Never>?
+        /// Nil until the end, then false when the sound was interrupted.
+        var completed: Bool?
+        var waiter: CheckedContinuation<Bool, Never>?
     }
 
     private let state = Mutex(State())
 
-    func signal() {
-        let waiter = state.withLock { state -> CheckedContinuation<Void, Never>? in
-            state.ended = true
+    func signal(completed: Bool = true) {
+        let waiter = state.withLock { state -> CheckedContinuation<Bool, Never>? in
+            guard state.completed == nil else { return nil }
+            state.completed = completed
             defer { state.waiter = nil }
             return state.waiter
         }
-        waiter?.resume()
+        waiter?.resume(returning: completed)
     }
 
-    func wait() async {
+    func wait() async -> Bool {
         await withCheckedContinuation { continuation in
-            let ended = state.withLock { state in
-                if !state.ended { state.waiter = continuation }
-                return state.ended
+            let completed = state.withLock { state in
+                if state.completed == nil { state.waiter = continuation }
+                return state.completed
             }
-            if ended { continuation.resume() }
+            if let completed { continuation.resume(returning: completed) }
         }
     }
 }

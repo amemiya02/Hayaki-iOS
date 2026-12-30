@@ -1,7 +1,7 @@
 import CollectionStore
 import CollectionTesting
 import Foundation
-import StudyFeature
+@testable import StudyFeature
 import Testing
 
 @MainActor
@@ -89,6 +89,106 @@ struct CardAudioTests {
             #expect(session.soundsToAutoplay().isEmpty)
             #expect(session.soundsToReplay() == [.file(media.appendingPathComponent("a.mp3"))])
         }
+    }
+
+    @Test("A phone call during a card's audio ends it, so auto-advance goes on and the answer's audio plays")
+    func interruptedAudio() async throws {
+        let output = SilentAudio()
+        let audio = CardAudioPlayer(output: output)
+        audio.play([.named("question.mp3"), .named("example.mp3")])
+        var isOver = false
+        Task {
+            await audio.waitForCompletion()
+            isOver = true
+        }
+        try await eventually("the question's audio playing") { output.played == [.named("question.mp3")] }
+
+        output.interrupt()
+
+        try await eventually("the audio over") { isOver }
+        // The rest does not start during the call.
+        #expect(output.played == [.named("question.mp3")])
+        #expect(!output.isSessionActive)
+
+        audio.play([.named("answer.mp3")], afterCurrent: true)
+        try await eventually("the answer's audio playing") { output.played.last == .named("answer.mp3") }
+        #expect(output.isSessionActive)
+    }
+
+    @Test("Replaying a sound while the audio session is still starting keeps the session for the new sound")
+    func replayWhileTheSessionStarts() async throws {
+        let output = SilentAudio()
+        output.startsSlowly = true
+        let audio = CardAudioPlayer(output: output)
+        audio.play([.named("first.mp3")])
+        try await eventually("the session starting") { output.starting.count == 1 }
+        audio.play([.named("second.mp3")])
+        try await eventually("the session starting again") { output.starting.count == 2 }
+
+        output.finishStarting()
+
+        try await eventually("the second sound playing") { output.played == [.named("second.mp3")] }
+        #expect(output.isSessionActive)
+        audio.stop()
+        #expect(!output.isSessionActive)
+    }
+}
+
+private extension CardSound {
+    static func named(_ name: String) -> CardSound {
+        .file(URL(filePath: "/media/\(name)"))
+    }
+}
+
+/// Stands in for the device's audio: every sound plays until it is stopped
+/// or interrupted.
+@MainActor
+private final class SilentAudio: CardAudioOutput {
+    private(set) var played: [CardSound] = []
+    private(set) var isSessionActive = false
+    /// Whether the session starts only once the test calls `finishStarting()`.
+    var startsSlowly = false
+    private(set) var starting: [CheckedContinuation<Void, Never>] = []
+    private var playing: CheckedContinuation<Bool, Never>?
+
+    func activateSession() async -> Bool {
+        if startsSlowly {
+            await withCheckedContinuation { starting.append($0) }
+        } else {
+            isSessionActive = true
+        }
+        return true
+    }
+
+    /// Starts the session for every request, before the player hears of the
+    /// first, as the device does on its own queue.
+    func finishStarting() {
+        isSessionActive = true
+        starting.forEach { $0.resume() }
+        starting = []
+    }
+
+    func releaseSession(waiting: Bool) {
+        isSessionActive = false
+    }
+
+    func play(_ sound: CardSound) async -> Bool {
+        played.append(sound)
+        return await withCheckedContinuation { playing = $0 }
+    }
+
+    func stop() {
+        end(completed: true)
+    }
+
+    /// Cuts the sound short, as a phone call does.
+    func interrupt() {
+        end(completed: false)
+    }
+
+    private func end(completed: Bool) {
+        playing?.resume(returning: completed)
+        playing = nil
     }
 }
 
