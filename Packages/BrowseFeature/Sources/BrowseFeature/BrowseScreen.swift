@@ -776,7 +776,6 @@ private struct BrowseDetailPane: View {
         Group {
             if let cardID {
                 BrowserPreviewScreen(store: store, cardIDs: [cardID], isEmbedded: true)
-                    .id(cardID)
             } else {
                 ContentUnavailableView {
                     Label {
