@@ -55,8 +55,7 @@ struct AddedSection: View {
         DailyCardCountChart(
             days: days, range: earliest...1, cumulative: showCumulative,
             title: Text("Cards Added", bundle: .module),
-            color: SemanticColor.new.color, initialDay: DailyChartScrolling.firstVisibleDay(endingAt: 1),
-            position: $position
+            color: SemanticColor.new.color, opensOnLastDays: true, position: $position
         )
         LabeledContent {
             Text(total, format: .number)

@@ -22,12 +22,49 @@ extension View {
 }
 
 /// Like the system's own, a vertical axis has no ticks: they would run into
-/// its numbers.
+/// its numbers. One that counts cards or reviews never names half of one.
+///
+/// - Parameter top: Where the values end, when the plot goes on above them.
 @AxisContentBuilder
-func inkYAxisMarks(position: AxisMarkPosition = .automatic) -> some AxisContent {
-    AxisMarks(position: position) {
-        AxisGridLine()
-        AxisValueLabel().foregroundStyle(SemanticColor.secondaryInk)
+func inkYAxisMarks(upTo top: Double = .infinity, isCount: Bool = true) -> some AxisContent {
+    AxisMarks { value in
+        if let number = value.as(Double.self), number <= top, !isCount || number == number.rounded() {
+            AxisGridLine()
+            AxisValueLabel().foregroundStyle(SemanticColor.secondaryInk)
+        }
+    }
+}
+
+/// The days named under a chart of days.
+enum DayTicks {
+    private static let steps = [1, 2, 7, 14, 30, 90, 180, 365, 730, 1825, 3650]
+
+    /// The first day when it is in the past, today, and round numbers of days
+    /// as far apart as their labels need.
+    ///
+    /// - Parameter shown: The days on screen at once.
+    static func days(in range: ClosedRange<Int>, shown: Int, textScale: Double = 1) -> [Int] {
+        let room = Double(shown) * textScale
+        let step = steps.first { Double($0) >= room / 6.4 } ?? steps[steps.count - 1]
+        // "30 days ago" starts at the first day, and "Today" ends at the last.
+        // A number starts at its day.
+        let past = stride(from: -step, to: range.lowerBound, by: -step).reversed().filter {
+            Double($0 - range.lowerBound) > room / 4 && Double(-$0) > room / 8
+        }
+        let future = stride(from: step, through: range.upperBound, by: step).filter {
+            Double(range.upperBound - $0) > room / 12
+        }
+        return (range.lowerBound < 0 ? [range.lowerBound] : []) + past + [0] + future
+    }
+
+    static func label(of day: Int, in range: ClosedRange<Int>) -> Text {
+        if day == 0 || day == range.lowerBound { return relativeDay(day) }
+        return Text(verbatim: day < 0 ? "\u{2212}" + (-day).formatted() : day.formatted())
+    }
+
+    /// Labels start at their day, except for the last, which stays inside the chart.
+    static func anchor(of day: Int, in range: ClosedRange<Int>) -> UnitPoint {
+        day == 0 && range.lowerBound < 0 ? .topTrailing : .topLeading
     }
 }
 

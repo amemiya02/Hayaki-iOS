@@ -58,6 +58,22 @@ struct StatisticsPDFTests {
             .map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
     }
 
+    @Test("Future Due names the overdue cards apart from the coming days, and both add up to Total")
+    func overdueIsApart() async throws {
+        try await withTemporaryCollection { store in
+            let cards = try await store.addBasicNotes(count: 7, toDeck: store.addDeck(named: "Spanish"))
+            try await store.makeOverdue(byDays: 300, Array(cards[0..<4]))
+            try await store.makeDue(inDays: 1, Array(cards[4..<7]))
+
+            let page = try #require(await pages(store, period: .month).first { $0.contains("Future Due") })
+            #expect(page.contains("3 cards due over the next 31 days · 4 overdue"))
+            #expect(page.contains("Total 7"))
+            // The axis starts at today, not on a day of last year.
+            #expect(page.contains("Today"))
+            #expect(!page.contains("-3"))
+        }
+    }
+
     @Test("Hourly Breakdown names both of its plots and its hours")
     func hours() async throws {
         try await withTemporaryCollection { store in

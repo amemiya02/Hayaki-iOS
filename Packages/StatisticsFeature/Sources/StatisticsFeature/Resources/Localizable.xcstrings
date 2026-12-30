@@ -2774,6 +2774,40 @@
           }
         }
       }
+    },
+    "%lld overdue" : {
+      "comment" : "Future Due: the number of cards that were due before today, above their bar and in the card's reading.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "期限超過%lld枚"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "逾期 %lld 张"
+          }
+        }
+      }
+    },
+    "Overdue" : {
+      "comment" : "Future Due: the bar and the row of the cards that were due before today.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "期限超過"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "逾期未复习"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

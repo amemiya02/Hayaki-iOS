@@ -13,7 +13,6 @@ struct ReviewHistorySection: View {
     private var showsTime: Bool { reportReviewTime ?? showTime }
     @State private var showCumulative = false
     @State private var position: Double?
-    private var selection: Int? { position.map { Int($0.rounded()) } }
 
     var body: some View {
         let days = graphs.displaying(displayedPeriod).reviewDays
@@ -44,9 +43,10 @@ struct ReviewHistorySection: View {
     }
 
     private func chart(_ days: [ReviewDay], firstDay: Int) -> some View {
-        Chart {
+        let selection = position.map { min(max(Int($0.rounded()), firstDay), 0) }
+        return Chart {
             if showCumulative {
-                cumulativeMarks(days)
+                runningTotalMarks(days, firstDay: firstDay, selection: selection)
             } else {
                 dailyMarks(days)
             }
@@ -59,12 +59,7 @@ struct ReviewHistorySection: View {
                     }
             }
         }
-        .chartXScale(domain: (Double(firstDay) - 0.5)...0.5)
-        .dailyChartScrolling(
-            range: firstDay...0,
-            initialDay: DailyChartScrolling.firstVisibleDay(endingAt: 0),
-            enabled: reportPeriod == nil
-        )
+        .modifier(DailyChartAxes(span: DailyChartSpan(days: firstDay...0), opensOnLastDays: true, showsCounts: !showsTime))
         .chartForegroundStyleScale(
             domain: StatisticsReviewKind.allCases.map(\.title),
             range: StatisticsReviewKind.allCases.map(\.color)
@@ -74,28 +69,24 @@ struct ReviewHistorySection: View {
                 InkChartLegend(entries: StatisticsReviewKind.allCases.map { ($0.title, $0.color) })
             }
         }
-        .inkChartAxes()
         .chartXSelection(value: $position)
         .chartYAxisLabel { metric.foregroundStyle(SemanticColor.secondaryInk) }
         .frame(height: 210)
         .onChange(of: graphs.period) { position = nil }
     }
 
-    @ChartContentBuilder
-    private func cumulativeMarks(_ days: [ReviewDay]) -> some ChartContent {
-        let totals = days.reduce(into: [Int]()) { values, day in
-            values.append((values.last ?? 0) + value(day))
-        }
-        ForEach(days.indices, id: \.self) { index in
-            let day = days[index]
-            LineMark(x: .value("Day", Double(day.offset)), y: .value(metric, chartValue(totals[index])))
-                .foregroundStyle(.primary)
-                .accessibilityHidden(true)
-            PointMark(x: .value("Day", Double(day.offset)), y: .value(metric, chartValue(totals[index])))
-                .foregroundStyle(.primary)
-                .accessibilityLabel(relativeDay(day.offset))
-                .accessibilityValue(valueText(totals[index]))
-        }
+    private func runningTotalMarks(_ days: [ReviewDay], firstDay: Int, selection: Int?) -> RunningTotalMarks {
+        let runningTotal = RunningTotal(days.map { ($0.offset, value($0)) }, over: firstDay...0)
+        return RunningTotalMarks(
+            values: runningTotal.points.map { point in
+                .init(
+                    x: Double(point.day), total: chartValue(point.total),
+                    spoken: point.isCounted ? (relativeDay(point.day), valueText(point.total)) : nil
+                )
+            },
+            color: .primary,
+            selected: selection.map { .init(x: Double($0), total: chartValue(runningTotal.total(on: $0))) }
+        )
     }
 
     @ChartContentBuilder

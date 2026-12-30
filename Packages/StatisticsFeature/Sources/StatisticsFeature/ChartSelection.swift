@@ -19,6 +19,48 @@ public enum DailyChartScrolling {
     }
 }
 
+/// The horizontal axis of a daily chart: its days, and to the left of them the
+/// place of the Overdue bar when there is one. That place is no day, so it
+/// never makes a chart scroll that would fit without it.
+struct DailyChartSpan: Equatable {
+    let days: ClosedRange<Int>
+    var hasOverdue = false
+
+    /// The middle of the Overdue bar. The gap after it stays the same width on
+    /// screen however many days are shown.
+    var overduePosition: Double? {
+        guard hasOverdue else { return nil }
+        return Double(days.lowerBound) - max(2, Double(min(days.count, DailyChartScrolling.visibleDays)) / 16)
+    }
+
+    var domain: ClosedRange<Double> {
+        ((overduePosition ?? Double(days.lowerBound)) - 0.5)...(Double(days.upperBound) + 0.5)
+    }
+
+    /// How much of the domain is shown at once, or `nil` when all of it fits.
+    var visibleLength: Double? {
+        let beforeFirstDay = Double(days.lowerBound) - 0.5 - domain.lowerBound
+        return DailyChartScrolling.visibleLength(for: days).map { Double($0) + beforeFirstDay }
+    }
+
+    /// Where a scrolled chart opens: on its last days, or at its first day and
+    /// the Overdue bar.
+    func opening(onLastDays: Bool) -> Double {
+        onLastDays ? Double(DailyChartScrolling.firstVisibleDay(endingAt: days.upperBound)) - 0.5 : domain.lowerBound
+    }
+
+    /// The Overdue bar or the day at a position on the axis, such as where a finger is.
+    func selection(at position: Double) -> Selection {
+        if let overduePosition, position < (overduePosition + Double(days.lowerBound)) / 2 { return .overdue }
+        return .day(min(max(Int(position.rounded()), days.lowerBound), days.upperBound))
+    }
+
+    enum Selection: Equatable {
+        case overdue
+        case day(Int)
+    }
+}
+
 /// The value callout shown above a chart while a finger scrubs across it.
 struct ChartCallout: View {
     let title: Text
@@ -50,18 +92,45 @@ struct ChartCallout: View {
     }
 }
 
-extension View {
-    /// Scrolls a daily chart sideways when its range is longer than
-    /// `DailyChartScrolling.visibleDays`, starting at `initialDay`. The PDF
-    /// report always shows the whole range.
-    @ViewBuilder
-    func dailyChartScrolling(range: ClosedRange<Int>, initialDay: Int, enabled: Bool = true) -> some View {
-        if enabled, let length = DailyChartScrolling.visibleLength(for: range) {
-            chartScrollableAxes(.horizontal)
-                .chartXVisibleDomain(length: Double(length))
-                .chartScrollPosition(initialX: Double(initialDay) - 0.5)
+/// The axes of a daily chart: "30 days ago" and "Today" at the ends of the
+/// past, and round numbers of days elsewhere. A chart longer than
+/// `DailyChartScrolling.visibleDays` scrolls sideways; the PDF report always
+/// shows the whole range.
+struct DailyChartAxes: ViewModifier {
+    let span: DailyChartSpan
+    /// Whether a scrolled chart opens on its last days instead of its first.
+    var opensOnLastDays = false
+    /// Where the values end, when the plot goes on above them.
+    var top = Double.infinity
+    /// False for minutes, which may be parts of one.
+    var showsCounts = true
+    @ScaledMetric(relativeTo: .caption) private var textScale = 1.0
+    @Environment(\.statisticsReportPeriod) private var reportPeriod
+
+    func body(content: Content) -> some View {
+        let visibleLength = reportPeriod == nil ? span.visibleLength : nil
+        let shownDays = visibleLength == nil ? span.days.count : DailyChartScrolling.visibleDays
+        let scaled = content
+            .chartXScale(domain: span.domain)
+            .chartXAxis {
+                AxisMarks(values: DayTicks.days(in: span.days, shown: shownDays, textScale: textScale).map(Double.init)) { value in
+                    if let day = value.as(Double.self).map({ Int($0) }) {
+                        AxisGridLine()
+                        AxisTick()
+                        AxisValueLabel(anchor: DayTicks.anchor(of: day, in: span.days)) {
+                            DayTicks.label(of: day, in: span.days).foregroundStyle(SemanticColor.secondaryInk)
+                        }
+                    }
+                }
+            }
+            .chartYAxis { inkYAxisMarks(upTo: top, isCount: showsCounts) }
+        if let visibleLength {
+            scaled
+                .chartScrollableAxes(.horizontal)
+                .chartXVisibleDomain(length: visibleLength)
+                .chartScrollPosition(initialX: span.opening(onLastDays: opensOnLastDays))
         } else {
-            self
+            scaled
         }
     }
 }

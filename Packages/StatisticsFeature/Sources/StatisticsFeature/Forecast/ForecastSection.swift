@@ -15,16 +15,16 @@ struct ForecastSection: View {
         Section {
             if !forecast.days.isEmpty {
                 DailyCardCountChart(
-                    days: forecast.days, range: chartRange(for: forecast),
+                    days: forecast.coming, range: 0...max(forecast.lastDay, 0), overdue: forecast.overdue,
                     cumulative: showCumulative, title: Text("Cards Due", bundle: .module),
-                    color: SemanticColor.due.color, initialDay: chartRange(for: forecast).lowerBound,
-                    position: $position
+                    color: SemanticColor.due.color, position: $position
                 )
                 summary(forecast)
             }
         } header: {
             StatisticsCardHeader(
-                title: Text("Future Due", bundle: .module), reading: Text(verbatim: reading(forecast).text(locale: locale)),
+                title: Text("Future Due", bundle: .module),
+                reading: Text(verbatim: ForecastReading(forecast).text(locale: locale)),
                 showsOptions: forecast.hasBacklog || !forecast.days.isEmpty
             ) {
                 if forecast.hasBacklog {
@@ -39,43 +39,22 @@ struct ForecastSection: View {
         .onChange(of: includeBacklog) { position = nil }
     }
 
-    private func chartRange(for forecast: DueForecast) -> ClosedRange<Int> {
-        let earliest = min(forecast.days.first?.offset ?? 0, 0)
-        let latest = displayedPeriod.latestForecastDay == .max
-            ? max(forecast.days.last?.offset ?? 0, 0)
-            : displayedPeriod.latestForecastDay
-        return earliest...latest
-    }
-
-    /// The first and last day the forecast covers.
-    private func span(_ forecast: DueForecast) -> (earliest: Int, latest: Int) {
-        let earliest = includeBacklog ? forecast.days.first?.offset ?? 0 : 0
-        let maximum = displayedPeriod.latestForecastDay
-        let latest = maximum == .max ? forecast.days.last?.offset ?? 0 : maximum
-        return (earliest, latest)
-    }
-
-    private func average(_ forecast: DueForecast) -> Double {
-        let (earliest, latest) = span(forecast)
-        return Double(forecast.total) / Double(max(1, latest - earliest))
-    }
-
-    private func reading(_ forecast: DueForecast) -> ForecastReading {
-        ForecastReading(
-            total: forecast.total, averagePerDay: average(forecast), days: max(1, span(forecast).latest)
-        )
-    }
-
     @ViewBuilder
     private func summary(_ forecast: DueForecast) -> some View {
-        let average = average(forecast)
         LabeledContent {
             Text(forecast.total, format: .number)
         } label: {
             Text("Total", bundle: .module)
         }
+        if forecast.overdue > 0 {
+            LabeledContent {
+                Text(forecast.overdue, format: .number)
+            } label: {
+                Text("Overdue", bundle: .module)
+            }
+        }
         LabeledContent {
-            Text(average, format: .number.precision(.fractionLength(0...1)))
+            Text(forecast.averagePerDay, format: .number.precision(.fractionLength(0...1)))
         } label: {
             Text("Average Due per Day", bundle: .module)
         }
