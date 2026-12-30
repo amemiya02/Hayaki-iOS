@@ -128,12 +128,6 @@ public final class PackageExportModel {
         cancelRunningOperation?()
     }
 
-    /// Goes back to the choices after an export ended, to export again.
-    public func startOver() {
-        guard !isExporting else { return }
-        step = .choosing
-    }
-
     // MARK: Exporting
 
     private func exportCollection() async throws -> ExportedPackage {

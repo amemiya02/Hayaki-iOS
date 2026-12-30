@@ -36,7 +36,6 @@ struct CalendarHeatMapTests {
         #expect(map.cells.first { $0.date == day(2026, 2, 10) }?.count == 12)
         #expect(map.totalReviews == 19)
         #expect(map.daysStudied == 3)
-        #expect(map.maxCount == 12)
     }
 
     @Test("Cells fill weekday rows from the chosen first day of the week, one column per week")
@@ -82,6 +81,11 @@ struct CalendarHeatMapTests {
         #expect(map.cell(week: 1, weekday: 2)?.count == 5)
         #expect(map.cell(week: 0, weekday: 0) == nil)
     }
+}
+
+extension CalendarHeatMap {
+    /// The reviews on all the days shown.
+    var totalReviews: Int { cells.reduce(0) { $0 + $1.count } }
 }
 
 @Suite("Daily chart scrolling")

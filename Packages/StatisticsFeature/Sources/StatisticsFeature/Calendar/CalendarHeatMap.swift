@@ -16,8 +16,6 @@ public struct CalendarHeatMap: Equatable, Sendable {
     /// The days shown, in order: the year's days from `earliest` to `latest`.
     public let cells: [Cell]
     public var weekCount: Int { (cells.last?.week ?? -1) + 1 }
-    public var maxCount: Int { cells.map(\.count).max() ?? 0 }
-    public var totalReviews: Int { cells.reduce(0) { $0 + $1.count } }
     public var daysStudied: Int { cells.count { $0.count > 0 } }
 
     public init(

@@ -110,8 +110,6 @@ struct ExportProgressTests {
             #expect(try await store.contents() == before)
 
             // The learner can export again.
-            model.startOver()
-            #expect(model.step == .choosing)
             await model.export()
             #expect(model.exportedPackage != nil)
         }
