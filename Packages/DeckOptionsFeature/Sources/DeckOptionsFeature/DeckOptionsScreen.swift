@@ -118,10 +118,14 @@ public struct DeckOptionsScreen: View {
                     .hayakiNumeric()
                     .foregroundStyle(SemanticColor.secondaryInk)
             } label: {
-                Text(page.title)
-                // What keeps Save off is named here too, not only on its page.
-                if page == .fsrsParameters, let error = model.fsrsParameterError {
-                    Text(verbatim: error).foregroundStyle(.red)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(page.title)
+                    // What keeps Save off is named here too, not only on its page.
+                    if page == .fsrsParameters, let error = model.fsrsParameterError {
+                        Text(verbatim: error)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
                 }
             }
         }
