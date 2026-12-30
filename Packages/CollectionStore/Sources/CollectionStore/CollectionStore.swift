@@ -82,8 +82,11 @@ public final class CollectionStore: Sendable {
         return store
     }
 
-    /// Closes the collection. Nothing may use the store afterwards.
+    /// Closes the collection, once a backup still being written is complete.
+    /// Nothing may use the store afterwards.
     public func close() async throws(CoreError) {
+        // Whoever started the backup hears of a failure.
+        try? await core.awaitBackupCompletion()
         try await core.closeCollection(.init())
     }
 

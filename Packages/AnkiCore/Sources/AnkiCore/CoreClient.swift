@@ -15,7 +15,8 @@ import Synchronization
 /// the monitor, which reads progress and media sync results and makes the
 /// core's abort calls without waiting behind the operation they refer to.
 /// Sync status also has its own worker because the core releases its
-/// collection lock while waiting on the sync server.
+/// collection lock while waiting on the sync server, and so has the wait for
+/// a backup, which the core writes on a thread of its own.
 ///
 /// A failed call throws `CoreError` with the core's error kind and its
 /// localised message. After a panic inside the core (`CoreError.isPanic`) the
@@ -29,6 +30,7 @@ public final class CoreClient: Sendable {
     private let worker: WorkerThread
     private let monitor: WorkerThread
     private let syncStatusWorker: WorkerThread
+    private let backupWorker: WorkerThread
     private let backend: Mutex<Backend?>
     /// The encoded `BackendInit`, kept to replace the backend after a panic.
     private let initRequest: Data
@@ -58,6 +60,7 @@ public final class CoreClient: Sendable {
             self.worker = worker
             self.monitor = WorkerThread(name: "Hayaki Core Monitor")
             self.syncStatusWorker = WorkerThread(name: "Hayaki Sync Status")
+            self.backupWorker = WorkerThread(name: "Hayaki Backup")
             self.initRequest = initRequest
             self.backend = Mutex(backend)
         case .failure(let error):
@@ -69,6 +72,7 @@ public final class CoreClient: Sendable {
     deinit {
         monitor.stop()
         syncStatusWorker.stop()
+        backupWorker.stop()
         // Close the backend on the worker too, after any calls still queued.
         let backend = backend.withLock { $0.take() }
         worker.submit { [backend] in withExtendedLifetime(backend) {} }
@@ -85,6 +89,17 @@ public final class CoreClient: Sendable {
     /// core is waiting for the server's metadata.
     public func lookupSyncStatus(_ auth: Anki_Sync_SyncAuth) async throws(CoreError) -> Anki_Sync_SyncStatusResponse {
         try await syncStatusWorker.run { self.call(.syncStatus(auth)) }.get()
+    }
+
+    /// Makes a backup without delaying other calls while its file is written:
+    /// the worker only copies the collection for it. Returns once the file is
+    /// complete, or false if the core sees no need for a backup yet.
+    public func createBackupInBackground(_ request: Anki_Collection_CreateBackupRequest) async throws(CoreError) -> Bool {
+        var request = request
+        request.waitForCompletion = false
+        guard try await createBackup(request).val else { return false }
+        _ = try await backupWorker.run { self.call(.awaitBackupCompletion()) }.get()
+        return true
     }
 
     /// Updates just the scheduler preferences on the core's serialized worker.
