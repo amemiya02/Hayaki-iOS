@@ -1,7 +1,5 @@
 import Foundation
-import PDFKit
 @testable import StatisticsFeature
-import SwiftUI
 import Testing
 
 @MainActor
@@ -20,22 +18,8 @@ struct TrueRetentionTests {
         ),
     ]
 
-    /// The words of the card on the screen when it is `width` wide, with every run of white space as one space.
     private func words(width: CGFloat) throws -> String {
-        let card = ForEach(sections: TrueRetentionSection(retention: retention)) { StatisticsCard(section: $0) }
-            .frame(width: width)
-            .environment(\.locale, Locale(identifier: "en"))
-        let data = NSMutableData()
-        ImageRenderer(content: card).render { size, draw in
-            var page = CGRect(origin: .zero, size: size)
-            guard let consumer = CGDataConsumer(data: data), let context = CGContext(consumer: consumer, mediaBox: &page, nil) else { return }
-            context.beginPDFPage(nil)
-            draw(context)
-            context.endPDFPage()
-            context.closePDF()
-        }
-        let text = try #require(PDFDocument(data: data as Data)?.page(at: 0)?.string)
-        return text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        try cardWords(TrueRetentionSection(retention: retention), width: width)
     }
 
     @Test("No name and no number is broken in a card of any width", arguments: [240.0, 260, 280, 300, 320, 360, 400])

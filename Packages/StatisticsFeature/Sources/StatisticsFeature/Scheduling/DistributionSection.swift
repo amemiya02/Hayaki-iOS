@@ -10,7 +10,13 @@ struct DistributionSection: View {
     @State private var showCumulative = false
     @State private var position: Double?
 
-    private enum DistributionRange: CaseIterable {
+    /// - Parameter range: The range the chart opens with, or nil for the usual one of its kind.
+    init(data: CardDistribution, range: DistributionRange? = nil) {
+        self.data = data
+        _range = State(initialValue: range)
+    }
+
+    enum DistributionRange: CaseIterable {
         case month, middle50, middle95, observed, all
 
         func title(for kind: CardDistribution.Kind) -> Text {
@@ -43,7 +49,8 @@ struct DistributionSection: View {
 
     private var selectedRange: Binding<DistributionRange> {
         Binding {
-            if reportPeriod != nil { return .all }
+            // The menu is gone with only one value, and a range chosen for other cards must not hide it.
+            if reportPeriod != nil || data.onlyValue != nil { return .all }
             return range ?? (data.kind.usesDays ? .middle95 : .all)
         } set: { selected in
             range = selected
