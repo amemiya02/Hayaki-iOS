@@ -4,7 +4,7 @@ import CollectionStore
 import CollectionTesting
 import Foundation
 import ImageIO
-import NoteEditorFeature
+@testable import NoteEditorFeature
 import StudyFeature
 import Testing
 import UniformTypeIdentifiers
@@ -61,7 +61,7 @@ struct ImageOcclusionTests {
             let retained = try #require(edit.occlusionMasks.first { $0.ordinal == 1 })
             let deleted = try #require(edit.occlusionMasks.first { $0.ordinal == 2 })
             edit.replaceOcclusionMask(retained.id, with: CGRect(x: 0.25, y: 0.4, width: 0.2, height: 0.2))
-            edit.removeOcclusionMask(deleted.id)
+            edit.setOcclusionMasks(edit.occlusionMasks.filter { $0.id != deleted.id })
 
             let preview = try await edit.preview()
             #expect(preview.count == 1)

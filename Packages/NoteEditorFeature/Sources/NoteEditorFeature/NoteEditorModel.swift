@@ -432,12 +432,6 @@ public final class NoteEditorModel {
         updateOcclusionMarkup()
     }
 
-    public func removeOcclusionMask(_ id: UUID) {
-        guard let index = occlusionMasks.firstIndex(where: { $0.id == id }) else { return }
-        occlusionMasks.remove(at: index)
-        updateOcclusionMarkup()
-    }
-
     public func setOccludesInactiveMasks(_ occludesInactive: Bool) {
         guard occludesInactiveMasks != occludesInactive else { return }
         occludesInactiveMasks = occludesInactive
