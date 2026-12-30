@@ -63,13 +63,15 @@ public final class AppModel {
     @ObservationIgnored private let reminderCentre: (any NotificationCentre)?
     @ObservationIgnored private var isOpening = false
     private static let profilesKey = "hayakiProfiles"
-    private struct ImportRequest {
+    struct ImportRequest: Identifiable {
+        let id = UUID()
         let profileID: UUID
-        let file: ImportURL
+        fileprivate let file: ImportURL
+        var fileName: String { file.url.lastPathComponent }
     }
 
     /// Keeps a Files provider's resource accessible until its importer has staged a copy.
-    private final class ImportURL {
+    fileprivate final class ImportURL {
         let url: URL
         private let isSecurityScoped: Bool
 
@@ -85,9 +87,18 @@ public final class AppModel {
 
     private var waitingImports: [ImportRequest] = []
 
-    var canRouteWaitingImport: Bool {
+    var canRouteWaitingImport: Bool { hasImportToShow && !isStudying }
+
+    /// Whether a waiting import can go on in a window that no study session covers.
+    var hasImportToShow: Bool {
         collectionIsIdle && packageImport?.step == .idle && textImport?.isPresented == false
             && waitingImports.contains { $0.profileID == activeProfile.id }
+    }
+
+    /// The imports that wait while a study session covers what they would
+    /// show, in the order they go on.
+    var importsWaitingForStudy: [ImportRequest] {
+        isStudying ? waitingImports.filter { $0.profileID == activeProfile.id } : []
     }
     @ObservationIgnored private var failedCollection: (location: CollectionLocation, backupFolder: URL)?
     /// The backups of the profile whose collection could not open, newest first.
@@ -460,14 +471,20 @@ public final class AppModel {
         }
     }
 
-    /// Routes an import file into the profile being opened, or the active profile.
+    /// Routes an import file into the profile being opened, or the active
+    /// profile. It waits while a study session covers what it would show.
     public func openPackage(_ url: URL) async {
-        waitingImports.append(ImportRequest(profileID: switchDestination ?? activeProfile.id, file: ImportURL(url)))
+        let request = ImportRequest(profileID: switchDestination ?? activeProfile.id, file: ImportURL(url))
+        // A file opened again while it waits is still one import.
+        waitingImports.removeAll { $0.profileID == request.profileID && $0.file.url == url }
+        waitingImports.append(request)
         await routeWaitingImport()
     }
 
-    func routeWaitingImport() async {
-        guard canRouteWaitingImport, let packageImport, let textImport,
+    /// - Parameter besideStudy: Whether to go on although a study session is
+    ///   open, for a window that it does not cover.
+    func routeWaitingImport(besideStudy: Bool = false) async {
+        guard besideStudy ? hasImportToShow : canRouteWaitingImport, let packageImport, let textImport,
               let index = waitingImports.firstIndex(where: { $0.profileID == activeProfile.id }) else { return }
         let request = waitingImports.remove(at: index)
         let url = request.file.url

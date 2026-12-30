@@ -10,8 +10,9 @@ Packages/
                       inlineErrorBanner(_:) with InlineErrorBanner, and loadingPlaceholder()
   AppShell/           AppModel (opens the collection at launch), RootView, SectionsView (tabs / sidebar),
                       WelcomeScreen; HayakiCommands (the app's menu commands: AddNoteCommands and
-                      StudyCommands); AddNoteOpener (the Home Screen quick action and App Shortcut open
-                      Add Note through the shared addNote action)
+                      StudyCommands); AddNoteOpener (the Home Screen quick action and App Shortcut ask for
+                      Add Note); OutsideRequests (shows in a window what was asked for from outside the
+                      app: Add Note, a deck's options, an import)
   DecksFeature/       DeckListModel, DeckListScreen, DecksSection
   DeckOptionsFeature/ DeckOptionsModel (edits the core's own deck options messages in place), DeckOptionsScreen
                       (a sheet, opened from a deck's Options menu item)
@@ -24,6 +25,8 @@ Packages/
   NoteEditorFeature/  NoteEditorModel, NoteEditorScreen; addNoteAction(store:), which sets the shared
                       addNote action (and the focusedAddNote value for Command-N) and shows the editor
   StudyFeature/       StudySessionModel, StudyScreen (presented from Decks with studySession(of:store:)),
+                      StudyCover (the session over a window: what the app asks the reviewer to open or say,
+                      since nothing behind the session can show),
                       CardWebView and the card host page Resources/CardHost.html, served with the
                       media folder and the bundled MathJax (WebAssets/) through the
                       hayaki-card:// scheme (CardResources); CardAudioPlayer plays card audio;

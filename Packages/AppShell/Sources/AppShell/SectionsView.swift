@@ -29,6 +29,7 @@ struct SectionsView: View {
     /// of all windows.
     @State private var isStudying = false
     @State private var session = OpenScreen()
+    @State private var cover = StudyCover()
     @Environment(\.scenePhase) private var scenePhase
 
     init(store: CollectionStore, sync: SyncModel, backups: BackupModel, model: AppModel) {
@@ -45,10 +46,15 @@ struct SectionsView: View {
                 DeckListScreen(
                     model: decks,
                     profileID: model.activeProfile.id,
-                    presentation: $model.deckPresentation,
+                    presentation: Binding {
+                        // The reviewer opens the options asked for during a session.
+                        cover.isInPlace && model.deckPresentation?.showsOptions == true ? nil : model.deckPresentation
+                    } set: {
+                        model.deckPresentation = $0
+                    },
                     onStudyingChange: { studying in
                         isStudying = studying
-                        if studying { session.open(in: store.openStudySessions) } else { session.close() }
+                        if studying { session.open(in: store.openStudySessions) }
                     }
                 ) {
                     DeckSyncButton(model: sync)
@@ -118,16 +124,24 @@ struct SectionsView: View {
                 Task { await decks.refresh() }
             }
         }
+        // Whoever waits for the session to close may then present a screen.
+        .onChange(of: cover.isInPlace) { _, isInPlace in
+            guard !isInPlace else { return }
+            cover.notice = nil
+            session.close()
+        }
         // Inside addNoteAction, so the quick action and App Shortcut open the
         // same editor as the + buttons and Command-N.
-        .openingAddNoteRequests(from: AddNoteOpener.shared)
+        .modifier(OutsideRequests(model: model, cover: cover))
         .addNoteAction(store: store)
         .reviewerDestination { route, study in
-            ReviewerDestinationView(route: route, store: store, study: study)
+            ReviewerDestinationView(route: route, store: store, decks: decks, study: study)
         }
         .onChange(of: model.decksRequested, initial: true) { _, request in
             if request != nil { selection = .decks }
         }
+        .modifier(ExtensionIntegration(store: store, profile: model.activeProfile, model: model))
+        .environment(cover)
     }
 }
 

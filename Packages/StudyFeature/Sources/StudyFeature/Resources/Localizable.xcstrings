@@ -5171,6 +5171,20 @@
         "ja": { "stringUnit": { "state": "translated", "value": "開始待ち" } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "等待开始" } }
       }
+    },
+    "Ready to import": {
+      "comment": "Above the card in a study session, under the name of a file, such as \"Spanish.apkg\", or the names of several, opened from another app. Their import waits until the session closes.",
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "インポート待ち" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "可以导入" } }
+      }
+    },
+    "Import Now": {
+      "comment": "Button beside the message that a file is ready to import. Closes the study session, after which the import goes on.",
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "インポート" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "立即导入" } }
+      }
     }
   },
   "version" : "1.0"

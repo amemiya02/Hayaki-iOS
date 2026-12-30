@@ -37,10 +37,18 @@ enum UITestLaunch {
 
     /// `HAYAKI_UI_TEST_QUICK_ACTION` stands in for launching from a Home
     /// Screen quick action of that type, which a UI test cannot reliably
-    /// trigger from SpringBoard.
+    /// trigger from SpringBoard. With `HAYAKI_UI_TEST_QUICK_ACTION_IN_STUDY`
+    /// the quick action comes as soon as a study session opens.
     @MainActor
-    static func openQuickActionIfAsked() {
-        if let type = ProcessInfo.processInfo.environment["HAYAKI_UI_TEST_QUICK_ACTION"] {
+    static func openQuickActionIfAsked(in model: AppModel) {
+        let environment = ProcessInfo.processInfo.environment
+        guard let type = environment["HAYAKI_UI_TEST_QUICK_ACTION"] else { return }
+        guard environment["HAYAKI_UI_TEST_QUICK_ACTION_IN_STUDY"] != nil else {
+            AddNoteOpener.shared.open(quickActionType: type)
+            return
+        }
+        Task {
+            for await studying in Observations({ model.isStudying }) where studying { break }
             AddNoteOpener.shared.open(quickActionType: type)
         }
     }

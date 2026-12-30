@@ -1,4 +1,4 @@
-import AppShell
+@testable import AppShell
 import CollectionStore
 import CollectionTesting
 import Foundation
@@ -81,6 +81,37 @@ struct OpeningPackagesTests {
             return
         }
         try await app.store?.close()
+    }
+
+    @Test("A file opened during a study session waits, and imports once the session closes", arguments: [
+        FixturePackage.basicDeck.url, FixturePackage.collection.url,
+    ])
+    func openedWhileStudying(file: URL) async throws {
+        let folder = try TemporaryFolder()
+        let location = CollectionLocation(folder: folder.url.appendingPathComponent("Collection"))
+        let backups = folder.url.appendingPathComponent("Backups")
+        let app = AppModel(location: { location }, backupFolder: { backups }, language: "en")
+        await app.open()
+        let store = try #require(app.store)
+        let packageImport = try #require(app.packageImport)
+        let session = OpenScreen()
+        session.open(in: store.openStudySessions)
+
+        await app.openPackage(file)
+        #expect(packageImport.step == .idle)
+        #expect(app.importsWaitingForStudy.map(\.fileName) == [file.lastPathComponent])
+
+        session.close()
+        #expect(app.importsWaitingForStudy.isEmpty)
+        #expect(app.canRouteWaitingImport)
+        await app.routeWaitingImport()
+        switch packageImport.step {
+        case .choosingMergeOptions(let package), .confirmingReplace(let package):
+            #expect(package.name == file.lastPathComponent)
+        default:
+            Issue.record("expected the import to go on, got \(packageImport.step)")
+        }
+        try await store.close()
     }
 }
 

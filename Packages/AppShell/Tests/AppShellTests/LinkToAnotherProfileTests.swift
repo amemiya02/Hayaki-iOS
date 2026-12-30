@@ -236,23 +236,38 @@ private final class PendingReminders: NotificationCentre {
     }
 }
 
-/// A screen in a window that is never put on the display.
+/// A screen in a window outside every display: a sheet needs one that is open.
 @MainActor
-private final class HostedScreen {
+final class HostedScreen {
     private let window: NSWindow
 
     init(_ screen: some View) {
         _ = NSApplication.shared
         window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 400, height: 800), styleMask: .borderless, backing: .buffered, defer: true
+            contentRect: NSRect(x: -9000, y: -9000, width: 400, height: 800), styleMask: .borderless, backing: .buffered, defer: false
         )
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: screen)
         window.contentView?.layoutSubtreeIfNeeded()
+        window.orderBack(nil)
+    }
+
+    /// The sheet or alert over the screen.
+    var sheet: NSWindow? { window.attachedSheet }
+
+    /// Closes the sheet with its keyboard shortcut, or with a `depth` of 2 the
+    /// one over it. Returns whether it has one.
+    func pressEscapeInSheet(depth: Int = 1) -> Bool {
+        guard let sheet = depth == 2 ? sheet?.attachedSheet : sheet, let escape = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: sheet.windowNumber,
+            context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53
+        ) else { return false }
+        return sheet.performKeyEquivalent(with: escape)
     }
 
     func close() {
         window.contentView = nil
+        window.close()
     }
 }
 

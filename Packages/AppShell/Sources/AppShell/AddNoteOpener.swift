@@ -1,6 +1,4 @@
 import Observation
-import StudyFeature
-import SwiftUI
 
 /// Notices when the learner asks to add a note from outside the app (the
 /// Home Screen quick action, or the App Shortcut from Spotlight and Siri), so
@@ -38,27 +36,5 @@ public final class AddNoteOpener {
     public func takeRequest() -> Bool {
         defer { isRequested = false }
         return isRequested
-    }
-}
-
-extension View {
-    /// Opens the note editor through the environment's `addNote` action when
-    /// `opener` has a request. Apply it inside `addNoteAction(store:)`, so the
-    /// action is in the environment.
-    func openingAddNoteRequests(from opener: AddNoteOpener) -> some View {
-        modifier(AddNoteRequestHandler(opener: opener))
-    }
-}
-
-private struct AddNoteRequestHandler: ViewModifier {
-    let opener: AddNoteOpener
-    @Environment(\.addNote) private var addNote
-
-    func body(content: Content) -> some View {
-        content
-            .onChange(of: opener.isRequested, initial: true) { _, requested in
-                guard requested, let addNote, opener.takeRequest() else { return }
-                addNote()
-            }
     }
 }

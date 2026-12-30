@@ -11,6 +11,7 @@ import SwiftUI
 struct ReviewerDestinationView: View {
     let route: ReviewerDestination
     let store: CollectionStore
+    let decks: DeckListModel
     let study: @MainActor (StudyDeck) -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -29,7 +30,11 @@ struct ReviewerDestinationView: View {
                 StatisticsScreen(store: store)
             }
         case .deckOptions(let deckID):
-            DeckOptionsScreen(store: store, deckID: deckID)
+            if isFiltered(deckID, in: decks.decks) {
+                FilteredDeckScreen(store: store, deckID: deckID)
+            } else {
+                DeckOptionsScreen(store: store, deckID: deckID)
+            }
         case .customStudy(let deckID):
             CustomStudyScreen(store: store, deckID: deckID, onStart: study)
         case .cardInfo(let cardID):
@@ -42,6 +47,10 @@ struct ReviewerDestinationView: View {
         case .addNote(let homeDeckID):
             NoteEditorScreen(store: store, homeDeckID: homeDeckID)
         }
+    }
+
+    private func isFiltered(_ deckID: Int64, in decks: [DeckNode]) -> Bool {
+        decks.contains { ($0.id == deckID && $0.isFiltered) || isFiltered(deckID, in: $0.children) }
     }
 
     private func closable<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {

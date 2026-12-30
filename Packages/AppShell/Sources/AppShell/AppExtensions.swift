@@ -5,6 +5,7 @@ import ExtensionBridge
 import Foundation
 import NoteEditorFeature
 import Observation
+import StudyFeature
 import SwiftUI
 import WidgetKit
 
@@ -197,7 +198,11 @@ final class AppExtensions {
 
     /// Quick Add uses the same validation and collection operation as Add Note.
     /// If the destination changed or needs confirmation, hand the text to the editor.
-    func consumeNotes(profileID: UUID, store: CollectionStore, sceneID: UUID) async {
+    /// - Parameter isCovered: Whether a study session covers the window, whose
+    ///   editor would not show. What needs it stays for later, or another window.
+    func consumeNotes(
+        profileID: UUID, store: CollectionStore, sceneID: UUID, isCovered: () -> Bool = { false }
+    ) async {
         guard !isConsuming, editorDraft == nil, store.allowsNewProfileWork else { return }
         guard let pending = try? bridge.pendingNotes(for: profileID), !pending.isEmpty else { return }
         isConsuming = true
@@ -233,6 +238,7 @@ final class AppExtensions {
                     continue
                 }
             }
+            guard !isCovered() else { continue }
             editorDraft = EditorDraft(
                 draft: draft, editor: editor, destinationChanged: destinationChanged, sceneID: sceneID
             )
@@ -255,6 +261,7 @@ struct ExtensionIntegration: ViewModifier {
     let store: CollectionStore
     let profile: CollectionProfile
     let model: AppModel
+    @Environment(StudyCover.self) private var cover: StudyCover?
     @Environment(\.scenePhase) private var scenePhase
     @State private var sceneID = UUID()
 
@@ -282,6 +289,9 @@ struct ExtensionIntegration: ViewModifier {
                     guard !model.isStudying else { return }
                     await model.appExtensions?.publish(store: store, profile: profile, isCurrent: isCurrent)
                 }
+            }
+            .onChange(of: isCovered) { _, covered in
+                if !covered && scenePhase == .active { Task { await consume() } }
             }
             .onChange(of: store.isEditing) { _, editing in
                 if !editing && scenePhase == .active { Task { await consume() } }
@@ -327,8 +337,16 @@ struct ExtensionIntegration: ViewModifier {
 
     private func isCurrent() -> Bool { model.activeProfile == profile && model.store === store }
 
+    private var isCovered: Bool { cover?.isInPlace == true }
+
     private func consume() async {
-        guard isCurrent(), model.canHandleExtensionWork, model.waitingDeckLink == nil else { return }
-        await model.appExtensions?.consumeNotes(profileID: profile.id, store: store, sceneID: sceneID)
+        // Another window that is at it may leave a note which only this one can show.
+        while model.appExtensions?.isConsuming == true, !Task.isCancelled {
+            for await busy in Observations({ model.appExtensions?.isConsuming == true }) where !busy { break }
+        }
+        guard !Task.isCancelled, isCurrent(), model.canHandleExtensionWork, model.waitingDeckLink == nil else { return }
+        await model.appExtensions?.consumeNotes(
+            profileID: profile.id, store: store, sceneID: sceneID, isCovered: { isCovered }
+        )
     }
 }

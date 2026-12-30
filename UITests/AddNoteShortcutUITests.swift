@@ -28,6 +28,21 @@ final class AddNoteShortcutUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Decks"].waitForExistence(timeout: 10))
     }
 
+    /// The editor opens over the study session, which is still there after it.
+    func testAddNoteQuickActionOpensTheNoteEditorOverAStudySession() throws {
+        app.launchEnvironment["HAYAKI_UI_TEST_QUICK_ACTION_IN_STUDY"] = "1"
+        app.launch()
+        let deck = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Geography")).firstMatch
+        XCTAssertTrue(deck.waitForExistence(timeout: 60))
+        deck.tap()
+
+        let editor = app.navigationBars["Add Note"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 60))
+        editor.buttons["Close"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["show-answer"].waitForExistence(timeout: 10))
+    }
+
     /// Add needs a first field; the banner after it takes the note back.
     func testAddingANoteOffersUndoWhichGivesTheTextBack() throws {
         app.launch()

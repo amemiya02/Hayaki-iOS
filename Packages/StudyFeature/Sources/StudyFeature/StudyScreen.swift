@@ -26,18 +26,35 @@ extension View {
     /// Presents a full-screen study session over `deck` while it is set,
     /// and sets it back to nil when the learner closes the session.
     public func studySession(of deck: Binding<StudyDeck?>, store: CollectionStore) -> some View {
-        onChange(of: deck.wrappedValue) { _, deck in
-            if deck != nil { FirstCardSignpost.begin() }
-        }
-        #if os(iOS)
-        .fullScreenCover(item: deck) { deck in
-            StudyScreen(store: store, deck: deck)
-        }
-        #else
-        .sheet(item: deck) { deck in
-            StudyScreen(store: store, deck: deck)
-        }
-        #endif
+        modifier(StudySessionPresentation(deck: deck, store: store))
+    }
+}
+
+private struct StudySessionPresentation: ViewModifier {
+    @Binding var deck: StudyDeck?
+    let store: CollectionStore
+    @Environment(StudyCover.self) private var cover: StudyCover?
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: deck) { _, deck in
+                cover?.isPresented = deck != nil
+                if deck != nil { FirstCardSignpost.begin() }
+            }
+            #if os(iOS)
+            .fullScreenCover(item: $deck, onDismiss: didDismiss) { deck in
+                StudyScreen(store: store, deck: deck)
+            }
+            #else
+            .sheet(item: $deck, onDismiss: didDismiss) { deck in
+                StudyScreen(store: store, deck: deck)
+            }
+            #endif
+    }
+
+    private func didDismiss() {
+        // Another session may already take the place of the one dismissed.
+        if deck == nil { cover?.sessionClosed() }
     }
 }
 
@@ -75,6 +92,9 @@ public struct StudyScreen: View {
     @State private var barMessage: StudyBarMessage?
     @State private var templateFullscreen: TemplateFullscreen = .standard
     @State private var templateMenu: TemplateMenu?
+    /// This screen's entry in `cover`.
+    @State private var screenID = UUID()
+    @Environment(StudyCover.self) private var cover: StudyCover?
     @Environment(\.reviewerDestination) private var destinations
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.studyNoteEditor) private var noteEditor
@@ -118,6 +138,14 @@ public struct StudyScreen: View {
                         .padding(.top, 8)
                         .padding(.horizontal, 60)
                 }
+                if let notice = cover?.notice {
+                    StudyCoverNotice(notice: notice, importNow: { dismiss() }, dismiss: { cover?.notice = nil })
+                        // Clear of Leave Full Screen.
+                        .padding(.leading, showsNavigationBar ? 16 : 60)
+                        .padding(.trailing, 16)
+                        .padding(.vertical, 8)
+                        .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                }
                 content
                 // A card's template can hide the navigation bar but keep the
                 // reviewer's actions, which then sit below the card.
@@ -125,6 +153,7 @@ public struct StudyScreen: View {
                     reviewerActions
                 }
             }
+            .animation(reduceMotion ? .easeInOut(duration: 0.15) : .snappy(duration: 0.18), value: cover?.notice)
             .overlay(alignment: .top) { progressLine }
             .hayakiBackground(.plain)
             .navigationTitle(title)
@@ -136,6 +165,15 @@ public struct StudyScreen: View {
         }
         .task(id: ObjectIdentifier(model)) { await model.run() }
         .task(id: autoAdvanceTask) { await runAutoAdvance() }
+        .onAppear { cover?.screenAppeared(screenID) }
+        .onDisappear { cover?.screenDisappeared(screenID) }
+        .onChange(of: acceptsInput, initial: true) { cover?.reviewerIsFree = acceptsInput }
+        .onChange(of: cover?.destination) {
+            if let destination = cover?.takeDestination() { route = destination }
+        }
+        .onChange(of: cover?.notice, initial: true) {
+            if let notice = cover?.notice { AccessibilityNotification.Announcement(notice.announcement).post() }
+        }
         .task(id: barMessage?.id) { await retireBarMessage() }
         .onChange(of: model.lastAnswer) {
             // Undo would no longer revert the rating the chip names.

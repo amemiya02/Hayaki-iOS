@@ -36,7 +36,7 @@ public struct RootView: View {
         // notification delegate is in place by then.
         ReminderOpener.shared.install()
         #if DEBUG
-        UITestLaunch.openQuickActionIfAsked()
+        UITestLaunch.openQuickActionIfAsked(in: launchModel)
         #endif
     }
 
@@ -195,14 +195,6 @@ public struct RootView: View {
         } message: {
             Text(verbatim: model.packageLinkError ?? "")
         }
-        .alert(
-            Text("Could Not Open Deck", bundle: .module),
-            isPresented: Binding(get: { model.deckLinkError != nil }, set: { if !$0 { model.deckLinkError = nil } })
-        ) {
-            Button { model.deckLinkError = nil } label: { Text("OK", bundle: .module) }
-        } message: {
-            Text(verbatim: model.deckLinkError ?? "")
-        }
     }
 
     private func askToOpen(_ link: DeckLink) {
@@ -307,7 +299,6 @@ private struct ReadyView: View {
         .keepingDailyReminderCurrent(
             store: store, profileID: model.activeProfile.id, isStudying: { model.isStudying }
         )
-        .modifier(ExtensionIntegration(store: store, profile: model.activeProfile, model: model))
         .packageImport(packageImport)
         .textImport(textImport)
         .onChange(of: packageImport.step) { _, step in
