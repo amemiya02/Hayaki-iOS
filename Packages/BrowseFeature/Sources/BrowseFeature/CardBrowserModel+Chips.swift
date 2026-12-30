@@ -27,6 +27,19 @@ extension CardBrowserModel {
         await search()
     }
 
+    /// Whether one of the chips limits the search whose results are shown.
+    var searchedWithChips: Bool {
+        BrowseChip.allCases.contains { SearchTerms.isActive($0, in: searchedText) }
+    }
+
+    /// Turns every chip off, keeping the rest of the search, and searches.
+    func clearChips() async {
+        searchText = BrowseChip.allCases.reduce(searchText) { search, chip in
+            SearchTerms.isActive(chip, in: search) ? SearchTerms.toggling(chip, in: search) : search
+        }
+        await search()
+    }
+
     /// Puts a search that the learner did not type in the search field, in a
     /// form whose curly quotes `submitSearch()` does not take for typed ones.
     func showWrittenSearch(_ search: String) {

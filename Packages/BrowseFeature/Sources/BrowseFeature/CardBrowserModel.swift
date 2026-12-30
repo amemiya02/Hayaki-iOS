@@ -80,7 +80,12 @@ public final class CardBrowserModel {
 
     /// The search that found `rowIDs`, which may differ from `searchText`
     /// while the learner edits it.
-    public private(set) var searchedText = ""
+    public private(set) var searchedText = "" {
+        didSet { searchedDeck = SearchTerms.deck(in: searchedText) }
+    }
+
+    /// The deck that search was limited to, if any.
+    public private(set) var searchedDeck: String?
 
     /// The ids of the cards or notes matching the last search, in sort order.
     public private(set) var rowIDs: [Int64] = []
@@ -96,6 +101,8 @@ public final class CardBrowserModel {
     /// The decks and tags the quick filters and the Move action offer. Empty
     /// until `loadChoices()`.
     public internal(set) var choices = BrowserChoices()
+    /// What the rows call each deck of `choices`, by its full name.
+    var deckNames: [String: String] = [:]
 
     /// The last bulk action, which `undoLastAction()` can undo; nil once it
     /// is undone or can no longer be.

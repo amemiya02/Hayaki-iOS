@@ -1,18 +1,20 @@
 import HayakiAppearance
 import SwiftUI
 
-/// Under the search field: Cards | Notes, then one-tap filters that write
-/// their Anki search terms into the field, then Deck ▾ and Sort ▾. The row
-/// scrolls sideways, so at large text sizes every chip stays reachable.
+/// Under the search field: Cards | Notes and Deck ▾, then one-tap filters that
+/// write their Anki search terms into the field. The row scrolls sideways, so
+/// at large text sizes every chip stays reachable. Below it, always in sight,
+/// how many rows were found and the order they are in.
 struct BrowseChipBar: View {
     let model: CardBrowserModel
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     modeToggle
+                    deckMenu
                     ForEach(BrowseChip.allCases, id: \.self) { chip in
                         BrowseFilterChip(isSelected: model.isActive(chip)) {
                             Task { await model.toggle(chip) }
@@ -23,36 +25,50 @@ struct BrowseChipBar: View {
                             ? Text("Removes \(chip.term) from the search", bundle: .module)
                             : Text("Adds \(chip.term) to the search", bundle: .module))
                     }
-                    deckMenu
-                    sortMenu
                 }
                 .padding(.horizontal, 16)
             }
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
-            if model.state == .loaded {
-                resultCount
-                    .font(.footnote)
-                    .foregroundStyle(SemanticColor.secondaryInk)
-                    .monospacedDigit()
-                    .padding(.horizontal, 20)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    // Without it the order is cut at half the width, though there is room.
+                    resultCount.layoutPriority(1)
+                    Spacer(minLength: 0)
+                    sortMenu
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    resultCount
+                    sortMenu
+                }
             }
+            .font(.footnote)
+            .foregroundStyle(SemanticColor.secondaryInk)
+            .padding(.horizontal, 20)
         }
-        .padding(.vertical, 4)
+        .padding(.top, 4)
     }
 
-    private var resultCount: Text {
-        switch model.mode {
-        case .cards: Text("\(model.rowIDs.count) Cards", bundle: .module)
-        case .notes: Text("\(model.rowIDs.count) Notes", bundle: .module)
+    /// Hidden while the rows are read, with its place kept, so that the list
+    /// does not jump.
+    private var resultCount: some View {
+        Group {
+            switch model.mode {
+            case .cards: Text("\(model.rowIDs.count) Cards", bundle: .module)
+            case .notes: Text("\(model.rowIDs.count) Notes", bundle: .module)
+            }
         }
+        .monospacedDigit()
+        .lineLimit(1)
+        .opacity(model.state == .loaded ? 1 : 0)
+        .accessibilityHidden(model.state != .loaded)
     }
 
     @ViewBuilder
     private var modeToggle: some View {
         if dynamicTypeSize.isAccessibilitySize {
             // A segmented control keeps its small text, so here the choice is
-            // a menu chip, like Deck and Sort.
+            // a menu chip, like Deck.
             Menu {
                 modePicker.pickerStyle(.inline)
             } label: {
@@ -110,7 +126,7 @@ struct BrowseChipBar: View {
         } label: {
             BrowseChipLabel(isSelected: chosen != nil, showsMenuIndicator: true) {
                 if let chosen {
-                    Text(verbatim: chosen)
+                    Text(verbatim: model.deckNames[chosen] ?? chosen)
                 } else {
                     Text("Deck", bundle: .module)
                 }
@@ -122,24 +138,27 @@ struct BrowseChipBar: View {
         .accessibilityAddTraits(chosen != nil ? .isSelected : [])
     }
 
+    /// The column the rows are sorted by, and an arrow for the direction.
     private var sortMenu: some View {
-        Menu {
+        let column = model.sortColumns.first { $0.id == model.sort.column }?.label ?? ""
+        return Menu {
             SortMenuContent(model: model)
         } label: {
-            BrowseChipLabel(isSelected: false, showsMenuIndicator: true) {
-                Text("Sort", bundle: .module)
+            HStack(spacing: 4) {
+                Text(verbatim: column).lineLimit(1)
+                Image(systemName: model.sort.reverse ? "arrow.down" : "arrow.up").imageScale(.small)
             }
+            .fontWeight(.semibold)
+            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .opacity(model.sortColumns.isEmpty ? 0 : 1)
         .disabled(model.sortColumns.isEmpty)
-        .accessibilityValue(sortValue)
-    }
-
-    private var sortValue: Text {
-        let column = model.sortColumns.first { $0.id == model.sort.column }?.label ?? ""
-        return model.sort.reverse
+        .accessibilityLabel(Text("Sort", bundle: .module))
+        .accessibilityValue(model.sort.reverse
             ? Text("\(column), Descending", bundle: .module)
-            : Text("\(column), Ascending", bundle: .module)
+            : Text("\(column), Ascending", bundle: .module))
     }
 }
 

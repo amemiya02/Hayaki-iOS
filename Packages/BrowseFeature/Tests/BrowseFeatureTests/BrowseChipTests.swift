@@ -443,4 +443,65 @@ struct BrowseChipSearchTests {
             #expect(await model.shownFronts() == ["perro"])
         }
     }
+
+    @Test("After a search that finds nothing, Clear Filters takes out the chips' terms and Search All Decks the deck, and no more",
+          arguments: [CardBrowserModel.Mode.cards, .notes])
+    func waysOutOfAnEmptyList(mode: CardBrowserModel.Mode) async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            let french = try await store.addDeck(named: "French")
+            try await store.addBasicCard(front: "perro", back: "dog", inDeck: spanish)
+            try await store.addBasicCard(front: "chien", back: "dog", inDeck: french)
+            let model = CardBrowserModel(store: store)
+            await model.search()
+            await model.setMode(mode)
+            #expect(!model.searchedWithChips)
+            #expect(model.searchedDeck == nil)
+
+            model.searchText = "is:due (perro or gato) -flag:1 deck:French and is:suspended"
+            await model.search()
+            #expect(model.rowIDs.isEmpty)
+            #expect(model.searchedWithChips)
+            #expect(model.searchedDeck == "French")
+
+            // What is offered goes with the results, not with a search being typed.
+            let typed = model.searchText
+            model.searchText = "perro"
+            #expect(model.searchedWithChips)
+            #expect(model.searchedDeck == "French")
+            model.searchText = typed
+
+            await model.clearChips()
+            #expect(model.searchText == "(perro or gato) -flag:1 deck:French")
+            #expect(model.searchedText == model.searchText)
+            #expect(!model.searchedWithChips)
+            #expect(model.rowIDs.isEmpty)
+
+            await model.chooseDeck(nil)
+            #expect(model.searchText == "(perro or gato) -flag:1")
+            #expect(model.searchedDeck == nil)
+            #expect(model.rowIDs.count == 1)
+        }
+    }
+
+    @Test("Search All Decks keeps the chips, and Clear Filters a search without chips")
+    func waysOutKeepTheRest() async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            try await store.addDeck(named: "French")
+            try await store.addBasicCard(front: "perro", back: "dog", inDeck: spanish)
+            let model = CardBrowserModel(store: store)
+            await model.toggle(.new)
+            await model.chooseDeck("French")
+            #expect(model.rowIDs.isEmpty)
+
+            await model.chooseDeck(nil)
+            #expect(model.searchText == "is:new")
+            #expect(model.rowIDs.count == 1)
+
+            model.searchText = "  zzz  or (is:new)"
+            await model.clearChips()
+            #expect(model.searchText == "  zzz  or (is:new)")
+        }
+    }
 }

@@ -101,6 +101,7 @@ extension CardBrowserModel {
                 noteTypes: noteTypes.entries.map(\.name),
                 moveDestinations: normalDecks.entries.map { DeckChoice(id: $0.id, name: $0.name) }
             )
+            deckNames = BrowserChoices.shortNames(of: choices.decks)
             hasLoadedChoices = true
         } catch {
             // The menus stay as they were; the next change loads them again.

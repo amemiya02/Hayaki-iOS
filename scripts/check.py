@@ -79,9 +79,6 @@ ALLOWED = {
     },
     "bundle": {},
     "plural": {
-        "BrowseFeature: %lld Cards": 1,
-        "BrowseFeature: %lld Notes": 1,
-        "BrowseFeature: Move %lld Notes": 1,
         "DeckOptionsFeature: Preset %u of %u · %u reviews": 1,
         "DeckOptionsFeature: Processing %u reviews": 1,
         "DeckOptionsFeature: The %lld decks using it will use the Default preset instead. Takes effect when you save.": 1,

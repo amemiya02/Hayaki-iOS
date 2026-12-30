@@ -501,6 +501,38 @@ public struct BrowseScreen: View {
                         Text("Notes you add or import appear here.", bundle: .module)
                     }
                 }
+            } else if model.searchedWithChips || model.searchedDeck != nil {
+                // The spelling is not to blame: name the way out.
+                ContentUnavailableView {
+                    Label {
+                        if model.mode == .cards {
+                            Text("No Cards Match This Search", bundle: .module)
+                        } else {
+                            Text("No Notes Match This Search", bundle: .module)
+                        }
+                    } icon: {
+                        Image(systemName: "magnifyingglass")
+                    }
+                } description: {
+                    Text(verbatim: model.searchedText)
+                } actions: {
+                    if model.searchedWithChips {
+                        Button {
+                            Task { await model.clearChips() }
+                        } label: {
+                            Text("Clear Filters", bundle: .module)
+                        }
+                    }
+                    if model.searchedDeck != nil {
+                        Button {
+                            Task { await model.chooseDeck(nil) }
+                        } label: {
+                            Text("Search All Decks", bundle: .module)
+                        }
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
             } else {
                 ContentUnavailableView.search(text: model.searchedText)
             }
@@ -655,7 +687,8 @@ private struct CardRowView: View {
         let row = model.row(for: cardID)
         CardRowContent(
             row: row, columns: model.visibleColumns, truncates: truncates, flagLabel: flagLabel(row),
-            showsTemplate: model.mode == .cards && model.showsTemplateNames, cardsMode: model.mode == .cards
+            showsTemplate: model.mode == .cards && model.showsTemplateNames, cardsMode: model.mode == .cards,
+            searchedDeck: model.searchedDeck, deckNames: model.deckNames
         )
             .redacted(reason: row == nil ? .placeholder : [])
             .task(id: RowVersion(cardID: cardID, generation: model.generation)) {
@@ -676,11 +709,12 @@ private struct CardRowView: View {
 }
 
 /// A row of at least 64 points: a Flag stripe at the leading edge, the sort
-/// field, then "answer · Deck" (and the Card Template where the list mixes
-/// templates), and at the trailing edge when the card is due, colored by its
-/// queue. Other columns the learner chose follow as a line of details. At the
-/// accessibility text sizes the sort field takes up to three lines, and the
-/// due label has a line of its own below the rest.
+/// field on up to two lines, then "answer · Deck" (and the Card Template where
+/// the list mixes templates), and at the trailing edge when the card is due,
+/// colored by its queue. Other columns the learner chose follow as a line of
+/// details. At the accessibility text sizes the sort field takes up to three
+/// lines, and the Deck and the due label have lines of their own below the
+/// answer.
 struct CardRowContent: View {
     let row: CardRow?
     let columns: [BrowserColumn]
@@ -688,6 +722,8 @@ struct CardRowContent: View {
     let flagLabel: Text?
     var showsTemplate = false
     var cardsMode = true
+    var searchedDeck: String?
+    var deckNames: [String: String] = [:]
     @AppStorage(AppearanceSettings.browseMediaFilenamesKey) private var showsMediaFilenames = false
     @AppStorage(AppearanceSettings.browseTextScaleKey) private var textScale = 1.0
     @ScaledMetric(relativeTo: .body) private var primarySize = 17.0
@@ -698,19 +734,22 @@ struct CardRowContent: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        let summary = row?.summary(
+            showsMediaFilenames: showsMediaFilenames, showsTemplate: showsTemplate,
+            searchedDeck: searchedDeck, deckNames: deckNames
+        ) ?? .placeholder
         HStack(spacing: 8) {
             flagStripe
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: primaryText)
+                Text(verbatim: summary.front)
                     .font(.system(size: primarySize * textScale))
                     .foregroundStyle(row?.isDimmed == true ? SemanticColor.secondaryInk : Color.primary)
-                    .lineLimit(truncates ? (isLargeText ? 3 : 1) : nil)
-                if let secondaryText {
-                    Text(verbatim: secondaryText)
-                        .font(.system(size: secondarySize * textScale))
-                        .foregroundStyle(SemanticColor.secondaryInk)
-                        .lineLimit(truncates ? 1 : nil)
-                }
+                    .lineLimit(truncates ? (isLargeText ? 3 : 2) : nil)
+                    .accessibilityLabel(Text(verbatim: summary.spoken))
+                secondLine(summary)
+                    .font(.system(size: secondarySize * textScale))
+                    .lineLimit(truncates ? 1 : nil)
+                    .accessibilityHidden(true)
                 if !details.isEmpty {
                     Text(verbatim: details.joined(separator: "  ·  "))
                         .font(.system(size: detailSize * textScale))
@@ -778,21 +817,22 @@ struct CardRowContent: View {
         }
     }
 
-    private var primaryText: String {
-        // Placeholder text while the row loads, redacted by the caller.
-        guard let row else { return "Loading card" }
-        let text = row.displayText(for: CardRow.sortFieldColumn, showsMediaFilenames: showsMediaFilenames)
-        return text.isEmpty ? (row.question.isEmpty ? "–" : row.question) : text
-    }
-
-    /// "answer preview · Deck", and the Card Template where the list shows
-    /// cards of several templates.
-    private var secondaryText: String? {
-        guard let row else { return "Answer preview · Deck" }
-        var parts = [row.answerPreview(showsMediaFilenames: showsMediaFilenames), row.deck]
-        if showsTemplate { parts.append(row.template) }
-        let shown = parts.filter { !$0.isEmpty }
-        return shown.isEmpty ? nil : shown.joined(separator: " · ")
+    /// The answer and where the card is, on one line. Where they may take more
+    /// room (large text, or rows that are not truncated) and do not fit, the
+    /// Deck starts a line of its own.
+    @ViewBuilder
+    private func secondLine(_ summary: CardRow.Summary) -> some View {
+        if isLargeText || !truncates, !summary.answer.isEmpty, !summary.place.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                SummaryLine(answer: summary.answer, place: summary.place)
+                VStack(alignment: .leading, spacing: 2) {
+                    SummaryLine(answer: summary.answer)
+                    SummaryLine(place: summary.place)
+                }
+            }
+        } else if !summary.answer.isEmpty || !summary.place.isEmpty {
+            SummaryLine(answer: summary.answer, place: summary.place)
+        }
     }
 
     private var details: [String] {
@@ -801,6 +841,79 @@ struct CardRowContent: View {
             let value = row.displayText(for: column.id, showsMediaFilenames: showsMediaFilenames, locale: locale)
             return value.isEmpty ? nil : "\(column.label): \(value)"
         }
+    }
+}
+
+extension CardRow.Summary {
+    /// Placeholder text while the row loads, redacted by the row.
+    static let placeholder = Self(front: "Loading card", answer: "Answer preview", place: ["Deck"], spoken: "")
+}
+
+/// "answer · Deck · Card Template" on one line, without the parts that are
+/// missing.
+private struct SummaryLine: View {
+    var answer = ""
+    var place: [String] = []
+
+    var body: some View {
+        SharedLine {
+            if !answer.isEmpty {
+                Text(verbatim: answer).foregroundStyle(SemanticColor.secondaryInk)
+            }
+            ForEach(place.indices, id: \.self) { index in
+                Text(verbatim: index == 0 && answer.isEmpty ? place[index] : " · \(place[index])")
+                    .foregroundStyle(SemanticColor.tertiaryInk)
+            }
+        }
+    }
+}
+
+/// Texts side by side. Where they do not all fit, each after the first, from
+/// the last on, keeps up to 45 percent of the room left, or more if the first
+/// is short. So a long answer leaves the Deck in sight, and a long Deck the
+/// Card Template.
+struct SharedLine: Layout {
+    static func widths(_ ideal: [CGFloat], in line: CGFloat) -> [CGFloat] {
+        // Sums of widths are not exact, and a hair too little cuts a text.
+        guard ideal.reduce(0, +) > line + 0.1 else { return ideal }
+        var widths = ideal
+        var room = line
+        for index in ideal.indices.reversed() {
+            widths[index] = min(ideal[index], index == 0 ? room : room * 0.45)
+            room -= widths[index]
+        }
+        for index in ideal.indices {
+            let more = min(ideal[index] - widths[index], room)
+            widths[index] += more
+            room -= more
+        }
+        return widths
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let lines = dimensions(proposal.width, subviews)
+        let ascent = lines.map { $0[.firstTextBaseline] }.max() ?? 0
+        let descent = lines.map { $0.height - $0[.firstTextBaseline] }.max() ?? 0
+        return CGSize(width: lines.reduce(0) { $0 + $1.width }, height: ascent + descent)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let lines = dimensions(bounds.width, subviews)
+        let ascent = lines.map { $0[.firstTextBaseline] }.max() ?? 0
+        var x = bounds.minX
+        for (subview, line) in zip(subviews, lines) {
+            subview.place(
+                at: CGPoint(x: x, y: bounds.minY + ascent - line[.firstTextBaseline]),
+                proposal: ProposedViewSize(width: line.width, height: nil)
+            )
+            x += line.width
+        }
+    }
+
+    private func dimensions(_ width: CGFloat?, _ subviews: Subviews) -> [ViewDimensions] {
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified).width }
+        let widths = width.map { Self.widths(ideal, in: $0) } ?? ideal
+        return zip(subviews, widths).map { $0.dimensions(in: ProposedViewSize(width: $1, height: nil)) }
     }
 }
 

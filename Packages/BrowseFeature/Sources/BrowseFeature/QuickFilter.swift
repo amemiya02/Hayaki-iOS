@@ -80,6 +80,22 @@ public struct BrowserChoices: Equatable, Sendable {
         self.noteTypes = noteTypes
         self.moveDestinations = moveDestinations
     }
+
+    /// Each deck's last name, by its full name, after as many of the decks
+    /// above it as tell it from the others: "Verbs", but "Spanish › Verbs"
+    /// if there is also a French one.
+    static func shortNames(of decks: [String]) -> [String: String] {
+        let paths = decks.map { $0.components(separatedBy: "::") }
+        var uses: [ArraySlice<String>: Int] = [:]
+        for path in paths {
+            for start in path.indices { uses[path[start...], default: 0] += 1 }
+        }
+        let names = paths.map { path in
+            let start = path.indices.last { uses[path[$0...]] == 1 } ?? path.startIndex
+            return path[start...].joined(separator: " › ")
+        }
+        return Dictionary(zip(decks, names)) { first, _ in first }
+    }
 }
 
 /// A deck the learner can pick, by id and full name.

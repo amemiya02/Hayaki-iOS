@@ -1,4 +1,4 @@
-import BrowseFeature
+@testable import BrowseFeature
 import CollectionStore
 import CollectionTesting
 import Foundation
@@ -108,5 +108,118 @@ struct BrowseRowTests {
             #expect(shown.wholeMatch(of: /\d{4}-\d{2}-\d{2}.*/) == nil)
             #expect(shown.contains(String(Calendar.current.component(.year, from: .now))))
         }
+    }
+
+    @Test("The two lines name the Deck by its last name, unless the list is of that very Deck, and VoiceOver by its full name")
+    func deckInTheSummary() async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            let verbs = try await store.addDeck(named: "Spanish::Verbs")
+            let perro = try await store.addBasicCard(front: "perro", back: "dog", inDeck: spanish)
+            let ser = try await store.addBasicCard(front: "ser", back: "to be", inDeck: verbs)
+            let model = CardBrowserModel(store: store)
+            await model.search()
+            await model.loadChoices()
+
+            #expect(try await model.summary(of: perro).place == ["Spanish"])
+            #expect(try await model.summary(of: ser).place == ["Verbs"])
+            #expect(try await model.summary(of: ser).spoken == "ser, to be, Spanish::Verbs")
+
+            // The search takes in the subdeck, whose cards still say so.
+            await model.chooseDeck("Spanish")
+            #expect(try await model.summary(of: perro).place == [])
+            #expect(try await model.summary(of: perro).spoken == "perro, dog, Spanish")
+            #expect(try await model.summary(of: ser).place == ["Verbs"])
+
+            // Until the learner searches, the list is still of that deck.
+            model.searchText = ""
+            #expect(try await model.summary(of: perro).place == [])
+            model.searchText = "-deck:Spanish or perro"
+            await model.search()
+            #expect(try await model.summary(of: perro).place == ["Spanish"])
+        }
+    }
+
+    @Test("Decks with the same last name are told apart by the decks above them")
+    func deckNames() {
+        #expect(BrowserChoices.shortNames(of: [
+            "Spanish", "Spanish::Verbs", "French", "French::Verbs", "French::Verbs::Past", "Verbs",
+            "A::X::L", "B::X::L", "Medicine::Heart",
+        ]) == [
+            "Spanish": "Spanish", "Spanish::Verbs": "Spanish › Verbs",
+            "French": "French", "French::Verbs": "French › Verbs", "French::Verbs::Past": "Past", "Verbs": "Verbs",
+            "A::X::L": "A › X › L", "B::X::L": "B › X › L", "Medicine::Heart": "Heart",
+        ])
+    }
+
+    @Test("Sibling cards are told apart by their Card Template, also in the Deck the list is of")
+    func templateInTheSummary() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Spanish")
+            try await store.addNotes(ofType: "Basic (and reversed card)", fields: [["casa", "house"]], toDeck: deck)
+            let cards = try await store.cardIDs(matching: "casa").sorted()
+            #expect(cards.count == 2)
+            let model = CardBrowserModel(store: store)
+            await model.search()
+            await model.loadChoices()
+            await model.loadRow(cards[0])
+            #expect(model.showsTemplateNames)
+            #expect(try await model.summary(of: cards[0]).place == ["Spanish", "Card 1"])
+
+            await model.chooseDeck("Spanish")
+            #expect(try await model.summary(of: cards[0]).place == ["Card 1"])
+            #expect(try await model.summary(of: cards[1]).place == ["Card 2"])
+        }
+    }
+
+    @Test("The two lines show math without its markup; the card's text and its search keep it")
+    func mathInTheSummary() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Chemistry")
+            let front = #"\(\mathrm{pH}\) of blood"#
+            let card = try await store.addBasicCard(front: front, back: #"\[ 7.35 \text{ to } 7.45 \]"#, inDeck: deck)
+            let model = CardBrowserModel(store: store)
+            await model.search()
+
+            let summary = try await model.summary(of: card)
+            #expect(summary.front == "pH of blood")
+            #expect(summary.answer == "7.35 to 7.45")
+            #expect(model.row(for: card)?.displayText(for: "noteFld", showsMediaFilenames: false) == front)
+            #expect(model.row(for: card)?.question == front)
+        }
+    }
+
+    @Test("Only what is between math marks changes", arguments: [
+        (#"\(\mathrm{pH} = \mathrm{p}K_a + \log_{10}\frac{[\mathrm{A^-}]}{[\mathrm{HA}]}\)"#, #"pH = pK_a + \log_{10}\frac{[A^-]}{[HA]}"#),
+        (#"\(a\) and \[b\]"#, "a and b"),
+        (#"C:\text{x} \(open"#, #"C:\text{x} \(open"#),
+        ("f(x) = [1]", "f(x) = [1]"),
+    ])
+    func plainMath(text: String, plain: String) {
+        #expect(CardRow.plainMath(in: text) == plain)
+    }
+
+    @Test("A long answer leaves the Deck and the Card Template in sight, and room that they do not need is the answer's")
+    func sharedLine() {
+        // All of it fits.
+        #expect(SharedLine.widths([100, 80, 40], in: 220) == [100, 80, 40])
+        // A long answer: the others keep their width while it is under 45 percent.
+        #expect(SharedLine.widths([500, 40, 20], in: 200) == [140, 40, 20])
+        // A long Deck as well: 45 percent of what the template leaves.
+        #expect(SharedLine.widths([500, 300, 20], in: 200) == [99, 81, 20])
+        #expect(SharedLine.widths([500, 300], in: 200) == [110, 90])
+        // A short answer gives its room to a long Deck.
+        #expect(SharedLine.widths([30, 300], in: 200) == [30, 170])
+        #expect(SharedLine.widths([300], in: 200) == [200])
+    }
+}
+
+private extension CardBrowserModel {
+    /// The text of a card's row, as `CardRowView` asks for it.
+    func summary(of cardID: Int64) async throws -> CardRow.Summary {
+        await loadRow(cardID)
+        return try #require(row(for: cardID)).summary(
+            showsMediaFilenames: false, showsTemplate: showsTemplateNames, searchedDeck: searchedDeck, deckNames: deckNames
+        )
     }
 }
