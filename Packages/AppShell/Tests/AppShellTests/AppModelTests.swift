@@ -44,6 +44,78 @@ struct AppModelTests {
         #expect(!message.isEmpty)
     }
 
+    @Test("After the cause of a failed start is gone, trying again opens the collection")
+    func retryAfterOpeningFails() async throws {
+        let folder = try TemporaryFolder()
+        let place = folder.url.appendingPathComponent("Collection")
+        try Data("in the way".utf8).write(to: place)
+        let app = AppModel(location: { CollectionLocation(folder: place) }, language: "en")
+        await app.open()
+        #expect(app.store == nil)
+
+        await app.retryOpening()
+        guard case .failed = app.state else {
+            Issue.record("Expected opening to fail again, but the state is \(app.state)")
+            return
+        }
+
+        try FileManager.default.removeItem(at: place)
+        await app.retryOpening()
+        let store = try #require(app.store)
+        #expect(try await store.deckNames() == ["Default"])
+        try await store.close()
+    }
+
+    @Test("When a profile's collection is damaged, its own backups are offered, newest first, and one of them restores it")
+    func recoverFromABackup() async throws {
+        try await withDamagedProfile { app, profiles in
+            #expect(app.recoveryBackups.map(\.name) == profiles.backups)
+
+            let newest = try #require(app.recoveryBackups.first)
+            await app.recoverCollection(from: newest.url)
+
+            let store = try #require(app.store)
+            #expect(app.activeProfile == profiles.damaged)
+            #expect(try await store.deckNames() == ["Default", "French", "Verbs"])
+        }
+    }
+
+    @Test("When a profile's collection is damaged, another profile can be opened, now and at the next launch")
+    func openAnotherProfileInstead() async throws {
+        try await withDamagedProfile { app, profiles in
+            await app.openProfile(profiles.original.id)
+
+            let store = try #require(app.store)
+            #expect(app.activeProfile == profiles.original)
+            #expect(try await store.deckNames() == ["Default", "Spanish"])
+            try await store.close()
+
+            let restarted = profiles.launch()
+            await restarted.open()
+            let reopened = try #require(restarted.store)
+            #expect(restarted.activeProfile == profiles.original)
+            #expect(restarted.profiles.contains(profiles.damaged))
+            try await reopened.close()
+        }
+    }
+
+    @Test("When the other profile cannot open either, its own backups are offered, not those of the first")
+    func bothProfilesAreDamaged() async throws {
+        try await withDamagedProfile { app, profiles in
+            try damage(profiles.originalLocation)
+
+            await app.openProfile(profiles.original.id)
+            #expect(app.store == nil)
+            #expect(app.activeProfile == profiles.original)
+            #expect(app.canRecover)
+            #expect(app.recoveryBackups.isEmpty)
+
+            await app.openProfile(profiles.damaged.id)
+            #expect(app.activeProfile == profiles.damaged)
+            #expect(app.recoveryBackups.map(\.name) == profiles.backups)
+        }
+    }
+
     @Test("A download that replaces the collection is preceded by a backup in the profile's own folder")
     func downloadBacksUpTheProfile() async throws {
         let folder = try TemporaryFolder()
@@ -96,6 +168,62 @@ struct AppModelTests {
         try await store.close()
     }
 
+    @MainActor
+    private struct TwoProfiles {
+        let original: CollectionProfile
+        let originalLocation: CollectionLocation
+        let damaged: CollectionProfile
+        /// The names of the damaged profile's backups, newest first.
+        let backups: [String]
+        let launch: () -> AppModel
+    }
+
+    /// Runs `body` with an app that has two profiles and could not open the second, its active one.
+    private func withDamagedProfile(_ body: (AppModel, TwoProfiles) async throws -> Void) async throws {
+        let folder = try TemporaryFolder()
+        let location = CollectionLocation(folder: folder.url.appendingPathComponent("Collection"))
+        let backupFolder = folder.url.appendingPathComponent("Backups")
+        let suite = "HayakiAppModelTests.\(UUID())"
+        let preferences = try #require(UserDefaults(suiteName: suite))
+        defer { preferences.removePersistentDomain(forName: suite) }
+        func launch() -> AppModel {
+            AppModel(location: { location }, backupFolder: { backupFolder }, language: "en", preferences: preferences)
+        }
+
+        let healthy = launch()
+        await healthy.open()
+        let original = healthy.activeProfile
+        try await healthy.store?.addDeck(named: "Spanish")
+        let second = try healthy.addProfile(named: "Second")
+        try await healthy.switchProfile(to: second.id)
+        let store = try #require(healthy.store)
+        let backups = try #require(healthy.backups)
+        try await store.addDeck(named: "French")
+        await backups.createBackup()
+        // The core names a backup after the second it is made in.
+        try await Task.sleep(for: .milliseconds(1100))
+        try await store.addDeck(named: "Verbs")
+        await backups.createBackup()
+        #expect(backups.entries.count == 2)
+        try await store.close()
+        try damage(store.location)
+
+        let app = launch()
+        await app.open()
+        #expect(app.store == nil)
+        #expect(app.activeProfile == second)
+        try await body(app, TwoProfiles(
+            original: original, originalLocation: location, damaged: second, backups: backups.entries.map(\.name), launch: launch
+        ))
+        try? await app.store?.close()
+    }
+
+    private func damage(_ location: CollectionLocation) throws {
+        for suffix in ["-wal", "-shm"] {
+            try? FileManager.default.removeItem(atPath: location.collectionFile.path + suffix)
+        }
+        try Data("not valid sqlite".utf8).write(to: location.collectionFile)
+    }
 }
 
 private struct SignedInAccount: SyncAccountStorage {

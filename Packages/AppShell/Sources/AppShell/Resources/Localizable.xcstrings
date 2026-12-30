@@ -102,6 +102,57 @@
         }
       }
     },
+    "Open Another Profile" : {
+      "comment" : "When the collection could not open: header of the list of the other profiles.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のプロフィールを開く"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开其他用户配置"
+          }
+        }
+      }
+    },
+    "Restore a Backup" : {
+      "comment" : "When the collection could not open: header of the list of its backups, shown by date.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バックアップを復元"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复备份"
+          }
+        }
+      }
+    },
+    "Show All Backups" : {
+      "comment" : "When the collection could not open: shows the older backups too.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのバックアップを表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示全部备份"
+          }
+        }
+      }
+    },
     "Start empty and add your own Notes" : {
       "comment" : "Welcome: under \"Create a Deck\".",
       "localizations" : {
@@ -166,6 +217,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通过文件迁移"
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "comment" : "Button when the collection could not open.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再試行"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试"
           }
         }
       }

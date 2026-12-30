@@ -8,8 +8,23 @@ public struct CollectionBackup: Equatable, Identifiable, Sendable {
     public var id: String { name }
     public var name: String { url.lastPathComponent }
     public let date: Date
+    public let url: URL
 
-    fileprivate let url: URL
+    /// The backups in `folder`, newest first.
+    public static func all(in folder: URL) throws -> [CollectionBackup] {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey]
+        let files = try FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles]
+        )
+        return try files.compactMap { file in
+            guard file.pathExtension.lowercased() == "colpkg" else { return nil }
+            let values = try file.resourceValues(forKeys: keys)
+            guard values.isRegularFile == true, values.isSymbolicLink != true else { return nil }
+            return CollectionBackup(date: values.contentModificationDate ?? .distantPast, url: file)
+        }.sorted { lhs, rhs in
+            lhs.date == rhs.date ? lhs.name > rhs.name : lhs.date > rhs.date
+        }
+    }
 }
 
 public struct BackupRetention: Equatable, Sendable {
@@ -127,17 +142,7 @@ public final class BackupModel {
     }
 
     private func reload() throws {
-        let manager = FileManager.default
-        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
-        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey]
-        let files = try manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles])
-        entries = try files.compactMap { file in
-            guard file.pathExtension.lowercased() == "colpkg" else { return nil }
-            let values = try file.resourceValues(forKeys: keys)
-            guard values.isRegularFile == true, values.isSymbolicLink != true else { return nil }
-            return CollectionBackup(date: values.contentModificationDate ?? .distantPast, url: file)
-        }.sorted { lhs, rhs in
-            lhs.date == rhs.date ? lhs.name > rhs.name : lhs.date > rhs.date
-        }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        entries = try CollectionBackup.all(in: folder)
     }
 }

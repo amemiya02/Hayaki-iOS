@@ -90,6 +90,8 @@ public final class AppModel {
             && waitingImports.contains { $0.profileID == activeProfile.id }
     }
     @ObservationIgnored private var failedCollection: (location: CollectionLocation, backupFolder: URL)?
+    /// The backups of the profile whose collection could not open, newest first.
+    public private(set) var recoveryBackups: [CollectionBackup] = []
     #if DEBUG
     @ObservationIgnored private var loadedFixture = false
     #endif
@@ -154,6 +156,8 @@ public final class AppModel {
         guard case .opening = state, !isOpening else { return }
         isOpening = true
         defer { isOpening = false }
+        // It may belong to a profile that is no longer the active one.
+        failedCollection = nil
         do {
             let (store, folder) = try await openCollection(for: activeProfile, recordRecovery: true)
             showCollection(store, backupFolder: folder)
@@ -162,8 +166,32 @@ public final class AppModel {
                 try? await finishDeletingProfile(id)
             }
         } catch {
-            state = .failed(message: error.localizedDescription)
+            showOpeningFailure(error)
         }
+    }
+
+    private func showOpeningFailure(_ error: any Error) {
+        recoveryBackups = failedCollection.flatMap { try? CollectionBackup.all(in: $0.backupFolder) } ?? []
+        state = .failed(message: error.localizedDescription)
+    }
+
+    /// Opens the collection again after opening it failed.
+    public func retryOpening() async {
+        guard case .failed = state, !isOpening else { return }
+        state = .opening
+        await open()
+    }
+
+    /// Opens another profile when the active one's collection could not open.
+    public func openProfile(_ id: UUID) async {
+        guard case .failed = state, !isOpening, let profile = profiles.first(where: { $0.id == id }) else { return }
+        do {
+            try saveProfiles(profiles, active: profile)
+        } catch {
+            return showOpeningFailure(error)
+        }
+        appExtensions?.clearSnapshot()
+        await retryOpening()
     }
 
     /// Adds an empty profile, leaving the current collection open.
@@ -415,7 +443,7 @@ public final class AppModel {
             await open()
         } catch {
             isOpening = false
-            state = .failed(message: error.localizedDescription)
+            showOpeningFailure(error)
         }
     }
 

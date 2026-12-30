@@ -112,23 +112,10 @@ public struct RootView: View {
                         }
                 }
             case .failed(let message):
-                ContentUnavailableView {
-                    Label {
-                        Text("Could Not Open Your Collection", bundle: .module)
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle")
-                    }
-                } description: {
-                    Text(message)
-                } actions: {
-                    if model.canRecover {
-                        Button {
-                            choosingRecoveryPackage = true
-                        } label: {
-                            Text("Choose Recovery Package", bundle: .module)
-                        }
-                    }
-                }
+                OpeningFailureView(
+                    model: model, message: message,
+                    restore: { recoveryPackage = $0 }, choosePackage: { choosingRecoveryPackage = true }
+                )
             }
         }
         .hayakiAppearance()
@@ -221,6 +208,88 @@ public struct RootView: View {
     private func askToOpen(_ link: DeckLink) {
         model.waitingDeckLink = AppModel.LinkRequest(link: link)
         Task { await model.routeWaitingDeckLink() }
+    }
+}
+
+/// The ways out when the collection could not open: trying again, restoring a
+/// backup of it, or going on with another profile.
+private struct OpeningFailureView: View {
+    let model: AppModel
+    let message: String
+    let restore: (URL) -> Void
+    let choosePackage: () -> Void
+    @State private var showsAllBackups = false
+
+    var body: some View {
+        let backups = showsAllBackups ? model.recoveryBackups[...] : model.recoveryBackups.prefix(5)
+        let otherProfiles = model.profiles.filter { $0 != model.activeProfile }
+        List {
+            Section {
+                VStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.largeTitle)
+                        .foregroundStyle(SemanticColor.secondaryInk)
+                        .accessibilityHidden(true)
+                    Text("Could Not Open Your Collection", bundle: .module)
+                        .font(.title2.bold())
+                        .accessibilityAddTraits(.isHeader)
+                    if !otherProfiles.isEmpty {
+                        Text(verbatim: model.activeProfile.name)
+                            .font(.headline)
+                    }
+                    Text(verbatim: message)
+                        .font(.subheadline)
+                        .foregroundStyle(SemanticColor.secondaryInk)
+                    Button {
+                        Task { await model.retryOpening() }
+                    } label: {
+                        Text("Try Again", bundle: .module)
+                            .fontWeight(.semibold)
+                            .frame(minWidth: 160)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .hayakiProminentLabel()
+                    .controlSize(.large)
+                    .padding(.top, 12)
+                    .accessibilityIdentifier("retry-opening")
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 24)
+                .listRowBackground(Color.clear)
+            }
+            if model.canRecover {
+                Section {
+                    ForEach(backups) { backup in
+                        Button {
+                            restore(backup.url)
+                        } label: {
+                            Text(backup.date.formatted(date: .abbreviated, time: .shortened))
+                        }
+                    }
+                    if backups.count < model.recoveryBackups.count {
+                        Button { showsAllBackups = true } label: { Text("Show All Backups", bundle: .module) }
+                    }
+                    Button(action: choosePackage) { Text("Choose Recovery Package", bundle: .module) }
+                } header: {
+                    Text("Restore a Backup", bundle: .module)
+                }
+            }
+            if !otherProfiles.isEmpty {
+                Section {
+                    ForEach(otherProfiles) { profile in
+                        Button {
+                            Task { await model.openProfile(profile.id) }
+                        } label: {
+                            Text(verbatim: profile.name)
+                        }
+                    }
+                } header: {
+                    Text("Open Another Profile", bundle: .module)
+                }
+            }
+        }
+        .hayakiScrollBackground()
     }
 }
 
