@@ -50,7 +50,7 @@ struct NoteFieldCard: View {
             .accessibilityLabel(Text(field.name))
             .accessibilityIdentifier("note-field-\(index)")
             .font(showsMarkup ? .body.monospaced() : .body)
-            .disableMarkupAutocorrection(showsMarkup)
+            .codeInput(if: showsMarkup)
             .padding(.trailing, 12)
             ForEach(Array(Set(field.images)).sorted(), id: \.self) { name in
                 ImageRow(file: model.localMediaFile(named: name), fieldName: field.name) {
@@ -455,12 +455,7 @@ private struct ImageRow: View {
 
 private extension View {
     @ViewBuilder
-    func disableMarkupAutocorrection(_ enabled: Bool) -> some View {
-        #if os(iOS)
-        if enabled { autocorrectionDisabled().textInputAutocapitalization(.never) }
-        else { self }
-        #else
-        autocorrectionDisabled(enabled)
-        #endif
+    func codeInput(if showsMarkup: Bool) -> some View {
+        if showsMarkup { codeInput() } else { self }
     }
 }

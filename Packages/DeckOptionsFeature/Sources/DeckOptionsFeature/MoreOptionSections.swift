@@ -1,3 +1,4 @@
+import HayakiAppearance
 import SwiftUI
 
 struct TimerSection: View {
@@ -157,12 +158,9 @@ struct AdvancedSchedulingSection: View {
             DisclosureGroup {
                 TextEditor(text: $model.customScheduling)
                     .font(.system(.body, design: .monospaced))
-                    .autocorrectionDisabled()
+                    .codeInput()
                     .accessibilityLabel(Text("Custom scheduling code", bundle: .module))
                     .frame(minHeight: 140)
-                    #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    #endif
             } label: {
                 Text("Custom Scheduling", bundle: .module)
             }

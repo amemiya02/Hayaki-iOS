@@ -1,6 +1,7 @@
 import AnkiCore
 import AnkiProto
 import CollectionStore
+import HayakiAppearance
 import SwiftUI
 #if os(iOS)
 import UIKit
@@ -153,10 +154,7 @@ struct CardTemplateEditorScreen: View {
                 .padding(.horizontal)
                 TextEditor(text: source, selection: $cursor)
                     .font(.body.monospaced())
-                    .autocorrectionDisabled()
-                    #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    #endif
+                    .codeInput()
                     .padding(.horizontal)
                     .onChange(of: part) { cursor = nil }
                     .accessibilityLabel(Text("Template Source", bundle: .module))
@@ -406,10 +404,7 @@ private struct BrowserAppearanceScreen: View {
             TextEditor(text: Binding(get: { model.source(for: source) }, set: { model.setSource($0, for: source) }))
                 .frame(minHeight: 90)
                 .font(.body.monospaced())
-                .autocorrectionDisabled()
-                #if os(iOS)
-                .textInputAutocapitalization(.never)
-                #endif
+                .codeInput()
                 .accessibilityLabel(Text(title, bundle: .module))
         }
     }
