@@ -201,12 +201,14 @@ enum DeckOption: CaseIterable {
     /// Whether each word of a search is in the names of the option or of its
     /// section, in the app's language or in English.
     func matches(_ query: String, in section: OptionSection, locale: Locale) -> Bool {
+        // The iPhone's keyboard types a curly apostrophe, and Anki's names have straight ones.
+        func plain(_ text: String) -> String { text.replacing("’", with: "'") }
         let names = ([title, section.title] + contents).flatMap { name in
             var translated = name
             translated.locale = locale
-            return [String(localized: translated), name.key]
+            return [plain(String(localized: translated)), plain(name.key)]
         } + [nameInAnki].compactMap(\.self)
-        return query.split(whereSeparator: \.isWhitespace).allSatisfy { word in
+        return plain(query).split(whereSeparator: \.isWhitespace).allSatisfy { word in
             names.contains {
                 $0.range(of: word, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: locale) != nil
             }

@@ -46,6 +46,8 @@ struct OptionSearchTests {
         ("stop on-screen timer on answer", .stopTimerOnAnswer),
         ("Seconds to show question for", .secondsToShowQuestion),
         ("don't play audio automatically", .playAudio),
+        // As the iPhone's keyboard types it.
+        ("don’t play", .playAudio),
         ("Ignore cards reviewed before", .ignoreReviewsBefore),
         ("Check health when optimizing", .healthCheck),
         ("Optimize All Presets", .optimizeAllPresets),
