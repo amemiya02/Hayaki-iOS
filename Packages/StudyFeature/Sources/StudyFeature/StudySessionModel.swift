@@ -145,6 +145,10 @@ public final class StudySessionModel {
     }
 
     public private(set) var leechFeedback: LeechFeedback?
+    /// Whether the core refused the last rating, because the card is no
+    /// longer as it was shown: a new day has begun, or it was reviewed
+    /// elsewhere. The queue has then been read again.
+    public private(set) var ratingWasRefused = false
     /// The last review answered in this session, for the study bar's Undo
     /// chip, while undoing would revert it: nil once it is undone or once
     /// another undoable step, such as a flag or a bury, comes after it.
@@ -235,6 +239,8 @@ public final class StudySessionModel {
 
     @ObservationIgnored private var prefetched: (id: Int64, states: Anki_Scheduler_SchedulingStates, card: StudyCard, options: CardOptions)?
     @ObservationIgnored private var prefetchTask: Task<Void, Never>?
+    /// The scheduler day the queue was last read on, as the core counts days.
+    @ObservationIgnored private var studyDay: UInt32?
 
     public init(store: CollectionStore, deckID: Int64) {
         self.store = store
@@ -254,6 +260,7 @@ public final class StudySessionModel {
         deckSelectionStep = await store.core.deckSelectionStepName()
         await refreshReviewerPreferences()
         estimate = await StudyEstimate.load(from: store)
+        studyDay = try? await store.core.schedTimingToday().daysElapsed
         restartTimebox()
         await showNextCard()
     }
@@ -329,8 +336,22 @@ public final class StudySessionModel {
             guard await returnToDeck() else { return }
             cardOptions.removeAll()
             await refreshReviewerPreferences()
+            studyDay = try? await store.core.schedTimingToday().daysElapsed
             await loadQueue(keepingVisibleSide: true)
+            // On a new day, reading the queue ends what could be undone.
+            await refreshUndoStatus()
         }
+    }
+
+    /// Reads the queue again when a new day has begun since it was read, as
+    /// when the learner comes back to the session the next morning: the core
+    /// refuses an answer from the day before's scheduling states, and a
+    /// finished deck may have cards again.
+    func refreshIfDayChanged() async {
+        await finishCurrentAction()
+        guard let studyDay, let today = try? await store.core.schedTimingToday().daysElapsed,
+              today != studyDay else { return }
+        await refreshAfterExternalChanges()
     }
 
     /// Makes this session's deck the core's current one again when something
@@ -503,6 +524,7 @@ public final class StudySessionModel {
     public func answer(_ rating: Rating) async {
         guard case .answer(let card) = state, !isBusy else { return }
         isAnswering = true
+        ratingWasRefused = false
         leechFeedback = nil
         lastAnswer = nil
         lastAnswerStep = nil
@@ -549,6 +571,10 @@ public final class StudySessionModel {
             isAnswering = false
             let spoken = await spokenInterval(of: newState)
             if lastAnswer == answered { lastAnswer?.spokenInterval = spoken }
+        } catch where error.kind == .invalidInput {
+            isAnswering = false
+            await refreshAfterExternalChanges()
+            ratingWasRefused = true
         } catch {
             isAnswering = false
             state = .failed(message: error.message)

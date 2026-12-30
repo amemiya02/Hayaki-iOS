@@ -138,6 +138,9 @@ public struct StudyScreen: View {
             // Undo would no longer revert the rating the chip names.
             if model.lastAnswer == nil, barMessage?.answer != nil { show(nil) }
         }
+        .onChange(of: model.ratingWasRefused) {
+            if model.ratingWasRefused { show(.notice(reviewerLocalized("Rating not saved. Card updated."))) }
+        }
         .onChange(of: model.reviewedCount) {
             if model.state.card != nil, let progress = model.timeboxProgress() { timebox = progress }
         }
@@ -205,6 +208,7 @@ public struct StudyScreen: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { templateRecognition.stop() }
+            if phase == .active { Task { await model.refreshIfDayChanged() } }
         }
         .onDisappear {
             recorder.discard()

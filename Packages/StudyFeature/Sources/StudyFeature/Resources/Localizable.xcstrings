@@ -2159,6 +2159,23 @@
         }
       }
     },
+    "Rating not saved. Card updated.": {
+      "comment": "Study bar, for a moment after a rating the scheduler refused because a new day began or the card was reviewed elsewhere. The card is shown again with its new intervals. Keep it short: it is one line.",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "評価は未保存です（カード更新）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "评分未保存，卡片已更新。"
+          }
+        }
+      }
+    },
     "Undo Stroke": {
       "localizations": {
         "ja": {

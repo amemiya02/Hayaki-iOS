@@ -1,7 +1,10 @@
+import AnkiCore
+import AnkiProto
+import CollectionStore
 import CollectionTesting
 import Foundation
 import Observation
-import StudyFeature
+@testable import StudyFeature
 import Synchronization
 import Testing
 
@@ -296,6 +299,78 @@ struct StudySessionTests {
         }
     }
 
+    @Test("A rating given after the day has changed is not saved: the card stays, up to date, to be rated again")
+    func ratingAfterTheDayChanged() async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            let cardID = try #require(try await store.addBasicNotes(count: 1, toDeck: spanish).first)
+            try await store.makeReviewCardsDueToday([cardID], intervalDays: 10)
+            let session = StudySessionModel(store: store, deckID: spanish)
+            await session.start()
+            session.showAnswer()
+            let yesterday = try #require(session.state.answer)
+
+            try await store.beginNextDay()
+            await session.answer(.good)
+
+            let today = try #require(session.state.answer, "\(session.state)")
+            #expect(today.id == cardID)
+            #expect(today.states != yesterday.states)
+            #expect(session.ratingWasRefused)
+            #expect(session.reviewedCount == 0)
+
+            await session.answer(.good)
+            #expect(!session.ratingWasRefused)
+            #expect(session.reviewedCount == 1)
+            #expect(session.state.finished?.reviewed == 1)
+        }
+    }
+
+    @Test("Coming back the next morning keeps the shown answer, up to date, and the rating is saved")
+    func returningTheNextDay() async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            try await store.makeReviewCardsDueToday(store.addBasicNotes(count: 2, toDeck: spanish), intervalDays: 10)
+            let session = StudySessionModel(store: store, deckID: spanish)
+            await session.start()
+            session.showAnswer()
+            await session.answer(.good)
+            session.showAnswer()
+            let shown = try #require(session.shownSide)
+
+            // Later the same day, the queue is not read again.
+            let wasRead = Mutex(false)
+            withObservationTracking { _ = session.isPerformingAction } onChange: { wasRead.withLock { $0 = true } }
+            await session.refreshIfDayChanged()
+            #expect(wasRead.withLock { !$0 })
+
+            try await store.beginNextDay()
+            await session.refreshIfDayChanged()
+
+            #expect(session.shownSide == shown)
+            await session.answer(.good)
+            #expect(session.reviewedCount == 2)
+            #expect(session.state.finished != nil)
+        }
+    }
+
+    @Test("A finished deck left open overnight goes on with the next day's cards")
+    func finishedDeckTheNextDay() async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            try await store.makeDue(inDays: 1, store.addBasicNotes(count: 1, toDeck: spanish))
+            let session = StudySessionModel(store: store, deckID: spanish)
+            await session.start()
+            #expect(session.state.finished != nil)
+
+            try await store.beginNextDay()
+            await session.refreshIfDayChanged()
+
+            #expect(session.state.question != nil)
+            #expect(session.counts.due == 1)
+        }
+    }
+
     @Test("A deck with nothing left for today shows the finished state at once")
     func nothingToStudy() async throws {
         try await withTemporaryCollection { store in
@@ -308,5 +383,20 @@ struct StudySessionTests {
             #expect(summary.reviewed == 0)
             #expect(summary.learningLaterToday == 0)
         }
+    }
+}
+
+private extension CollectionStore {
+    /// Begins the next scheduler day, as the clock does at the rollover hour:
+    /// the core counts days from the collection's creation.
+    func beginNextDay() async throws {
+        let request: [String: Any] = [
+            "kind": "query", "sql": "update col set crt = crt - 86400", "args": [Any](), "first_row_only": false,
+        ]
+        let json = try JSONSerialization.data(withJSONObject: request)
+        _ = try await core.runDbCommandProto(.with { $0.json = json })
+        // It remembers the day until the rollover hour changes, here to
+        // midnight, which has always passed.
+        _ = try await core.updateSchedulingPreferences { $0.rollover = 0 }
     }
 }
