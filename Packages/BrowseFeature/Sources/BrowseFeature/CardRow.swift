@@ -124,9 +124,32 @@ public struct CardRow: Identifiable, Equatable, Sendable {
     /// commands stay as they are.
     static func plainMath(in text: String) -> String {
         text.replacing(/\\\((.*?)\\\)|\\\[(.*?)\\\]/.dotMatchesNewlines()) { math in
-            (math.1 ?? math.2 ?? "").replacing(/\\(?:mathrm|text)\{([^{}]*)\}/) { $0.1 }
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+            withoutTextCommands(math.1 ?? math.2 ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         }
+    }
+
+    /// Math with x for \mathrm{x} and \text{x}, where x may have braces of its
+    /// own. Scanned by hand, which takes half the time of a regex.
+    private static func withoutTextCommands(_ math: Substring) -> String {
+        var plain = "", rest = math
+        // For each brace that is open, whether it goes with its command.
+        var goes: [Bool] = []
+        while let mark = rest.firstIndex(where: { $0 == "\\" || $0 == "{" || $0 == "}" }) {
+            plain += rest[..<mark]
+            rest = rest[mark...]
+            if let command = [#"\mathrm{"#, #"\text{"#].first(where: { rest.hasPrefix($0) }) {
+                goes.append(true)
+                rest = rest.dropFirst(command.count)
+                continue
+            }
+            // Every other command stays, and so does an escaped brace, which
+            // opens or closes nothing.
+            let kept = rest.prefix(rest.first == "\\" ? 2 : 1)
+            if kept == "{" { goes.append(false) }
+            if kept != "}" || goes.popLast() != true { plain += kept }
+            rest = rest[kept.endIndex...]
+        }
+        return plain + rest
     }
 
     /// An ISO date ("2026-12-15") or date and time ("2026-12-15 @ 09:56"), as

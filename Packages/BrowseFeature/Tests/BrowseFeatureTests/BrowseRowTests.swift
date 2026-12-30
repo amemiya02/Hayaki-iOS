@@ -192,6 +192,13 @@ struct BrowseRowTests {
     @Test("Only what is between math marks changes", arguments: [
         (#"\(\mathrm{pH} = \mathrm{p}K_a + \log_{10}\frac{[\mathrm{A^-}]}{[\mathrm{HA}]}\)"#, #"pH = pK_a + \log_{10}\frac{[A^-]}{[HA]}"#),
         (#"\(a\) and \[b\]"#, "a and b"),
+        // The braces of what is inside a command stay, and only its own go.
+        (#"\(\mathrm{Ca^{2+}}\) channel"#, "Ca^{2+} channel"),
+        (#"\(\mathrm{CO_{2}}\), \(\mathrm{SO_4^{2-}}\)"#, "CO_{2}, SO_4^{2-}"),
+        (#"\(\mathrm{x_{a_{b_{c}}}} + \mathrm{p\text{H}}\)"#, "x_{a_{b_{c}}} + pH"),
+        (#"\(\text{the set \{1\}} \subset \textbf{N}\)"#, #"the set \{1\} \subset \textbf{N}"#),
+        (#"\(\frac{\mathrm{a}{b}\)"#, #"\frac{a{b}"#),
+        (#"\(a} \mathrm{b}\)"#, "a} b"),
         (#"C:\text{x} \(open"#, #"C:\text{x} \(open"#),
         ("f(x) = [1]", "f(x) = [1]"),
     ])
