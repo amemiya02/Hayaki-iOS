@@ -60,6 +60,24 @@ struct CollectionStoreTests {
         }
     }
 
+    @Test("Collapsing or expanding a deck signals only that, not a change to the decks or what is due")
+    func collapsingADeck() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Spanish")
+            let changes = store.changes()
+
+            // The core adds a deck collapsed.
+            try await store.modify(.setDeckCollapsed(.with {
+                $0.deckID = deck
+                $0.collapsed = false
+                $0.scope = .reviewer
+            }))
+
+            var heard = changes.makeAsyncIterator()
+            #expect(await heard.next() == [.deckCollapse, .mtime])
+        }
+    }
+
     @Test("Replacing the collection swaps in another one and signals that everything changed")
     func replaceCollection() async throws {
         // Another learner's collection, exported as a collection package.

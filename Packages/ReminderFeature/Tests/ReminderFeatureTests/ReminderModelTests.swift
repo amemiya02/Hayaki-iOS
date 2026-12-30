@@ -224,6 +224,38 @@ struct ReminderModelTests {
         }
     }
 
+    @Test("Collapsing a deck, which changes no counts, does not count the decks again for every day")
+    func collapsingADeckCountsNothing() async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Languages::Spanish")
+            let languages = try await store.deckID(named: "Languages")
+            try await store.makeDueToday(store.addBasicNotes(count: 1, toDeck: spanish))
+            let centre = RecordingNotificationCentre()
+            let defaults = UserDefaults.throwaway()
+            await ReminderModel(store: store, centre: centre, defaults: defaults).setOn(true)
+            let schedule = ReminderSchedule(store: store, centre: centre, defaults: defaults)
+            let earlier = centre.reads
+            let app = Task { await schedule.keepCurrent(settling: .zero) }
+            defer { app.cancel() }
+            try await eventually("the first update started") { centre.reads > earlier }
+            await schedule.update()
+            let read = centre.reads
+
+            for collapsed in [false, true] {
+                try await store.modify(.setDeckCollapsed(.with {
+                    $0.deckID = languages
+                    $0.collapsed = collapsed
+                    $0.scope = .reviewer
+                }))
+            }
+            try await Task.sleep(for: .milliseconds(500))
+            #expect(centre.reads == read)
+
+            try await store.makeDueToday(store.addBasicNotes(count: 1, toDeck: spanish))
+            try await eventually("the added card counted") { centre.snapshot.first?.body == "2 cards are due." }
+        }
+    }
+
     @Test("The reminder's choices are kept for the next time")
     func choicesPersist() async throws {
         try await withTemporaryCollection { store in

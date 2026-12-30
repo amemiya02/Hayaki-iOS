@@ -190,16 +190,32 @@ extension CollectionStore {
     /// Read a tree with counts after restoration and any replay triggered by the count itself.
     /// When the model cannot be prepared, the core counts by the usual schedule, and so does the tree.
     public func dueDeckTree() async throws -> Anki_Decks_DeckTreeNode {
+        try await readingDueDeckTree { _, tree in tree }
+    }
+
+    /// Reads the tree as `dueDeckTree()` does and, in the same job, what
+    /// `body` reads with it. The counts the reminders and widgets read for the
+    /// days ahead cannot come in between.
+    public func readingDueDeckTree<Value: Sendable>(
+        _ body: @escaping @Sendable (CoreJob, Anki_Decks_DeckTreeNode) throws(CoreError) -> Value
+    ) async throws -> Value {
+        let countDecks = { @Sendable (core: CoreJob) throws(CoreError) -> Anki_Decks_DeckTreeNode in
+            try core.perform(.deckTree(.with { $0.now = Int64(Date().timeIntervalSince1970) }))
+        }
         var status = try await startRwkvIfNeeded()
         var pollDelayMs = 16
         var prepareRetries = 0
         for _ in 0..<480 {
             try Task.checkCancellation()
             if !status.enabled || status.state == .ready {
-                let tree = try await core.deckTree(.with { $0.now = Int64(Date().timeIntervalSince1970) })
-                if !status.enabled { return tree }
+                let value = try await core.inOneJob { core throws(CoreError) -> Value? in
+                    let tree = try countDecks(core)
+                    let counted = try core.perform(.rwkvStatus())
+                    guard !counted.enabled || counted.state == .ready else { return nil }
+                    return try body(core, tree)
+                }
+                if let value { return value }
                 status = try await rwkvStatus()
-                if status.enabled && status.state == .ready { return tree }
             } else if status.state == .preparing {
                 try await Task.sleep(for: .milliseconds(pollDelayMs))
                 pollDelayMs = min(pollDelayMs * 2, 250)
@@ -212,6 +228,6 @@ extension CollectionStore {
                 break
             }
         }
-        return try await core.deckTree(.with { $0.now = Int64(Date().timeIntervalSince1970) })
+        return try await core.inOneJob { core throws(CoreError) in try body(core, countDecks(core)) }
     }
 }

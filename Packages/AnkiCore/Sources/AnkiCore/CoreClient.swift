@@ -94,6 +94,22 @@ public final class CoreClient: Sendable {
         try await worker.run { self.execute(call) }.get()
     }
 
+    /// Runs `body` as one job on the worker thread, for reads that belong
+    /// together: they wait for the calls queued before them once, not between
+    /// each other, and nothing changes the collection halfway. Calls made
+    /// meanwhile wait for the whole job, so keep it to quick ones.
+    public func inOneJob<Value: Sendable>(
+        _ body: @escaping @Sendable (CoreJob) throws(CoreError) -> Value
+    ) async throws(CoreError) -> Value {
+        try await worker.run { () -> Result<Value, CoreError> in
+            do throws(CoreError) {
+                return .success(try body(CoreJob(client: self)))
+            } catch {
+                return .failure(error)
+            }
+        }.get()
+    }
+
     /// Checks sync status without delaying other collection reads while the
     /// core is waiting for the server's metadata.
     public func lookupSyncStatus(_ auth: Anki_Sync_SyncAuth) async throws(CoreError) -> Anki_Sync_SyncStatusResponse {
@@ -327,7 +343,7 @@ public final class CoreClient: Sendable {
 
     // MARK: Worker thread
 
-    private func execute<Response>(_ call: CoreCall<Response>) -> Result<Response, CoreError> {
+    fileprivate func execute<Response>(_ call: CoreCall<Response>) -> Result<Response, CoreError> {
         if call.method != CoreMethod.Collection.openCollection, let error = reopenLostCollection() {
             return .failure(error)
         }
@@ -438,5 +454,15 @@ public final class CoreClient: Sendable {
         return call.encodedRequest()
             .flatMap { backend.run(call.method, input: $0) }
             .flatMap(call.decode)
+    }
+}
+
+/// The core on its worker thread, for the length of one
+/// `CoreClient.inOneJob(_:)`: each call runs at once and returns its response.
+public struct CoreJob {
+    fileprivate let client: CoreClient
+
+    public func perform<Response>(_ call: CoreCall<Response>) throws(CoreError) -> Response {
+        try client.execute(call).get()
     }
 }

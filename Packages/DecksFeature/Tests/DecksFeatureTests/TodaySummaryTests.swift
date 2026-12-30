@@ -56,7 +56,9 @@ struct TodaySummaryTests {
             try await store.addReview(at: dayStart + 2000, ofCard: 1, kind: 1)
 
             let statistics = try await store.core.graphs(.with { $0.days = 1 }).today.answerCount
-            let answers = try await store.core.answersToday(nextDayAt: nextDayAt)
+            let answers = try await store.core.inOneJob { core throws(CoreError) in
+                try core.answersToday(nextDayAt: nextDayAt)
+            }
             #expect(answers == Int(statistics))
             #expect(answers == 7)
 

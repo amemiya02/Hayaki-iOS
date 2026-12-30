@@ -38,6 +38,35 @@ struct CoreClientTests {
         try await core.closeCollection(.init())
     }
 
+    @Test("Calls in one job run together: a call made meanwhile waits for all of them, and an error ends the job")
+    func oneJob() async throws {
+        let collection = try TemporaryCollection()
+        let core = try await CoreClient(language: "en")
+        try await core.openCollection(collection.openRequest)
+        let key = Anki_Generic_String.with { $0.val = "touched" }
+        @Sendable func write(_ value: String) async throws(CoreError) {
+            _ = try await core.setConfigJson(.with {
+                $0.key = key.val
+                $0.valueJson = Data(value.utf8)
+            })
+        }
+        try await write("1")
+
+        let (before, after) = try await core.inOneJob { job throws(CoreError) in
+            let before = try job.perform(.getConfigJson(key)).json
+            Task { try await write("2") }
+            Thread.sleep(forTimeInterval: 0.05)
+            return (before, try job.perform(.getConfigJson(key)).json)
+        }
+        #expect(before == after)
+
+        let error = await #expect(throws: CoreError.self) {
+            try await core.inOneJob { job throws(CoreError) in try job.perform(.searchCards(.with { $0.search = "(" })) }
+        }
+        #expect(error?.kind == .searchError)
+        try await core.closeCollection(.init())
+    }
+
     @Test("A panic inside the core is an error, and the client keeps working afterwards")
     func panicIsRecovered() async throws {
         let core = try await CoreClient(language: "en")

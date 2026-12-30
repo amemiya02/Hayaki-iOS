@@ -184,10 +184,21 @@ public final class DeckListModel {
     @ObservationIgnored private var timedRefresh: Task<Void, Never>?
 
     /// Changes after which the decks or their counts may differ.
-    private static let relevantChanges: CollectionChange = [.deck, .card, .config, .deckConfig, .studyQueues]
+    private static let relevantChanges: CollectionChange = [.deck, .deckCollapse, .card, .config, .deckConfig, .studyQueues]
 
     public init(store: CollectionStore) {
         self.store = store
+    }
+
+    /// What a refresh reads from the core.
+    private struct Reading: Sendable {
+        let decks: [DeckNode]
+        let currentDeckID: DeckNode.ID
+        let nextDayAt: Date
+        let studiedToday: Int
+        // Extras: without them the strip shows the count alone.
+        let estimate: StudyEstimate?
+        let learningAt: Date?
     }
 
     /// Reads the deck list and today's counts from the core.
@@ -195,35 +206,39 @@ public final class DeckListModel {
         let revision = store.changeRevision
         let now = Date.now
         do {
-            let root = try await store.dueDeckTree()
-            let coreDeck = try await store.core.getCurrentDeck()
-            let timing = try await store.core.schedTimingToday()
-            let answers = try await store.core.answersToday(nextDayAt: timing.nextDayAt)
-            let nodes = root.children.map { DeckNode($0) }
-            // The estimate and the time cards come back are extras: without
-            // them the strip shows the count alone.
-            let estimate = try? await StudyEstimate.read(from: store.core, nextDayAt: timing.nextDayAt)
-            let nextDayAt = Date(timeIntervalSince1970: TimeInterval(timing.nextDayAt))
-            let learnAhead = (try? await store.core.getPreferences().scheduling.learnAheadSecs) ?? 0
-            let learningAt = try? await store.core.nextLearningCard(
-                after: now, learnAhead: TimeInterval(learnAhead)
-            )
-            let nextCards = nodes.allSatisfy(\.counts.isEmpty)
-                ? TodaySummary.Next(learningAt: learningAt, nextDayAt: nextDayAt)
+            // In one job, or each read could wait behind the counts that the
+            // reminders and widgets read for the days ahead.
+            let reading = try await store.readingDueDeckTree { core, root throws(CoreError) in
+                let coreDeck = try core.perform(.getCurrentDeck())
+                let nextDayAt = try core.perform(.schedTimingToday()).nextDayAt
+                let learnAhead = (try? core.perform(.getPreferences()).scheduling.learnAheadSecs) ?? 0
+                return Reading(
+                    decks: root.children.map { DeckNode($0) },
+                    currentDeckID: coreDeck.id,
+                    nextDayAt: Date(timeIntervalSince1970: TimeInterval(nextDayAt)),
+                    studiedToday: try core.answersToday(nextDayAt: nextDayAt),
+                    estimate: try? StudyEstimate.read(from: core, nextDayAt: nextDayAt),
+                    learningAt: try? core.nextLearningCard(after: now, learnAhead: TimeInterval(learnAhead))
+                )
+            }
+            let nextCards = reading.decks.allSatisfy(\.counts.isEmpty)
+                ? TodaySummary.Next(learningAt: reading.learningAt, nextDayAt: reading.nextDayAt)
                 : nil
             // Refreshes can overlap; keep what a newer one has shown.
             if let refreshedRevision, revision < refreshedRevision { return }
-            decks = nodes
-            studiedToday = answers
+            decks = reading.decks
+            studiedToday = reading.studiedToday
             if followsCoreDeck || currentDeckID.flatMap(deck) == nil {
-                currentDeckID = coreDeck.id
+                currentDeckID = reading.currentDeckID
                 followsCoreDeck = false
             }
-            self.estimate = estimate
+            estimate = reading.estimate
             self.nextCards = nextCards
             refreshedRevision = revision
             state = .loaded
-            refresh(at: Self.nextRefresh(nextDayAt: nextDayAt, learningAt: learningAt, next: nextCards, now: now))
+            refresh(at: Self.nextRefresh(
+                nextDayAt: reading.nextDayAt, learningAt: reading.learningAt, next: nextCards, now: now
+            ))
         } catch {
             guard !Task.isCancelled else { return }
             state = .failed(message: error.localizedDescription)

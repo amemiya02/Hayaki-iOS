@@ -96,6 +96,53 @@ struct DeckListModelTests {
         }
     }
 
+    @Test("While the reminders count the decks for the days ahead, the deck list does not wait between those counts")
+    func refreshBesideReminderCounts() async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            try await store.addBasicNotes(count: 2, toDeck: spanish)
+            // One call after another, as `ReminderSchedule` counts them, each
+            // as slow as in a large collection.
+            let counted = Mutex(0)
+            let reminders = Task {
+                while true {
+                    try await store.core.inOneJob { _ in Thread.sleep(forTimeInterval: 0.05) }
+                    try Task.checkCancellation()
+                    counted.withLock { $0 += 1 }
+                }
+            }
+            defer { reminders.cancel() }
+            try await eventually("the reminders counting") { counted.withLock { $0 } > 0 }
+
+            let model = DeckListModel(store: store)
+            let before = counted.withLock { $0 }
+            await model.refresh()
+            let during = counted.withLock { $0 } - before
+
+            #expect(model.outline == ["Spanish: 2 new, 0 learning, 0 due"])
+            // The one under way when the refresh began, and at most the next.
+            #expect(during <= 2)
+        }
+    }
+
+    @Test("A deck collapsed in one window is collapsed in another window's deck list too")
+    func collapsingReachesOtherLists() async throws {
+        try await withTemporaryCollection { store in
+            try await store.addDeck(named: "Languages::Spanish")
+            let languages = try await store.deckID(named: "Languages")
+            let window = DeckListModel(store: store)
+            let other = DeckListModel(store: store)
+            let shown = Task { await other.run() }
+            defer { shown.cancel() }
+            await window.refresh()
+            try await window.setCollapsed(false, deck: languages)
+            try await eventually("both decks listed") { other.rows.map(\.deck.name) == ["Languages", "Spanish"] }
+
+            try await window.setCollapsed(true, deck: languages)
+            try await eventually("the deck collapsed") { other.rows.map(\.deck.name) == ["Languages"] }
+        }
+    }
+
     @Test("The list has one row per deck: child decks follow an expanded parent, one level deeper, and hide under a collapsed one")
     func rowsFollowExpansion() async throws {
         try await withTemporaryCollection { store in

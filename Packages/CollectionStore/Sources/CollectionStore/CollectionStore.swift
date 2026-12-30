@@ -140,7 +140,12 @@ public final class CollectionStore: Sendable {
     @discardableResult
     public func modify<Response: CollectionChanging>(_ call: CoreCall<Response>) async throws(CoreError) -> Response {
         let response = try await core.perform(call)
-        signal(CollectionChange(response.collectionChanges))
+        let change = CollectionChange(response.collectionChanges)
+        if call.method == CoreMethod.Decks.setDeckCollapsed, change.contains(.deck) {
+            signal([.deckCollapse, change.intersection(.mtime)])
+        } else {
+            signal(change)
+        }
         return response
     }
 

@@ -28,18 +28,24 @@ private struct DailyReminderKeeper: ViewModifier {
 
     @Environment(\.scenePhase) private var scenePhase
 
+    /// The deck list is read at the same moments and comes first: the
+    /// reminders read every deck once for each day ahead.
+    private static let deckListHeadStart = Duration.milliseconds(400)
+
     func body(content: Content) -> some View {
         content
             .task {
+                try? await Task.sleep(for: Self.deckListHeadStart)
+                guard !Task.isCancelled else { return }
                 await schedule.keepCurrent(isStudying: isStudying)
             }
             .onChange(of: isStudying()) { _, studying in
-                if !studying { Task { await schedule.update() } }
+                if !studying { updateAfterDeckList() }
             }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
                 case .active where !isStudying():
-                    Task { await schedule.update() }
+                    updateAfterDeckList()
                 case .background:
                     updateBeforeSuspension()
                 default:
@@ -50,6 +56,14 @@ private struct DailyReminderKeeper: ViewModifier {
 
     private var schedule: ReminderSchedule {
         ReminderSchedule(store: store, centre: SystemNotificationCentre(), profileID: profileID)
+    }
+
+    private func updateAfterDeckList() {
+        Task {
+            try? await Task.sleep(for: Self.deckListHeadStart)
+            guard !isStudying() else { return }
+            await schedule.update()
+        }
     }
 
     /// Asks iOS for a little time before the app is suspended, so a change

@@ -68,15 +68,16 @@ public struct StudyEstimate: Equatable, Sendable {
     /// Reads the averages from the collection's review log, or falls back to
     /// the estimate with no history.
     static func load(from store: CollectionStore) async -> StudyEstimate {
-        guard let nextDayAt = try? await store.core.schedTimingToday().nextDayAt,
-              let estimate = try? await read(from: store.core, nextDayAt: nextDayAt) else { return StudyEstimate() }
-        return estimate
+        let estimate = try? await store.core.inOneJob { core throws(CoreError) in
+            try read(from: core, nextDayAt: core.perform(.schedTimingToday()).nextDayAt)
+        }
+        return estimate ?? StudyEstimate()
     }
 
     /// Reads the averages of the ten days before the current study day ends.
     /// The review log does not record decks, so they cover the whole
     /// collection.
-    public static func read(from core: CoreClient, nextDayAt: Int64) async throws(CoreError) -> StudyEstimate {
+    public static func read(from core: CoreJob, nextDayAt: Int64) throws(CoreError) -> StudyEstimate {
         // The review log's kinds: 0 learning (a new card), 1 review, 2
         // relearning, 3 an early review in a filtered deck.
         let sql = """
@@ -92,7 +93,7 @@ public struct StudyEstimate: Equatable, Sendable {
         let since = (nextDayAt - 10 * 86_400) * 1000
         let request: [String: Any] = ["kind": "query", "sql": sql, "args": [since], "first_row_only": true]
         let json = (try? JSONSerialization.data(withJSONObject: request)) ?? Data()
-        let row = try await core.runDbCommandProto(.with { $0.json = json }).result.rows.first?.fields ?? []
+        let row = try core.perform(.runDbCommandProto(.with { $0.json = json })).result.rows.first?.fields ?? []
         func value(_ index: Int) -> Double {
             guard row.indices.contains(index) else { return 0 }
             switch row[index].data {

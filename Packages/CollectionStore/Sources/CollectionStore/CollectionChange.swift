@@ -22,10 +22,13 @@ public struct CollectionChange: OptionSet, Sendable, Hashable {
     public static let browserSidebar = CollectionChange(rawValue: 1 << 9)
     public static let noteText = CollectionChange(rawValue: 1 << 10)
     public static let studyQueues = CollectionChange(rawValue: 1 << 11)
+    /// A deck was collapsed or expanded, which only a deck list shows. The
+    /// core reports it as a change to the decks and their counts.
+    public static let deckCollapse = CollectionChange(rawValue: 1 << 12)
 
     /// Everything may have changed: the collection was opened again or
     /// replaced.
-    public static let everything = CollectionChange(rawValue: (1 << 12) - 1)
+    public static let everything = CollectionChange(rawValue: (1 << 13) - 1)
 
     public init(_ changes: Anki_Collection_OpChanges) {
         var set: CollectionChange = []
