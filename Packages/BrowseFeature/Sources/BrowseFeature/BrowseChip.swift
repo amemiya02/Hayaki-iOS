@@ -144,24 +144,77 @@ public enum SearchTerms {
     /// The search with the curly quotes that iOS and Chinese keyboards type
     /// made straight where they begin or end quoted text, as Anki's syntax
     /// needs them; a pair may be one of each kind. Curly quotes within the
-    /// text belong to it, as in a deck's name, and stay.
+    /// text belong to it, as in a deck's name, and stay. So do those within a
+    /// word, as in deck:“红宝书”词汇, and one without a partner, as in 7”.
     static func straightQuotes(in search: String) -> String {
         let typed = Array(search)
-        var quotes: [Int] = []
-        var isEscaped = false
-        for (index, character) in typed.enumerated() {
-            if !isEscaped, "\"“”„".contains(character) { quotes.append(index) }
-            isEscaped = !isEscaped && character == "\\"
-        }
         var result = typed
-        var rest = quotes[...]
+        var rest = quotes(in: typed)[...]
         while let opening = rest.popFirst() {
+            let isStraight = typed[opening] == "\""
+            guard isStraight || beginsTerm(opening, in: result) else { continue }
+            guard let closing = closingQuote(of: opening, among: rest, in: typed) else {
+                // The core explains what is wrong with an unclosed straight quote.
+                if isStraight { break }
+                continue
+            }
             result[opening] = "\""
-            guard let closing = closingQuote(of: opening, among: rest, in: typed) else { break }
             result[closing] = "\""
             rest = rest.drop { $0 <= closing }
         }
         return String(result)
+    }
+
+    /// A search that the core or the app wrote, with straight quotes around
+    /// each term that holds curly ones. Anki reads it the same, but the core
+    /// writes a deck named “Cool” as deck:“Cool”, which `straightQuotes` would
+    /// take for a typed deck:"Cool".
+    static func quotingCurlyTerms(in search: String) -> String {
+        var result = ""
+        var index = search.startIndex
+        while index < search.endIndex {
+            var start = index
+            let next = search.index(after: index)
+            if search[index] == "-", next < search.endIndex { start = next }
+            if search[start].isWhitespace || search[start] == "(" {
+                let end = search.index(after: start)
+                result += search[index..<end]
+                index = end
+                continue
+            }
+            let end = endOfTerm(in: search, from: start)
+            let term = Array(search[start..<end])
+            let quotes = quotes(in: term)
+            let isBare = !quotes.isEmpty && !quotes.contains { term[$0] == "\"" }
+            result += search[index..<start]
+            result += isBare ? "\"" + String(term) + "\"" : String(term)
+            index = end
+        }
+        return result
+    }
+
+    /// Where the straight and curly quotes are, without the escaped ones.
+    private static func quotes(in text: [Character]) -> [Int] {
+        var quotes: [Int] = []
+        var isEscaped = false
+        for (index, character) in text.enumerated() {
+            if !isEscaped, "\"“”„".contains(character) { quotes.append(index) }
+            isEscaped = !isEscaped && character == "\\"
+        }
+        return quotes
+    }
+
+    /// Whether Anki ends a term at the character.
+    private static func separatesTerms(_ character: Character) -> Bool {
+        character.isWhitespace || "()\"".contains(character)
+    }
+
+    /// Whether text quoted from here on is a term, or all that follows the
+    /// colon in one, as in deck:"…".
+    private static func beginsTerm(_ quote: Int, in search: [Character]) -> Bool {
+        let start = search[..<quote].lastIndex(where: separatesTerms).map { $0 + 1 } ?? 0
+        let head = search[start..<quote]
+        return head.isEmpty || head == ["-"] || head.firstIndex(of: ":") == quote - 1
     }
 
     /// The quote, among those after it, that ends the text `opening` begins.
@@ -170,22 +223,27 @@ public enum SearchTerms {
             guard quote + 1 < typed.count, !typed[quote + 1].isWhitespace, typed[quote + 1] != ")" else { return false }
             return quote == 0 || typed[quote - 1].isWhitespace || "(-:\"“”„".contains(typed[quote - 1])
         }
-        let isStraight = typed[opening] == "\""
-        let straight = later.first { typed[$0] == "\"" }
+        func endsTerm(_ quote: Int) -> Bool {
+            quote + 1 == typed.count || separatesTerms(typed[quote + 1])
+        }
+        let straight = typed[opening] == "\"" ? later.first { typed[$0] == "\"" } : nil
         // A straight pair is as Anki reads it, unless its second quote looks
         // like the start of the next term: then the first may end in a curly one.
-        if isStraight, let straight, !beginsText(straight) { return straight }
+        if let straight, !beginsText(straight) { return straight }
         var depth = 0
         for quote in later {
-            if beginsText(quote) {
+            if beginsText(quote) || ("“„".contains(typed[quote]) && !endsTerm(quote)) {
                 depth += 1
             } else if depth > 0 {
                 depth -= 1
-            } else {
+            } else if endsTerm(quote) || typed[opening..<quote].contains(where: \.isWhitespace) {
                 return quote
+            } else {
+                // Text without a space, within a longer word, needs no quotes.
+                break
             }
         }
-        return isStraight ? straight : later.first
+        return straight
     }
 
     /// Whether the chip's term limits the whole search.

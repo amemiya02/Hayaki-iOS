@@ -55,7 +55,7 @@ public struct BrowseScreen: View {
     ) {
         self.store = store
         let model = CardBrowserModel(store: store)
-        model.searchText = initialSearch
+        model.showWrittenSearch(initialSearch)
         _model = State(initialValue: model)
         _initialCardID = State(initialValue: initialCardID)
         _sheet = State(initialValue: sheet)

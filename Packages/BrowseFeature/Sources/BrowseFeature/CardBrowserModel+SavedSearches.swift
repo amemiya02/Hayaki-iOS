@@ -20,7 +20,7 @@ extension CardBrowserModel {
     }
 
     public func openSavedSearch(_ saved: SavedBrowserSearch) async {
-        searchText = saved.query
+        showWrittenSearch(saved.query)
         await search()
     }
 

@@ -32,8 +32,8 @@ extension CardBrowserModel {
             let builtQuery = nodes.isEmpty ? "" : try await store.core.buildSearchString(.with {
                 $0.group = .with { $0.nodes = nodes }
             }).val
-            filterSelection = (query, filters, builtQuery)
-            searchText = builtQuery
+            showWrittenSearch(builtQuery)
+            filterSelection = (query, filters, searchText)
             failure = nil
         } catch {
             failure = error.message

@@ -320,7 +320,8 @@ struct BrowseChipSearchTests {
         (#"deck:"French Nouns” "to go""#, #"deck:"French Nouns" "to go""#),
         (#"deck:"French Nouns” or deck:"French Verbs”"#, #"deck:"French Nouns" or deck:"French Verbs""#),
         (#"(-"to go” or „to eat“) is:new"#, #"(-"to go" or "to eat") is:new"#),
-        (#"gato“is:new”perro"#, #"gato"is:new"perro"#),
+        (#"deck:“French Verbs”is:new"#, #"deck:"French Verbs"is:new"#),
+        (#"“to go”“to eat”"#, #""to go""to eat""#),
         (#""say \"hi\"”"#, #""say \"hi\"""#),
         (#"deck:"The “Cool” Deck" “chouette”"#, #"deck:"The “Cool” Deck" "chouette""#),
         (#"deck:"The “Cool” Deck”"#, #"deck:"The “Cool” Deck""#),
@@ -330,10 +331,86 @@ struct BrowseChipSearchTests {
         (#"deck:"7” Records" “chouette”"#, #"deck:"7” Records" "chouette""#),
         (#""say “hi” "perro"#, #""say “hi” "perro"#),
         (#"deck:"French “Nouns”"#, #"deck:"French “Nouns”"#),
+        (#"deck:“他说“好”了”"#, #"deck:"他说“好”了""#),
+        // Within a word, or without the other of the pair, they quote nothing.
+        ("deck:“红宝书”词汇 is:new", "deck:“红宝书”词汇 is:new"),
+        ("-deck:“红宝书”词汇 “to go”", #"-deck:“红宝书”词汇 "to go""#),
+        ("deck:他说“好”了 or 他说“好”", "deck:他说“好”了 or 他说“好”"),
+        ("7” tablet or 8” tablet", "7” tablet or 8” tablet"),
+        ("“gato perro", "“gato perro"),
     ])
     func straightQuotes(typed: String, read: String) {
         #expect(SearchTerms.straightQuotes(in: typed) == read)
         #expect(SearchTerms.straightQuotes(in: read) == read)
+    }
+
+    @Test("A name with curly quotes, in a search the app wrote, stays that name in every search after it", arguments: [
+        "“红宝书”词汇", "他说“好”了", "“Cool”", "“A”::“B”", "7”", "„Say \"hi\"“", "The “Cool” Deck",
+    ])
+    func writtenSearches(name: String) async throws {
+        let suite = "BrowseChipTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: name)
+            let other = try await store.addDeck(named: "Spanish")
+            let tag = name.replacing(" ", with: "-")
+            try await store.addBasicCard(front: "abandon", back: "to leave", inDeck: deck, tags: [tag])
+            try await store.addBasicCard(front: "abate", back: "to lessen", inDeck: deck, tags: [tag])
+            try await store.addBasicCard(front: "gato", back: "cat", inDeck: other)
+
+            // Browse opened from the reviewer, and a word added to its search.
+            let opened = CardBrowserModel(store: store, defaults: defaults)
+            opened.showWrittenSearch(try await store.core.buildSearchString(.with { $0.deck = name }).val)
+            await opened.search()
+            #expect(await opened.shownFronts() == ["abandon", "abate"])
+            opened.searchText += " abandon"
+            await opened.submitSearch()
+            #expect(await opened.shownFronts() == ["abandon"], "\(opened.searchText)")
+            await opened.openRecentSearch(try #require(opened.recentSearches.first))
+            #expect(await opened.shownFronts() == ["abandon"], "\(opened.searchText)")
+
+            // Filters, a chip, and Filters again: nothing typed at all.
+            let model = CardBrowserModel(store: store, defaults: defaults)
+            await model.applyFilters([.deck(name), .tag(tag)])
+            #expect(model.filterDraft.filters == [.deck(name), .tag(tag)])
+            await model.toggle(.new)
+            await model.applyFilters(model.filterDraft.filters, query: model.filterDraft.query)
+            #expect(await model.shownFronts() == ["abandon", "abate"], "\(model.searchText)")
+            await model.submitSearch()
+            #expect(await model.shownFronts() == ["abandon", "abate"], "\(model.searchText)")
+
+            await model.saveSearch(named: "Saved")
+            await model.openSavedSearch(try #require(model.savedSearches.first))
+            await model.submitSearch()
+            #expect(await model.shownFronts() == ["abandon", "abate"], "\(model.searchText)")
+
+            await model.applyFilters([.deck(name), .deck("Spanish")], query: "")
+            await model.submitSearch()
+            #expect(await model.shownFronts() == ["abandon", "abate", "gato"], "\(model.searchText)")
+        }
+    }
+
+    @Test("Straight quotes around the terms that hold curly ones change nothing for the core", arguments: [
+        ("deck:“Cool” is:new", #""deck:“Cool”" is:new"#),
+        ("-note:“Cool”", #"-"note:“Cool”""#),
+        ("(deck:“A OR -(tag:B” 7”)) gato", #"("deck:“A" OR -("tag:B”" "7”")) gato"#),
+        (#"deck:\"“Cool”\""#, #""deck:\"“Cool”\"""#),
+        (#""deck:The “Cool” Deck" front:"“Cool”""#, #""deck:The “Cool” Deck" front:"“Cool”""#),
+        ("  gato -perro (rojo or -flag:0)", "  gato -perro (rojo or -flag:0)"),
+        // Not a search the core reads; it still has to come out whole.
+        (#"(“gato -"perro"#, #"("“gato" -"perro"#),
+    ])
+    func quotingCurlyTerms(written: String, shown: String) async throws {
+        #expect(SearchTerms.quotingCurlyTerms(in: written) == shown)
+        #expect(SearchTerms.quotingCurlyTerms(in: shown) == shown)
+        #expect(SearchTerms.straightQuotes(in: shown) == shown)
+        try await withTemporaryCollection { store in
+            func read(_ search: String) async -> String? {
+                try? await store.core.buildSearchString(.with { $0.parsableText = search }).val
+            }
+            #expect(await read(shown) == read(written))
+        }
     }
 
     @Test("Submitted searches the core accepts are offered again, most recent first, once each")
