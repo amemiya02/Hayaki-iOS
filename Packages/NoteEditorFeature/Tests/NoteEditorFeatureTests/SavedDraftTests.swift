@@ -72,6 +72,60 @@ struct SavedDraftTests {
 
     enum Ending: CaseIterable { case added, discarded, startedOver, emptied }
 
+    @Test("No file stays once what the last note left in the editor is cleared as well", arguments: Leftover.allCases)
+    func removesTheFile(afterClearing leftover: Leftover) async throws {
+        try await withTemporaryCollection { store in
+            try await leaveEditor(of: store) { editor in
+                if leftover == .pinnedField { try await editor.setSticky(true, ofField: 1) }
+                editor.setText("tener", ofField: 0)
+                switch leftover {
+                case .tag: editor.addTags("lesson1")
+                case .pinnedField: editor.setText("Genki", ofField: 1)
+                }
+                #expect(await editor.add().cardCount == 1)
+                editor.setText("hacer", ofField: 0)
+                editor.saveDraft()
+                #expect(store.keepsDraft)
+
+                editor.setText("", ofField: 0)
+                switch leftover {
+                case .tag: editor.removeTag("lesson1")
+                case .pinnedField: editor.setText("", ofField: 1)
+                }
+            }
+            #expect(!store.keepsDraft)
+
+            let next = NoteEditorModel(keepingDraftIn: store)
+            await next.load()
+            #expect(!next.showsRestoredDraft)
+        }
+    }
+
+    enum Leftover: CaseIterable { case tag, pinnedField }
+
+    @Test("A field, a tag or an image alone is enough to be kept", arguments: Content.allCases)
+    func keeps(_ content: Content) async throws {
+        try await withTemporaryCollection { store in
+            let image = try TestImage.encoded(as: .png)
+            try await leaveEditor(of: store, typedTags: content == .typedTag ? "verbs" : "") { editor in
+                switch content {
+                case .field: editor.setText("to have", ofField: 1)
+                case .tag: editor.addTags("verbs")
+                case .typedTag: break
+                case .image: try await editor.startImageOcclusion(with: image)
+                }
+            }
+            #expect(store.keepsDraft)
+
+            let next = NoteEditorModel(keepingDraftIn: store)
+            await next.load()
+            #expect(next.showsRestoredDraft)
+            #expect(next.hasChanges)
+        }
+    }
+
+    enum Content: CaseIterable { case field, tag, typedTag, image }
+
     @Test("Starting over goes back to the note type and deck a new editor opens with")
     func startsOver() async throws {
         try await withTemporaryCollection { store in

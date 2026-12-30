@@ -918,7 +918,10 @@ public final class NoteEditorModel {
     public func saveDraft(typedTags: String = "") {
         guard let draftFile, state == .ready else { return }
         let tags = tags(adding: typedTags)
-        guard hasChanges || tags != self.tags else { return draftFile.remove() }
+        // Clearing a tag or a pinned field the last note left is a change too,
+        // but leaves nothing to give back.
+        let isEmpty = tags.isEmpty && pendingOcclusionImage == nil && shownFields.allSatisfy { fields[$0].content.isEmpty }
+        guard !isEmpty, hasChanges || tags != self.tags else { return draftFile.remove() }
         draftFile.write(SavedDraft(
             notetypeID: notetypeID, deckID: deckID,
             fields: shownFields.map { SavedDraft.Field(name: fields[$0].name, content: fields[$0].content) },
