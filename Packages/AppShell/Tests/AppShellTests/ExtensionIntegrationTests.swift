@@ -1,8 +1,9 @@
 @testable import AppShell
-import CollectionStore
+@testable import CollectionStore
 import CollectionTesting
 import ExtensionBridge
 import Foundation
+import Synchronization
 import Testing
 
 @MainActor
@@ -156,6 +157,18 @@ final class WidgetPublicationTests {
         return bridge.snapshot()?.decks(at: date)?.first { $0.id == deck }
     }
 
+    /// Runs `action` in the middle of the first reading of the collection:
+    /// today's cards are counted and the later days' are not.
+    private func duringTheReading(of store: CollectionStore, _ action: @escaping @Sendable (CollectionStore) async throws -> Void) {
+        let isFirst = Mutex(true)
+        store.rwkvPreparation.status = { [weak store] _ in
+            if isFirst.withLock({ first in defer { first = false }; return first }), let store {
+                try? await action(store)
+            }
+            return .init()
+        }
+    }
+
     @Test("After a finished day, the widgets already have the cards of the days that follow")
     func laterDays() async throws {
         try await withTemporaryCollection { store in
@@ -210,6 +223,76 @@ final class WidgetPublicationTests {
 
             #expect(try await published(deck, in: store)?.review == 0)
             #expect(try await published(deck, in: store, daysAhead: 1) == nil)
+        }
+    }
+
+    @Test("Publications that start together read an unchanged collection once")
+    func sharedReading() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Phrases")
+            try await store.addBasicNotes(count: 1, toDeck: deck)
+
+            async let first: Void = service.publish(store: store, profile: profile, isCurrent: { true })
+            async let second: Void = service.publish(store: store, profile: profile, isCurrent: { true })
+            _ = await (first, second)
+
+            #expect(service.startedPublication == 1)
+            #expect(try await published(deck, in: store)?.new == 1)
+
+            // Time alone changes the counts, so a later publication reads again.
+            await service.publish(store: store, profile: profile, isCurrent: { true })
+            #expect(service.startedPublication == 2)
+        }
+    }
+
+    @Test("A change while the collection is being read for two publications reaches the widgets")
+    func changeDuringTheReading() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Phrases")
+            try await store.addBasicNotes(count: 1, toDeck: deck)
+            duringTheReading(of: store) { try await $0.addBasicNotes(count: 1, toDeck: deck) }
+
+            async let first: Void = service.publish(store: store, profile: profile, isCurrent: { true })
+            async let second: Void = service.publish(store: store, profile: profile, isCurrent: { true })
+            _ = await (first, second)
+
+            #expect(try await published(deck, in: store)?.new == 2)
+        }
+    }
+
+    @Test("A publication that overtakes one with later days counts those too")
+    func overtakingTheLaterDays() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Phrases")
+            let cards = try await store.addBasicNotes(count: 1, toDeck: deck)
+            duringTheReading(of: store) { [service, profile] store in
+                try await store.makeDue(inDays: 1, cards)
+                await service.publish(store: store, profile: profile, includingLaterDays: false, isCurrent: { true })
+            }
+
+            await service.publish(store: store, profile: profile, isCurrent: { true })
+
+            #expect(service.startedPublication == 2)
+            #expect(try await published(deck, in: store)?.new == 0)
+            #expect(try await published(deck, in: store, daysAhead: 1)?.review == 1)
+        }
+    }
+
+    @Test("A cancelled publication does not take the one that shares its reading with it")
+    func cancelledReading() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Phrases")
+            try await store.addBasicNotes(count: 1, toDeck: deck)
+
+            let first = Task { await service.publish(store: store, profile: profile, isCurrent: { true }) }
+            while service.startedPublication == 0 { await Task.yield() }
+            let second = Task { await service.publish(store: store, profile: profile, isCurrent: { true }) }
+            await Task.yield()
+            first.cancel()
+            await first.value
+            await second.value
+
+            #expect(try await published(deck, in: store)?.new == 1)
         }
     }
 }

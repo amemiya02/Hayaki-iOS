@@ -25,8 +25,19 @@ final class AppExtensions {
     @ObservationIgnored private let bridge: ExtensionBridge
     @ObservationIgnored private var noteTypeCache: (profileID: UUID, types: [ExtensionNoteType])?
     @ObservationIgnored private var noteTypeRevision = 0
-    @ObservationIgnored private var startedPublication = 0
+    @ObservationIgnored private(set) var startedPublication = 0
     @ObservationIgnored private var completedPublication = 0
+    /// The last publication started, while it reads the collection.
+    @ObservationIgnored private var reading: Reading?
+
+    private struct Reading {
+        let store: CollectionStore
+        let profile: CollectionProfile
+        let revision: UInt64
+        let includesLaterDays: Bool
+        /// Whether it finished, rather than failed or was cancelled.
+        let task: Task<Bool, Never>
+    }
 
     init(bridge: ExtensionBridge) { self.bridge = bridge }
 
@@ -61,20 +72,37 @@ final class AppExtensions {
         store: CollectionStore, profile: CollectionProfile, includingLaterDays: Bool = true,
         isCurrent: @escaping () -> Bool
     ) async {
-        guard isCurrent(), store.allowsNewProfileWork else { return }
+        // Publications often start together, at launch above all. One reading
+        // serves them all, unless the collection changes in the meantime.
+        while let reading, reading.store === store, reading.profile == profile,
+              reading.revision == store.changeRevision, reading.includesLaterDays || !includingLaterDays {
+            if await reading.task.value, reading.revision == store.changeRevision { return }
+        }
+        guard isCurrent(), store.allowsNewProfileWork, !Task.isCancelled else { return }
+        // This one may finish before an older one that also counts the later days, and then replaces it.
+        let includingLaterDays = includingLaterDays || reading?.includesLaterDays == true
         startedPublication += 1
         let publication = startedPublication
-        guard var snapshot = try? await readSnapshot(
-            store: store, profile: profile, includingLaterDays: includingLaterDays
-        ), isCurrent(), store.allowsNewProfileWork, !Task.isCancelled, publication > completedPublication
-        else { return }
+        let task = Task {
+            defer { if publication == startedPublication { reading = nil } }
+            guard var snapshot = try? await readSnapshot(
+                store: store, profile: profile, includingLaterDays: includingLaterDays
+            ), isCurrent(), store.allowsNewProfileWork, !Task.isCancelled, publication > completedPublication
+            else { return false }
 
-        completedPublication = publication
-        let stored = bridge.snapshot()
-        if !includingLaterDays, let stored { snapshot.keepLaterDays(of: stored) }
-        if snapshot != stored, (try? bridge.publish(snapshot)) != nil {
-            reloadWidgets()
+            completedPublication = publication
+            let stored = bridge.snapshot()
+            if !includingLaterDays, let stored { snapshot.keepLaterDays(of: stored) }
+            if snapshot != stored, (try? bridge.publish(snapshot)) != nil {
+                reloadWidgets()
+            }
+            return true
         }
+        reading = Reading(
+            store: store, profile: profile, revision: store.changeRevision,
+            includesLaterDays: includingLaterDays, task: task
+        )
+        await withTaskCancellationHandler { _ = await task.value } onCancel: { task.cancel() }
     }
 
     /// Widgets follow the selected theme's accent.
@@ -106,20 +134,22 @@ final class AppExtensions {
     private func readSnapshot(
         store: CollectionStore, profile: CollectionProfile, includingLaterDays: Bool
     ) async throws -> ExtensionSnapshot {
-        let nextDayAt = try await store.core.schedTimingToday().nextDayAt
-        let root = try await store.core.deckTree(.with { $0.now = Int64(Date.now.timeIntervalSince1970) })
         let normalDecks = try await store.core.getDeckNames(.with {
             $0.skipEmptyDefault = false
             $0.includeFiltered = false
         })
+        let defaults = try await store.core.defaultsForAdding(.init())
+        let types = try await noteTypes(in: store, profileID: profile.id)
+        // Counting takes longest, so it comes last: at launch the deck list
+        // asks for its own counts at the same time and need not wait for these.
+        let nextDayAt = try await store.core.schedTimingToday().nextDayAt
+        let root = try await store.core.deckTree(.with { $0.now = Int64(Date.now.timeIntervalSince1970) })
         var decks = Self.deckRows(root.children)
         // The tree can hide an empty Default deck that people may still add to.
         let ids = Set(decks.map(\.id))
         decks.append(contentsOf: normalDecks.entries.filter { !ids.contains($0.id) }.map {
             ExtensionDeck(id: $0.id, name: $0.name, isFiltered: false, new: 0, learning: 0, review: 0, isVisibleInWidget: false)
         })
-        let defaults = try await store.core.defaultsForAdding(.init())
-        let types = try await noteTypes(in: store, profileID: profile.id)
         var laterDays: [[ExtensionDeckCounts]] = []
         // RWKV scheduling chooses the reviews of the current day only, so with
         // it the core gives today's review counts for every later day.
