@@ -99,7 +99,10 @@ extension DeckOptionsModel {
         get { selectedConfig.easyDaysPercentages }
         set {
             guard newValue.count == 7, newValue.allSatisfy({ (0...1).contains($0) }) else { return }
-            selectedConfig.easyDaysPercentages = newValue
+            // No percentages also mean seven normal days, so with those again
+            // the preset is as it was saved.
+            let savedWithoutAny = selectedIndex.flatMap { entries[$0].saved }?.config.easyDaysPercentages.isEmpty ?? false
+            selectedConfig.easyDaysPercentages = savedWithoutAny && newValue.allSatisfy { $0 == 1 } ? [] : newValue
         }
     }
 

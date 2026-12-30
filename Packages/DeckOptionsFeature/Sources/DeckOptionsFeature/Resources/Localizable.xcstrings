@@ -1914,22 +1914,6 @@
         }
       }
     },
-    "Easy interval (days)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「簡単」の間隔（日）"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "简单间隔（天）"
-          }
-        }
-      }
-    },
     "Edit Weights" : {
       "localizations" : {
         "ja" : {
@@ -2122,22 +2106,6 @@
         }
       }
     },
-    "Graduating interval (days)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "学習終了時の間隔（日）"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "毕业间隔（天）"
-          }
-        }
-      }
-    },
     "Hard interval" : {
       "localizations" : {
         "ja" : {
@@ -2298,38 +2266,6 @@
         }
       }
     },
-    "Maximum answer seconds" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回答時間の上限（秒）"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最长作答时间（秒）"
-          }
-        }
-      }
-    },
-    "Maximum interval (days)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最大間隔（日）"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最长间隔（天）"
-          }
-        }
-      }
-    },
     "Minimum" : {
       "localizations" : {
         "ja" : {
@@ -2342,22 +2278,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最少"
-          }
-        }
-      }
-    },
-    "Minimum interval (days)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最小間隔（日）"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最短间隔（天）"
           }
         }
       }
@@ -2486,22 +2406,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "优化当前预设"
-          }
-        }
-      }
-    },
-    "Override active" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "個別の上限を適用中"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已应用单独上限"
           }
         }
       }
@@ -3366,6 +3270,223 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "权重"
+          }
+        }
+      }
+    },
+    "Graduating interval" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "学習終了時の間隔"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "毕业间隔"
+          }
+        }
+      }
+    },
+    "Easy interval" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「簡単」の間隔"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "简单间隔"
+          }
+        }
+      }
+    },
+    "Minimum interval" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最小間隔"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最短间隔"
+          }
+        }
+      }
+    },
+    "Maximum interval" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大間隔"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最长间隔"
+          }
+        }
+      }
+    },
+    "Maximum answer seconds" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回答時間の上限"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最长作答时间"
+          }
+        }
+      }
+    },
+    "s" : {
+      "comment" : "The unit seconds, after a number.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "秒"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "秒"
+          }
+        }
+      }
+    },
+    "%lld new" : {
+      "comment" : "A daily limit for new cards, beside one for reviews.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新規 %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新卡片 %lld"
+          }
+        }
+      }
+    },
+    "%lld reviews" : {
+      "comment" : "A daily limit for reviews, beside one for new cards.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld review"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld reviews"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復習 %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复习 %lld"
+          }
+        }
+      }
+    },
+    "Same as preset" : {
+      "comment" : "Beside “This deck” or “Today only” in the daily limits, when no limit is set there.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プリセットと同じ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与预设相同"
+          }
+        }
+      }
+    },
+    "Same as this deck" : {
+      "comment" : "Beside “Today only” in the daily limits, when only the deck has limits of its own.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデッキと同じ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与此牌组相同"
+          }
+        }
+      }
+    },
+    "day" : {
+      "comment" : "The unit after a field that holds 1.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "天"
+          }
+        }
+      }
+    },
+    "days" : {
+      "comment" : "The unit after a field that holds any number but 1.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "天"
           }
         }
       }

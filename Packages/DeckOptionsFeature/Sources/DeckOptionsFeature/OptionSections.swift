@@ -23,7 +23,11 @@ struct DailyLimitsSection: View {
                     Text("Maximum reviews/day", bundle: .module)
                 }
             } label: {
-                scopeLabel(Text("This deck", bundle: .module), active: model.deckNewCardsLimit != nil || model.deckReviewsLimit != nil)
+                LabeledContent {
+                    OwnLimits(limits: model.deckLimits, otherwise: Text("Same as preset", bundle: .module))
+                } label: {
+                    Text("This deck", bundle: .module)
+                }
             }
             DisclosureGroup {
                 LimitOverrideRow(value: $model.todayNewCardsLimit, suggested: model.suggestedTodayNewCardsLimit, identifier: "today-new-limit") {
@@ -33,7 +37,13 @@ struct DailyLimitsSection: View {
                     Text("Maximum reviews/day", bundle: .module)
                 }
             } label: {
-                scopeLabel(Text("Today only", bundle: .module), active: model.todayNewCardsLimit != nil || model.todayReviewsLimit != nil)
+                LabeledContent {
+                    OwnLimits(limits: model.todayLimits, otherwise: model.deckLimits == nil
+                        ? Text("Same as preset", bundle: .module)
+                        : Text("Same as this deck", bundle: .module))
+                } label: {
+                    Text("Today only", bundle: .module)
+                }
             }
             Toggle(isOn: $model.newCardsIgnoreReviewLimit) {
                 Text("New cards ignore review limit", bundle: .module)
@@ -49,12 +59,20 @@ struct DailyLimitsSection: View {
             Text("The first two values are shared by every deck using this preset. Deck and today overrides affect this deck. Both switches apply to the whole collection.", bundle: .module)
         }
     }
+}
 
-    private func scopeLabel(_ title: Text, active: Bool) -> some View {
-        LabeledContent {
-            if active { Text("Override active", bundle: .module) }
-        } label: {
-            title
+/// The limits set for this deck or for today, or where its limits come from without any.
+private struct OwnLimits: View {
+    let limits: String?
+    let otherwise: Text
+
+    var body: some View {
+        if let limits {
+            Text(verbatim: limits)
+                .hayakiNumeric()
+                .foregroundStyle(SemanticColor.secondaryInk)
+        } else {
+            otherwise.foregroundStyle(SemanticColor.tertiaryInk)
         }
     }
 }
@@ -94,12 +112,12 @@ struct StepsSections: View {
             }
             .offerOptionDefault { model.learningSteps = Steps.format(model.settings.defaults.config.learnSteps) }
             if !model.fsrsEnabled {
-                NumberRow(value: $model.graduatingInterval, identifier: "graduating-interval") {
-                    Text("Graduating interval (days)", bundle: .module)
+                NumberRow(value: $model.graduatingInterval, unit: .days, identifier: "graduating-interval") {
+                    Text("Graduating interval", bundle: .module)
                 }
                 .restorePresetDefault(model, \.graduatingIntervalGood)
-                NumberRow(value: $model.easyGraduatingInterval, identifier: "easy-graduating-interval") {
-                    Text("Easy interval (days)", bundle: .module)
+                NumberRow(value: $model.easyGraduatingInterval, unit: .days, identifier: "easy-graduating-interval") {
+                    Text("Easy interval", bundle: .module)
                 }
                 .restorePresetDefault(model, \.graduatingIntervalEasy)
             }
@@ -124,8 +142,8 @@ struct StepsSections: View {
             }
             .offerOptionDefault { model.relearningSteps = Steps.format(model.settings.defaults.config.relearnSteps) }
             if !model.fsrsEnabled {
-                NumberRow(value: $model.minimumLapseInterval, identifier: "minimum-lapse-interval") {
-                    Text("Minimum interval (days)", bundle: .module)
+                NumberRow(value: $model.minimumLapseInterval, unit: .days, identifier: "minimum-lapse-interval") {
+                    Text("Minimum interval", bundle: .module)
                 }
                 .restorePresetDefault(model, \.minimumLapseInterval)
             }
@@ -230,71 +248,6 @@ struct BuryingSection: View {
 }
 
 // MARK: Rows
-
-struct NumberRow<Label: View>: View {
-    @Binding var value: Int
-    let identifier: String
-    @ViewBuilder let label: Label
-    /// The digits as typed. The model gets each number as it is typed: a
-    /// number pad has no Return key to commit it before Save is tapped.
-    @State private var text = ""
-    @FocusState private var isFocused: Bool
-
-    var body: some View {
-        LabeledContent {
-            TextField(text: $text, prompt: Text(value, format: .number)) { label }
-                .multilineTextAlignment(.trailing)
-                .accessibilityIdentifier(identifier, isEnabled: !identifier.isEmpty)
-                // Monospaced digits for limits, intervals and other numbers.
-                .hayakiNumeric()
-                // Room for four digits, leaving the rest to the label.
-                .frame(maxWidth: 80)
-                .focused($isFocused)
-                #if os(iOS)
-                .keyboardType(.numberPad)
-                #endif
-                .onAppear { text = String(value) }
-                .onChange(of: text) { _, typed in
-                    if let number = Int(typed.filter(\.isASCII).filter(\.isNumber).prefix(9)) { value = number }
-                }
-                // Shows the number as the model holds it: limited to what
-                // Anki accepts, or another preset's after switching.
-                .onChange(of: value) { _, number in
-                    if !isFocused, Int(text) != number { text = String(number) }
-                }
-                .onChange(of: isFocused) { _, focused in
-                    if !focused { text = String(value) }
-                }
-        } label: {
-            label
-        }
-    }
-}
-
-private struct StepsRow<Label: View>: View {
-    @Binding var text: String
-    let isInvalid: Bool
-    let identifier: String
-    @ViewBuilder let label: Label
-
-    var body: some View {
-        LabeledContent {
-            TextField(text: $text, prompt: Text(verbatim: "1m 10m")) { label }
-                .multilineTextAlignment(.trailing)
-                .accessibilityIdentifier(identifier)
-                // Steps are digits with ASCII unit letters (1m 10m 1d).
-                .hayakiNumeric()
-                .autocorrectionDisabled()
-                .foregroundStyle(isInvalid ? Color.red : Color.primary)
-                #if os(iOS)
-                .textInputAutocapitalization(.never)
-                .keyboardType(.asciiCapable)
-                #endif
-        } label: {
-            label
-        }
-    }
-}
 
 private struct StepsFooter<Help: View>: View {
     let error: String?

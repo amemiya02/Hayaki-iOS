@@ -1,4 +1,5 @@
 import AnkiProto
+import Foundation
 
 public typealias NewCardGatherOrder = Anki_DeckConfig_DeckConfig.Config.NewCardGatherPriority
 public typealias NewCardSortOrder = Anki_DeckConfig_DeckConfig.Config.NewCardSortOrder
@@ -88,6 +89,20 @@ extension DeckOptionsModel {
     var suggestedTodayReviewsLimit: Int {
         let limits = settings.currentDeck.limits
         return limits.hasReviewToday ? Int(limits.reviewToday) : (deckReviewsLimit ?? reviewsPerDay)
+    }
+
+    /// The limits this deck has of its own, such as "10 new · 200 reviews", or nil.
+    var deckLimits: String? { Self.limits(new: deckNewCardsLimit, reviews: deckReviewsLimit) }
+
+    /// The limits for today only, or nil.
+    var todayLimits: String? { Self.limits(new: todayNewCardsLimit, reviews: todayReviewsLimit) }
+
+    private static func limits(new: Int?, reviews: Int?) -> String? {
+        let set = [
+            new.map { String(localized: "\($0) new", bundle: .module, comment: "A daily limit for new cards, beside one for reviews.") },
+            reviews.map { String(localized: "\($0) reviews", bundle: .module, comment: "A daily limit for reviews, beside one for new cards.") },
+        ].compactMap(\.self)
+        return set.isEmpty ? nil : set.joined(separator: " · ")
     }
 
     public var newCardsIgnoreReviewLimit: Bool {

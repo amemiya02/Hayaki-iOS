@@ -112,8 +112,8 @@ struct FSRSSimulatorScreen: View {
                 Text("Easy Days", bundle: .module)
             }
             DisclosureGroup {
-                SimulatorNumberRow(value: $input.maximumInterval, range: 1...36_500) {
-                    Text("Maximum interval (days)", bundle: .module)
+                SimulatorNumberRow(value: $input.maximumInterval, range: 1...36_500, unit: .days) {
+                    Text("Maximum interval", bundle: .module)
                 }
                 Picker(selection: $input.reviewOrder) {
                     ForEach(ReviewSortOrder.choices(fsrs: true), id: \.self) { order in
@@ -280,37 +280,14 @@ struct FSRSSimulatorScreen: View {
 private struct SimulatorNumberRow<Label: View>: View {
     @Binding var value: Int
     let range: ClosedRange<Int>
+    var unit: OptionUnit?
     @ViewBuilder let label: Label
 
     var body: some View {
         NumberRow(value: Binding { value } set: {
             value = min(max($0, range.lowerBound), range.upperBound)
-        }, identifier: "") {
+        }, unit: unit, identifier: "") {
             label
-        }
-    }
-}
-
-struct EasyDaysRows: View {
-    @Binding var values: [Float]
-
-    var body: some View {
-        let weekdays = Calendar.current.weekdaySymbols
-        ForEach(0..<7, id: \.self) { day in
-            Picker(selection: Binding {
-                values.indices.contains(day) ? values[day] : 1
-            } set: { value in
-                if values.count < 7 {
-                    values.append(contentsOf: repeatElement(1, count: 7 - values.count))
-                }
-                values[day] = value
-            }) {
-                Text("Minimum", bundle: .module).tag(Float(0))
-                Text("Reduced", bundle: .module).tag(Float(0.5))
-                Text("Normal", bundle: .module).tag(Float(1))
-            } label: {
-                Text(verbatim: weekdays[(day + 1) % 7])
-            }
         }
     }
 }

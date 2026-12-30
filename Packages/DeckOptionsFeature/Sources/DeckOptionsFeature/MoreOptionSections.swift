@@ -6,7 +6,7 @@ struct TimerSection: View {
 
     var body: some View {
         Section {
-            NumberRow(value: $model.maximumAnswerSeconds, identifier: "maximum-answer-seconds") {
+            NumberRow(value: $model.maximumAnswerSeconds, unit: .seconds, identifier: "maximum-answer-seconds") {
                 Text("Maximum answer seconds", bundle: .module)
             }
             .restorePresetDefault(model, \.capAnswerTimeToSecs)
@@ -48,11 +48,11 @@ struct AutoAdvanceSection: View {
 
     var body: some View {
         Section {
-            DecimalOptionRow(value: $model.secondsToShowQuestion) {
+            DecimalOptionRow(value: $model.secondsToShowQuestion, unit: .seconds) {
                 Text("Seconds to show question", bundle: .module)
             }
             .restorePresetDefault(model, \.secondsToShowQuestion)
-            DecimalOptionRow(value: $model.secondsToShowAnswer) {
+            DecimalOptionRow(value: $model.secondsToShowAnswer, unit: .seconds) {
                 Text("Seconds to show answer", bundle: .module)
             }
             .restorePresetDefault(model, \.secondsToShowAnswer)
@@ -103,12 +103,12 @@ struct AdvancedSchedulingSection: View {
 
     var body: some View {
         Section {
-            NumberRow(value: $model.maximumReviewInterval, identifier: "maximum-review-interval") {
-                Text("Maximum interval (days)", bundle: .module)
+            NumberRow(value: $model.maximumReviewInterval, unit: .days, identifier: "maximum-review-interval") {
+                Text("Maximum interval", bundle: .module)
             }
             .restorePresetDefault(model, \.maximumReviewInterval)
             if model.fsrsEnabled {
-                DecimalOptionRow(value: $model.historicalRetention, percentage: true) {
+                DecimalOptionRow(value: $model.historicalRetention, unit: .percent) {
                     Text("Historical retention", bundle: .module)
                 }
                 .restorePresetDefault(model, \.historicalRetention)
@@ -130,23 +130,23 @@ struct AdvancedSchedulingSection: View {
                     FSRSCutoffEstimateLabel(model: model)
                 }
             } else {
-                DecimalOptionRow(value: $model.initialEase, percentage: true) {
+                DecimalOptionRow(value: $model.initialEase, unit: .percent) {
                     Text("Starting ease", bundle: .module)
                 }
                 .restorePresetDefault(model, \.initialEase)
-                DecimalOptionRow(value: $model.easyMultiplier, percentage: true) {
+                DecimalOptionRow(value: $model.easyMultiplier, unit: .percent) {
                     Text("Easy bonus", bundle: .module)
                 }
                 .restorePresetDefault(model, \.easyMultiplier)
-                DecimalOptionRow(value: $model.intervalMultiplier, percentage: true) {
+                DecimalOptionRow(value: $model.intervalMultiplier, unit: .percent) {
                     Text("Interval modifier", bundle: .module)
                 }
                 .restorePresetDefault(model, \.intervalMultiplier)
-                DecimalOptionRow(value: $model.hardMultiplier, percentage: true) {
+                DecimalOptionRow(value: $model.hardMultiplier, unit: .percent) {
                     Text("Hard interval", bundle: .module)
                 }
                 .restorePresetDefault(model, \.hardMultiplier)
-                DecimalOptionRow(value: $model.lapseMultiplier, percentage: true) {
+                DecimalOptionRow(value: $model.lapseMultiplier, unit: .percent) {
                     Text("New interval", bundle: .module)
                 }
                 .restorePresetDefault(model, \.lapseMultiplier)
@@ -168,53 +168,6 @@ struct AdvancedSchedulingSection: View {
         } footer: {
             Text("Custom scheduling is a collection-wide setting.", bundle: .module)
         }
-    }
-}
-
-private struct DecimalOptionRow<Label: View>: View {
-    @Binding var value: Float
-    var percentage = false
-    @ViewBuilder let label: Label
-    @State private var draft = ""
-    @FocusState private var isFocused: Bool
-
-    private var scale: Float { percentage ? 100 : 1 }
-    private var format: FloatingPointFormatStyle<Float> {
-        .number.grouping(.never).precision(.fractionLength(0...2))
-    }
-
-    var body: some View {
-        LabeledContent {
-            HStack(spacing: 4) {
-                TextField(text: $draft) { label }
-                    .multilineTextAlignment(.trailing)
-                    .monospacedDigit()
-                    .frame(maxWidth: 90)
-                    .focused($isFocused)
-                    #if os(iOS)
-                    .keyboardType(.decimalPad)
-                    #endif
-                if percentage { Text(verbatim: "%") }
-            }
-            .onAppear { updateDraft() }
-            .onChange(of: draft) { _, draft in
-                if isFocused, let number = try? format.parseStrategy.parse(draft), number.isFinite {
-                    value = number / scale
-                }
-            }
-            .onChange(of: value) { _, _ in
-                if !isFocused { updateDraft() }
-            }
-            .onChange(of: isFocused) { _, focused in
-                if !focused { updateDraft() }
-            }
-        } label: {
-            label
-        }
-    }
-
-    private func updateDraft() {
-        draft = format.format(value * scale)
     }
 }
 
