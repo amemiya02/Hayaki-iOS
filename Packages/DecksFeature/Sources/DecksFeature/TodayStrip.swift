@@ -16,18 +16,10 @@ struct TodayStrip: View {
                 .fixedSize(horizontal: false, vertical: true)
             TodayBar(summary: summary)
             WrappingRow(spacing: 12, lineSpacing: 4) {
-                if summary.isCaughtUp {
-                    if let next = summary.next {
-                        Text(verbatim: TodayCopy.next(next))
-                    }
-                } else {
-                    legendItem(summary.counts.new, signal: .new) { String(localized: "\($0) new", bundle: .module) }
-                    legendItem(summary.counts.learning, signal: .learning) {
-                        String(localized: "\($0) learning", bundle: .module)
-                    }
-                    legendItem(summary.counts.due, signal: .due) { String(localized: "\($0) due", bundle: .module) }
+                if let next = summary.next {
+                    Text(verbatim: TodayCopy.next(next))
                 }
-                Text(verbatim: "· " + String(localized: "\(summary.studied) studied", bundle: .module))
+                ForEach(TodayPart.legend(of: summary)) { legendItem($0) }
             }
             .font(.subheadline)
             .monospacedDigit()
@@ -40,55 +32,70 @@ struct TodayStrip: View {
         .accessibilityIdentifier("today-strip")
     }
 
-    /// A count with its word after a dot in the signal colour: the word
-    /// carries the meaning, so colour is never the only cue.
-    private func legendItem(_ value: Int, signal: SemanticColor, word: (Int) -> String) -> some View {
-        HStack(spacing: 6) {
+    /// A count with its word after a dot in the colour of its part of the
+    /// bar: the word carries the meaning, so colour is never the only cue. A
+    /// queue with nothing left steps back.
+    private func legendItem(_ part: TodayPart) -> some View {
+        HStack(spacing: 5) {
             Circle()
-                .fill(signal.color)
+                .fill(part.count == 0 ? part.color.opacity(0.4) : part.color)
                 .frame(width: 8, height: 8)
-            Text(verbatim: word(value))
+            Text(TodayCopy.legend(part))
+                .foregroundStyle(part.count == 0 ? SemanticColor.tertiaryInk : SemanticColor.secondaryInk)
         }
         .fixedSize()
     }
 }
 
+/// A part of today's work: a segment of the bar, and its count in words below.
+struct TodayPart: Identifiable, Equatable {
+    enum Kind { case studied, new, learning, due }
+
+    let kind: Kind
+    let count: Int
+
+    var id: Kind { kind }
+
+    var color: Color {
+        switch kind {
+        case .studied: SemanticColor.tertiaryInk.opacity(0.4)
+        case .new: SemanticColor.new.color
+        case .learning: SemanticColor.learning.color
+        case .due: SemanticColor.due.color
+        }
+    }
+
+    /// What the words name, in the order of the bar: what was studied, once
+    /// something was, then every queue while cards are left, also an empty one.
+    static func legend(of summary: TodaySummary) -> [TodayPart] {
+        let studied = TodayPart(kind: .studied, count: summary.studied)
+        let queues = [
+            TodayPart(kind: .new, count: summary.counts.new),
+            TodayPart(kind: .learning, count: summary.counts.learning),
+            TodayPart(kind: .due, count: summary.counts.due),
+        ]
+        return (studied.count > 0 ? [studied] : []) + (summary.isCaughtUp ? [] : queues)
+    }
+}
+
 /// Today's work as one 6 pt bar: what was studied, in a quiet tone, then the
-/// new, learning and due cards left in their signal colours.
-private struct TodayBar: View {
+/// new, learning and due cards left in their signal colours. Once nothing is
+/// left the studied part fills it.
+struct TodayBar: View {
     let summary: TodaySummary
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private struct Segment: Identifiable {
-        let id: String
-        let value: Int
-        let color: Color
-    }
-
-    private var segments: [Segment] {
-        // Nothing left: the bar is full in the studied tone.
-        if summary.isCaughtUp {
-            return [Segment(id: "studied", value: 1, color: SemanticColor.tertiaryInk.opacity(0.4))]
-        }
-        return [
-            Segment(id: "studied", value: summary.studied, color: SemanticColor.tertiaryInk.opacity(0.4)),
-            Segment(id: "new", value: summary.counts.new, color: SemanticColor.new.color),
-            Segment(id: "learning", value: summary.counts.learning, color: SemanticColor.learning.color),
-            Segment(id: "due", value: summary.counts.due, color: SemanticColor.due.color),
-        ].filter { $0.value > 0 }
-    }
+    static let gap: CGFloat = 2
 
     var body: some View {
-        let segments = segments
+        let segments = TodayPart.legend(of: summary).filter { $0.count > 0 }
         GeometryReader { geometry in
-            let total = max(segments.reduce(0) { $0 + $1.value }, 1)
-            let gaps = CGFloat(max(segments.count - 1, 0)) * 2
-            let usable = max(geometry.size.width - gaps, 0)
-            HStack(spacing: 2) {
-                ForEach(segments) { segment in
+            let widths = Self.widths(of: segments.map(\.count), in: geometry.size.width)
+            HStack(spacing: Self.gap) {
+                ForEach(Array(zip(segments, widths)), id: \.0.id) { segment, width in
                     Capsule()
                         .fill(segment.color)
-                        .frame(width: max(6, usable * CGFloat(segment.value) / CGFloat(total)))
+                        .frame(width: width)
                 }
             }
         }
@@ -97,24 +104,76 @@ private struct TodayBar: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: summary)
         .accessibilityHidden(true)
     }
+
+    /// How wide each segment is, so that together with the gaps they fill
+    /// `width`: in proportion to `counts`, but at least 6 pt.
+    static func widths(of counts: [Int], in width: CGFloat) -> [CGFloat] {
+        var space = max(width - gap * CGFloat(counts.count - 1), 0)
+        var total = counts.reduce(0, +)
+        let least = min(6, space / CGFloat(max(counts.count, 1)))
+        var widths = counts.map { _ in CGFloat.zero }
+        // The smallest first: what one is given beyond its share comes off
+        // the longer ones.
+        for index in counts.indices.sorted(by: { counts[$0] < counts[$1] }) {
+            widths[index] = max(least, space * CGFloat(counts[index]) / CGFloat(total))
+            space -= widths[index]
+            total -= counts[index]
+        }
+        return widths
+    }
 }
 
 /// The words of the Today strip and the Study action, shared so the screen
 /// and VoiceOver say the same thing.
 enum TodayCopy {
     /// Line 1: "36 cards left · about 14 min", or "All caught up".
-    static func headline(_ summary: TodaySummary) -> AttributedString {
+    static func headline(_ summary: TodaySummary, bundle: Bundle = .module, locale: Locale = .current) -> AttributedString {
         if summary.isCaughtUp {
-            var caughtUp = AttributedString(String(localized: "All caught up", bundle: .module))
+            var caughtUp = AttributedString(String(localized: "All caught up", bundle: bundle, locale: locale))
             caughtUp[AttributeScopes.SwiftUIAttributes.FontAttribute.self] = .body.weight(.semibold)
             return caughtUp
         }
-        var left = AttributedString(String(localized: "\(summary.remaining) cards left", bundle: .module))
+        var left = AttributedString(String(localized: "\(summary.remaining) cards left", bundle: bundle, locale: locale))
         left[AttributeScopes.SwiftUIAttributes.FontAttribute.self] = .body.weight(.semibold)
         guard let minutes = summary.minutes else { return left }
-        var estimate = AttributedString(" · " + String(localized: "about \(minutes) min", bundle: .module))
+        let duration = Self.duration(minutes, bundle: bundle, locale: locale)
+        var estimate = AttributedString(" · " + String(localized: "about \(duration)", bundle: bundle, locale: locale))
         estimate[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = SemanticColor.secondaryInk
         return left + estimate
+    }
+
+    /// Line 3: "12 new", the number in the ink of the text above while there
+    /// are any.
+    static func legend(_ part: TodayPart, bundle: Bundle = .module, locale: Locale = .current) -> AttributedString {
+        let count = part.count
+        var text = switch part.kind {
+        case .studied:
+            AttributedString(localized: "\(count) studied", options: .applyReplacementIndexAttribute, bundle: bundle, locale: locale)
+        case .new:
+            AttributedString(localized: "\(count) new", options: .applyReplacementIndexAttribute, bundle: bundle, locale: locale)
+        case .learning:
+            AttributedString(localized: "\(count) learning", options: .applyReplacementIndexAttribute, bundle: bundle, locale: locale)
+        case .due:
+            AttributedString(localized: "\(count) due", options: .applyReplacementIndexAttribute, bundle: bundle, locale: locale)
+        }
+        if count > 0 {
+            for run in text.runs where run.replacementIndex != nil {
+                text[run.range][AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = .primary
+            }
+        }
+        return text
+    }
+
+    /// "14 min", and from an hour on "2 hr 37 min".
+    static func duration(_ minutes: Int, bundle: Bundle = .module, locale: Locale = .current) -> String {
+        guard minutes >= 60 else { return String(localized: "\(minutes) min", bundle: bundle, locale: locale) }
+        return Duration.seconds(minutes * 60)
+            .formatted(.units(allowed: [.hours, .minutes], width: .condensedAbbreviated).locale(locale))
+    }
+
+    /// The same for VoiceOver: "14 minutes", "2 hours, 37 minutes".
+    private static func spokenDuration(_ minutes: Int, locale: Locale) -> String {
+        Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(locale))
     }
 
     /// "Next card in 8 min", "Next cards tomorrow at 04:00", or between
@@ -125,9 +184,7 @@ enum TodayCopy {
         }
         switch next {
         case .learning(let seconds):
-            let minutes = (seconds + 59) / 60
-            let duration = Duration.seconds(minutes * 60)
-                .formatted(.units(allowed: [.hours, .minutes], width: .abbreviated).locale(locale))
+            let duration = Self.duration((seconds + 59) / 60, bundle: bundle, locale: locale)
             return String(localized: "Next card in \(duration)", bundle: bundle, locale: locale)
         case .today(let date):
             return String(localized: "Next cards today at \(time(date))", bundle: bundle, locale: locale)
@@ -138,42 +195,55 @@ enum TodayCopy {
 
     /// The strip as VoiceOver reads it: "36 cards left, about 14 minutes.
     /// 12 new, 4 learning, 20 due. 9 studied."
-    static func spoken(_ summary: TodaySummary) -> String {
+    static func spoken(_ summary: TodaySummary, bundle: Bundle = .module, locale: Locale = .current) -> String {
         var sentences: [String] = []
         if summary.isCaughtUp {
-            sentences.append(String(localized: "All caught up.", bundle: .module))
-            if let upcoming = summary.next { sentences.append(Self.next(upcoming) + ".") }
+            sentences.append(String(localized: "All caught up.", bundle: bundle, locale: locale))
+            if let upcoming = summary.next { sentences.append(Self.next(upcoming, bundle: bundle, locale: locale) + ".") }
         } else {
             if let minutes = summary.minutes {
+                let duration = spokenDuration(minutes, locale: locale)
                 sentences.append(String(
-                    localized: "\(summary.remaining) cards left, about \(minutes) minutes.", bundle: .module
+                    localized: "\(summary.remaining) cards left, about \(duration).", bundle: bundle, locale: locale
                 ))
             } else {
-                sentences.append(String(localized: "\(summary.remaining) cards left.", bundle: .module))
+                sentences.append(String(localized: "\(summary.remaining) cards left.", bundle: bundle, locale: locale))
             }
             let counts = summary.counts
             sentences.append(String(
-                localized: "\(counts.new) new, \(counts.learning) learning, \(counts.due) due.", bundle: .module
+                localized: "\(counts.new) new, \(counts.learning) learning, \(counts.due) due.", bundle: bundle, locale: locale
             ))
         }
-        sentences.append(String(localized: "\(summary.studied) studied.", bundle: .module))
+        if summary.studied > 0 {
+            sentences.append(String(localized: "\(summary.studied) studied.", bundle: bundle, locale: locale))
+        }
         return sentences.joined(separator: " ")
     }
 
     /// The Study action's detail: "36 cards · 14 min", or the count alone.
-    static func studyDetail(_ summary: TodaySummary) -> String {
+    static func studyDetail(_ summary: TodaySummary, bundle: Bundle = .module, locale: Locale = .current) -> String {
         if let minutes = summary.minutes {
-            return String(localized: "\(summary.remaining) cards · \(minutes) min", bundle: .module)
+            let duration = Self.duration(minutes, bundle: bundle, locale: locale)
+            return String(localized: "\(summary.remaining) cards · \(duration)", bundle: bundle, locale: locale)
         }
-        return String(localized: "\(summary.remaining) cards", bundle: .module)
+        return String(localized: "\(summary.remaining) cards", bundle: bundle, locale: locale)
     }
 
-    /// The Study action as VoiceOver reads it.
-    static func spokenStudy(_ summary: TodaySummary) -> String {
-        if let minutes = summary.minutes {
-            return String(localized: "Study, \(summary.remaining) cards, about \(minutes) minutes", bundle: .module)
+    /// The Study action as VoiceOver reads it: "Study, 36 cards, about 14
+    /// minutes, starts with Japanese".
+    static func spokenStudy(
+        _ summary: TodaySummary, startingWith deck: String?, bundle: Bundle = .module, locale: Locale = .current
+    ) -> String {
+        let study = if let minutes = summary.minutes {
+            String(
+                localized: "Study, \(summary.remaining) cards, about \(spokenDuration(minutes, locale: locale))",
+                bundle: bundle, locale: locale
+            )
+        } else {
+            String(localized: "Study, \(summary.remaining) cards", bundle: bundle, locale: locale)
         }
-        return String(localized: "Study, \(summary.remaining) cards", bundle: .module)
+        guard let deck else { return study }
+        return String(localized: "\(study), starts with \(deck)", bundle: bundle, locale: locale)
     }
 }
 
@@ -204,9 +274,9 @@ struct WrappingRow: Layout {
     }
 
     private struct Line {
-        var indices: [Int] = []
-        var width: CGFloat = 0
-        var height: CGFloat = 0
+        let indices: [Int]
+        let width: CGFloat
+        let height: CGFloat
     }
 
     /// A subview at its ideal size, or wrapped to the full width when that
@@ -219,20 +289,35 @@ struct WrappingRow: Layout {
     }
 
     private func arrange(_ subviews: Subviews, width: CGFloat) -> [Line] {
-        var lines: [Line] = []
-        var line = Line()
-        for index in subviews.indices {
-            let size = fitted(subviews[index], width: width)
-            let added = line.indices.isEmpty ? size.width : line.width + spacing + size.width
-            if !line.indices.isEmpty, added > width {
-                lines.append(line)
-                line = Line()
-            }
-            line.width = line.indices.isEmpty ? size.width : line.width + spacing + size.width
-            line.height = max(line.height, size.height)
-            line.indices.append(index)
+        let sizes = subviews.map { fitted($0, width: width) }
+        return Self.lines(of: sizes.map(\.width), spacing: spacing, in: width).map { indices in
+            Line(
+                indices: indices,
+                width: indices.reduce(spacing * CGFloat(indices.count - 1)) { $0 + sizes[$1].width },
+                height: indices.map { sizes[$0].height }.max() ?? 0
+            )
         }
-        if !line.indices.isEmpty { lines.append(line) }
+    }
+
+    /// Which items share a line, in order. The last one does not stand alone
+    /// when the line above has more than two and one of them fits beside it.
+    static func lines(of widths: [CGFloat], spacing: CGFloat, in width: CGFloat) -> [[Int]] {
+        var lines: [[Int]] = []
+        var end: CGFloat = 0
+        for (index, item) in widths.enumerated() {
+            if lines.isEmpty || end + spacing + item > width {
+                lines.append([index])
+                end = item
+            } else {
+                lines[lines.count - 1].append(index)
+                end += spacing + item
+            }
+        }
+        let last = lines.count - 1
+        if last > 0, lines[last].count == 1, lines[last - 1].count > 2,
+           widths.suffix(2).reduce(spacing, +) <= width {
+            lines[last].insert(lines[last - 1].removeLast(), at: 0)
+        }
         return lines
     }
 }

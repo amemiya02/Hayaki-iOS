@@ -3,8 +3,9 @@ import SwiftUI
 
 /// The app's one primary action: study the cards left today, starting with
 /// the current deck; Continue on the finished screen goes on to the others.
-/// Its numbers are the whole collection's. Its context menu studies the
-/// current deck or opens Custom Study for it.
+/// Its numbers are the whole collection's, and under its name is the deck it
+/// starts with. Its context menu studies the current deck or opens Custom
+/// Study for it.
 ///
 /// On iPhone with iOS 26.1 and later it fills the tab bar's bottom accessory
 /// on every tab (see `syncProgressAccessory(_:idleEnabled:idle:)`); on
@@ -45,7 +46,7 @@ public struct StudyAccessory: View {
         .disabled(summary.remaining == 0)
         .contextMenu { shortcuts }
         .sensoryFeedback(.impact(weight: .light), trigger: trigger)
-        .accessibilityLabel(Text(verbatim: TodayCopy.spokenStudy(summary)))
+        .accessibilityLabel(Text(verbatim: TodayCopy.spokenStudy(summary, startingWith: model.deckToStudy?.name)))
         .accessibilityIdentifier("study-action")
     }
 
@@ -70,36 +71,54 @@ public struct StudyAccessory: View {
         .contentShape(.rect)
     }
 
-    /// "▶ Study" with "36 cards · 14 min" at the trailing end. When there is
-    /// no room the minutes go first, then the count.
+    /// "▶ Study" over the deck it starts with, and "36 cards · 14 min" at the
+    /// trailing end. When there is no room the deck goes first, then the
+    /// minutes, then the count.
     private func expandedLabel(_ summary: TodaySummary) -> some View {
-        HStack(spacing: 12) {
+        let count = TodaySummary(counts: summary.counts, studied: summary.studied)
+        return HStack(spacing: 12) {
             Image(systemName: "play.fill")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(theme.onAccent)
                 .frame(width: 36, height: 36)
                 .background(theme.accent, in: .circle)
-            Text("study_action", bundle: .module, comment: "The Study action above the tab bar: studies the cards left today, starting with the current deck.")
-                .font(.body.weight(.semibold))
-                .lineLimit(1)
-                .layoutPriority(1)
-            Spacer(minLength: 8)
-            ViewThatFits(in: .horizontal) {
-                Text(verbatim: TodayCopy.studyDetail(summary))
-                    .fixedSize(horizontal: true, vertical: false)
-                Text(verbatim: TodayCopy.studyDetail(TodaySummary(counts: summary.counts, studied: summary.studied)))
-                    .fixedSize(horizontal: true, vertical: false)
-                EmptyView()
+            ViewThatFits {
+                words(deck: model.deckToStudy?.name, detail: TodayCopy.studyDetail(summary))
+                words(detail: TodayCopy.studyDetail(summary))
+                words(detail: TodayCopy.studyDetail(count))
+                words()
             }
-            .font(.subheadline)
-            .monospacedDigit()
-            .foregroundStyle(SemanticColor.secondaryInk)
-            .lineLimit(1)
         }
         .padding(.leading, 6)
         .padding(.trailing, 16)
         .frame(maxWidth: .infinity, minHeight: 48)
         .contentShape(.capsule)
+    }
+
+    private func words(deck: String? = nil, detail: String? = nil) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("study_action", bundle: .module, comment: "The Study action above the tab bar: studies the cards left today, starting with the current deck.")
+                    .font(.body.weight(.semibold))
+                    .fixedSize()
+                if let deck {
+                    // Shortened to the room there is, once a few letters fit.
+                    Text(verbatim: deck)
+                        .font(.footnote)
+                        .foregroundStyle(SemanticColor.secondaryInk)
+                        .frame(idealWidth: 64, maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let detail {
+                Text(verbatim: detail)
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(SemanticColor.secondaryInk)
+                    .fixedSize()
+            }
+        }
+        .lineLimit(1)
     }
 
     @ViewBuilder

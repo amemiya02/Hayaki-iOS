@@ -1542,31 +1542,54 @@
         }
       }
     },
-    "about %lld min" : {
-      "comment" : "Today strip, after the cards left: the estimated minutes to study them.",
+    "about %@" : {
+      "comment" : "Today strip, after the cards left: about how long they take, such as \"14 min\" or \"2 hr 37 min\".",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "about %lld min"
+            "value" : "about %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "約 %lld 分"
+            "value" : "約 %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "约 %lld 分钟"
+            "value" : "约 %@"
+          }
+        }
+      }
+    },
+    "%lld min" : {
+      "comment" : "Today strip and Study action: a time under an hour, as in \"about 14 min\".",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 分"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 分钟"
           }
         }
       }
     },
     "%lld studied" : {
-      "comment" : "Today strip: answers recorded today.",
+      "comment" : "Today strip legend: answers recorded today, after a grey dot.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1668,13 +1691,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "次のカードは %@ 後"
+            "value" : "次のカードは %@後"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下一张卡片 %@ 后到期"
+            "value" : "下一张卡片 %@后到期"
           }
         }
       }
@@ -1730,13 +1753,13 @@
         }
       }
     },
-    "%lld cards left, about %lld minutes." : {
-      "comment" : "VoiceOver, Today strip: cards left and the estimated minutes.",
+    "%lld cards left, about %@." : {
+      "comment" : "VoiceOver, Today strip: cards left and about how long they take, such as \"14 minutes\".",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%#@cards@, about %#@minutes@."
+            "value" : "%#@cards@, about %2$@."
           },
           "substitutions" : {
             "cards" : {
@@ -1758,39 +1781,19 @@
                   }
                 }
               }
-            },
-            "minutes" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg minute"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg minutes"
-                    }
-                  }
-                }
-              }
             }
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "残り %lld 枚、約 %lld 分。"
+            "value" : "残り %1$lld 枚、約 %2$@。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "还剩 %lld 张卡片，约 %lld 分钟。"
+            "value" : "还剩 %1$lld 张卡片，约 %2$@。"
           }
         }
       }
@@ -1864,13 +1867,13 @@
         }
       }
     },
-    "%lld cards · %lld min" : {
-      "comment" : "Study action detail: cards left and the estimated minutes.",
+    "%lld cards · %@" : {
+      "comment" : "Study action detail: cards left and about how long they take, such as \"14 min\".",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%#@cards@ · %2$lld min"
+            "value" : "%#@cards@ · %2$@"
           },
           "substitutions" : {
             "cards" : {
@@ -1898,13 +1901,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 枚 · %lld 分"
+            "value" : "%1$lld 枚 · %2$@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 张 · %lld 分钟"
+            "value" : "%1$lld 张 · %2$@"
           }
         }
       }
@@ -1944,13 +1947,13 @@
         }
       }
     },
-    "Study, %lld cards, about %lld minutes" : {
-      "comment" : "VoiceOver label of the Study action.",
+    "Study, %lld cards, about %@" : {
+      "comment" : "VoiceOver label of the Study action: cards left and about how long they take, such as \"14 minutes\".",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Study, %#@cards@, about %#@minutes@"
+            "value" : "Study, %#@cards@, about %2$@"
           },
           "substitutions" : {
             "cards" : {
@@ -1972,39 +1975,19 @@
                   }
                 }
               }
-            },
-            "minutes" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg minute"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg minutes"
-                    }
-                  }
-                }
-              }
             }
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "学習、%lld 枚、約 %lld 分"
+            "value" : "学習、%1$lld 枚、約 %2$@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "学习，%lld 张卡片，约 %lld 分钟"
+            "value" : "学习，%1$lld 张卡片，约 %2$@"
           }
         }
       }
@@ -2040,6 +2023,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "学习，%lld 张卡片"
+          }
+        }
+      }
+    },
+    "%@, starts with %@" : {
+      "comment" : "VoiceOver label of the Study action: \"Study, 36 cards, about 14 minutes\", then the deck it opens first.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、「%2$@」から開始"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，从「%2$@」开始"
           }
         }
       }

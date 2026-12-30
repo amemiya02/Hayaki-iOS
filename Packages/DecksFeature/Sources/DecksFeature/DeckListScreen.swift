@@ -387,7 +387,7 @@ private struct DeckListPlaceholder: View {
                     Capsule()
                         .fill(.quaternary)
                         .frame(height: 6)
-                    Text(verbatim: "00 new  0 learning  00 due · 0 studied")
+                    Text(verbatim: "00 new  0 learning  00 due")
                         .font(.subheadline)
                 }
                 .padding(.vertical, 4)
