@@ -54,3 +54,52 @@ struct DeckColumns: Equatable {
         return CTLineGetTypographicBounds(line, nil, nil, nil)
     }
 }
+
+/// A deck's name with its counts beside it, at the trailing edge. Where they
+/// would leave too little of the name to read, they stand under it, still in
+/// their columns: the counts have fixed widths, so the name alone would give
+/// way, down to nothing. Decided as the row is laid out, with nothing kept:
+/// scrolling does not redraw the list.
+struct NameAndCounts: Layout {
+    /// What a name needs beside the counts, unless all of it fits in less.
+    let minimumNameWidth: CGFloat
+
+    private static let lineSpacing: CGFloat = 4
+
+    private struct Arrangement {
+        let isBeside: Bool
+        let name: CGSize
+        let counts: CGSize
+    }
+
+    /// `subviews` are the name, then the counts.
+    private func arrange(_ subviews: Subviews, width: CGFloat) -> Arrangement {
+        let wholeName = subviews[0].sizeThatFits(.unspecified)
+        let counts = subviews[1].sizeThatFits(.unspecified)
+        let room = width - counts.width
+        let isBeside = room >= min(wholeName.width, minimumNameWidth)
+        let nameWidth = isBeside ? room : width
+        let name = nameWidth >= wholeName.width
+            ? wholeName : subviews[0].sizeThatFits(ProposedViewSize(width: nameWidth, height: nil))
+        return Arrangement(isBeside: isBeside, name: name, counts: counts)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let row = arrange(subviews, width: proposal.width ?? .infinity)
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? row.name.width + row.counts.width
+        let height = row.isBeside ? max(row.name.height, row.counts.height) : row.name.height + Self.lineSpacing + row.counts.height
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let row = arrange(subviews, width: bounds.width)
+        subviews[0].place(
+            at: CGPoint(x: bounds.minX, y: row.isBeside ? bounds.midY : bounds.minY),
+            anchor: row.isBeside ? .leading : .topLeading, proposal: ProposedViewSize(row.name)
+        )
+        subviews[1].place(
+            at: CGPoint(x: bounds.maxX, y: row.isBeside ? bounds.midY : bounds.maxY),
+            anchor: row.isBeside ? .trailing : .bottomTrailing, proposal: ProposedViewSize(row.counts)
+        )
+    }
+}

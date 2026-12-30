@@ -421,8 +421,9 @@ private struct DeckListPlaceholder: View {
 /// One deck in the list: a disclosure chevron for decks with children, the
 /// name (up to three lines) and today's counts in three columns, or a neutral
 /// check once the deck is done for today. Child decks are indented 16 pt
-/// per level.
-private struct DeckRow: View {
+/// per level. Where the columns leave the name too little room, the counts
+/// move down a line.
+struct DeckRow: View {
     let item: DeckRowItem
     let isCurrent: Bool
     /// Whether a deck in the list has children: then every row has room for a
@@ -435,6 +436,9 @@ private struct DeckRow: View {
     let setExpanded: (Bool, DeckNode) -> Void
     @Environment(\.hayakiTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// About twelve letters or six kanji, so that few words break.
+    @ScaledMetric(relativeTo: .body) private var minimumNameWidth: CGFloat = 112
 
     private static let chevronSlot: CGFloat = 28
 
@@ -504,9 +508,8 @@ private struct DeckRow: View {
             }
             .padding(.vertical, 8)
         } else {
-            HStack(spacing: 0) {
+            NameAndCounts(minimumNameWidth: minimumNameWidth) {
                 name
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 trailing
                     .fixedSize()
             }
