@@ -12,6 +12,7 @@ public enum NoteEditorPreferences {
 public struct NoteEditorScreen: View {
     @State private var model: NoteEditorModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isBusy = false
     @State private var confirmDeletion = false
     @State private var confirmDiscard = false
@@ -41,7 +42,7 @@ public struct NoteEditorScreen: View {
     @Environment(\.hayakiTheme) private var theme
 
     public init(store: CollectionStore, homeDeckID: Int64? = nil) {
-        _model = State(initialValue: NoteEditorModel(store: store, homeDeckID: homeDeckID))
+        _model = State(initialValue: NoteEditorModel(keepingDraftIn: store, homeDeckID: homeDeckID))
         onDelete = {}
         finishesAfterAdding = false
     }
@@ -115,7 +116,19 @@ public struct NoteEditorScreen: View {
                     }
                 }
         }
-        .task { await model.load() }
+        .task {
+            await model.load()
+            if model.showsRestoredDraft {
+                AccessibilityNotification.Announcement(String(localized: "Draft restored", bundle: .module)).post()
+            }
+        }
+        // iOS may end the app while the learner is elsewhere.
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { model.saveDraft(typedTags: newTag) }
+        }
+        .onChange(of: hasUnsavedText) { _, unsaved in
+            if !unsaved { model.saveDraft() }
+        }
         .keepingCollectionOpen(model.store)
         #if os(iOS)
         .onChange(of: occlusionPhoto) { _, item in
@@ -157,7 +170,12 @@ public struct NoteEditorScreen: View {
         #endif
         .interactiveDismissDisabled(isBusy || hasUnsavedText)
         .alert(Text("Discard Changes?", bundle: .module), isPresented: $confirmDiscard) {
-            Button(role: .destructive) { dismiss() } label: { Text("Discard", bundle: .module) }
+            Button(role: .destructive) {
+                model.abandonDraft()
+                dismiss()
+            } label: {
+                Text("Discard", bundle: .module)
+            }
             Button(role: .cancel) {}
         }
         .sheet(isPresented: $showingConversion) {
@@ -225,6 +243,7 @@ public struct NoteEditorScreen: View {
                             .disabled(isBusy)
                         }
                     }
+                    .animation(.default, value: model.showsRestoredDraft)
                 }
         }
     }
@@ -553,7 +572,8 @@ public struct NoteEditorScreen: View {
     /// "Added to Spanish · Undo", for four seconds. VoiceOver needs longer
     /// to reach it, so with VoiceOver it stays until the next note is added.
     /// "Note removed · Restore" stays until the learner answers it, since it
-    /// holds the only copy of what they wrote.
+    /// holds the only copy of what they wrote. "Draft restored · Discard"
+    /// stays until they go on writing.
     @ViewBuilder
     private var banner: some View {
         if let added {
@@ -589,6 +609,12 @@ public struct NoteEditorScreen: View {
                 }
             }
             .accessibilityIdentifier("kept-text-banner")
+        } else if model.showsRestoredDraft {
+            bannerRow(systemImage: "clock.arrow.circlepath", message: Text("Draft restored", bundle: .module)) {
+                bannerButton(Text("Discard", bundle: .module)) { await discardRestoredDraft() }
+                    .accessibilityIdentifier("discard-restored-draft")
+            }
+            .accessibilityIdentifier("restored-draft-banner")
         }
     }
 
@@ -667,6 +693,18 @@ public struct NoteEditorScreen: View {
         commitTags()
         do {
             try await model.restoreKeptText()
+            resetFieldInput()
+        } catch {
+            failure = error.message
+        }
+    }
+
+    private func discardRestoredDraft() async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            try await model.discardRestoredDraft()
             resetFieldInput()
         } catch {
             failure = error.message

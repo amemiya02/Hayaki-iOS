@@ -110,6 +110,11 @@ public final class NoteEditorModel {
     private var keptDrafts: [(kind: KeptText, draft: Draft)] = []
     /// The kept text offered to the learner: the one put aside last.
     public var keptText: KeptText? { keptDrafts.last?.kind }
+    /// Where the note being added is kept while the app is away, if at all.
+    @ObservationIgnored private var draftFile: DraftFile?
+    private var restoredFields: [EditableField]?
+    /// Whether the editor opened with a note begun earlier, still as it was.
+    public var showsRestoredDraft: Bool { restoredFields != nil && restoredFields == fields }
     public var isImageOcclusion: Bool { occlusionFields != nil }
 
     public init(store: CollectionStore, editingNoteID: Int64? = nil, homeDeckID: Int64? = nil) {
@@ -117,6 +122,12 @@ public final class NoteEditorModel {
         self.editingNoteID = editingNoteID
         editingCardID = nil
         self.homeDeckID = homeDeckID
+    }
+
+    /// Adds notes and keeps the one being written in the profile's folder: see `saveDraft(typedTags:)`.
+    public convenience init(keepingDraftIn store: CollectionStore, homeDeckID: Int64? = nil) {
+        self.init(store: store, homeDeckID: homeDeckID)
+        draftFile = DraftFile(folder: store.location.folder)
     }
 
     public init(store: CollectionStore, editingCardID: Int64) {
@@ -164,7 +175,8 @@ public final class NoteEditorModel {
     // MARK: Loading
 
     /// Reads the note types and decks and starts an empty note of the note
-    /// type last added with, in the deck last added to with it.
+    /// type last added with, in the deck last added to with it, or goes on
+    /// with the note `saveDraft(typedTags:)` kept.
     public func load() async {
         guard state == .loading else { return }
         do throws(CoreError) {
@@ -181,19 +193,27 @@ public final class NoteEditorModel {
             }
             notetypes = try await notetypeChoices()
             decks = try await deckChoices()
-            let defaults = try await store.core.defaultsForAdding(.with {
-                $0.homeDeckOfCurrentReviewCard = homeDeckID ?? 0
-            })
-            let notetype = notetypes.first(where: { $0.id == defaults.notetypeID }) ?? notetypes.first
-            guard let notetype else {
-                throw CoreError(kind: .invalidInput, message: String(localized: "No note types are available.", bundle: .module))
+            try await startDefaultNote()
+            if let draft = draftFile?.read() {
+                await restore(draft)
+                restoredFields = fields
             }
-            deckID = defaults.deckID
-            try await startNote(notetypeID: notetype.id)
             state = .ready
         } catch {
             state = .failed(message: error.message)
         }
+    }
+
+    private func startDefaultNote() async throws(CoreError) {
+        let defaults = try await store.core.defaultsForAdding(.with {
+            $0.homeDeckOfCurrentReviewCard = homeDeckID ?? 0
+        })
+        let notetype = notetypes.first(where: { $0.id == defaults.notetypeID }) ?? notetypes.first
+        guard let notetype else {
+            throw CoreError(kind: .invalidInput, message: String(localized: "No note types are available.", bundle: .module))
+        }
+        try await startNote(notetypeID: notetype.id)
+        deckID = defaults.deckID
     }
 
     private func loadExistingNote(_ id: Int64) async throws(CoreError) {
@@ -277,10 +297,7 @@ public final class NoteEditorModel {
         let rememberedDeck = try await store.core.defaultDeckForNotetype(.with { $0.ntid = id }).did
         try await startNote(notetypeID: id)
         if decks.contains(where: { $0.id == rememberedDeck }) { deckID = rememberedDeck }
-        occlusionFields = nil
-        pendingOcclusionImage = nil
-        occlusionMasks = []
-        occludesInactiveMasks = false
+        leaveImageOcclusion()
         for (index, old) in previous.enumerated() where index < fields.count && !old.content.isEmpty {
             fields[index].setMarkup(old.content)
         }
@@ -313,6 +330,10 @@ public final class NoteEditorModel {
         guard !isEditing, state == .ready, let image = ImageMedia(data: data) else {
             throw CoreError(kind: .invalidInput, message: String(localized: "Choose a readable image.", bundle: .module))
         }
+        try await startImageOcclusion(with: image)
+    }
+
+    private func startImageOcclusion(with image: ImageMedia?) async throws(CoreError) {
         try await store.modify(.addImageOcclusionNotetype())
         let entries = try await store.core.getNotetypeNames().entries
         var selected: Int64?
@@ -333,6 +354,13 @@ public final class NoteEditorModel {
         }
         occlusionFields = indexes
         pendingOcclusionImage = image
+    }
+
+    private func leaveImageOcclusion() {
+        occlusionFields = nil
+        pendingOcclusionImage = nil
+        occlusionMasks = []
+        occludesInactiveMasks = false
     }
 
     public func addOcclusionMask(in rect: CGRect, ellipse: Bool = false) {
@@ -501,7 +529,11 @@ public final class NoteEditorModel {
     /// Adds tags typed by the learner; several may be given, separated by
     /// spaces. A tag the note already has, in any case, is not added again.
     public func addTags(_ input: String) {
-        for tag in input.split(whereSeparator: \.isWhitespace).map(String.init) {
+        tags = tags(adding: input)
+    }
+
+    private func tags(adding input: String) -> [String] {
+        input.split(whereSeparator: \.isWhitespace).map(String.init).reduce(into: tags) { tags, tag in
             if !tags.contains(where: { $0.caseInsensitiveCompare(tag) == .orderedSame }) {
                 tags.append(tag)
             }
@@ -809,6 +841,8 @@ public final class NoteEditorModel {
         pendingOcclusionImage = nil
         occlusionMasks = []
         occludesInactiveMasks = false
+        restoredFields = nil
+        draftFile?.remove()
     }
 
     /// Describes the note just added, with the undo step that removes it,
@@ -875,6 +909,74 @@ public final class NoteEditorModel {
         occlusionMasks = draft.masks
         occludesInactiveMasks = draft.occludesInactive
     }
+
+    // MARK: Keeping the draft while the app is away
+
+    /// Writes the note being added to the profile's folder, with the tags
+    /// typed but not entered yet, for the next editor to go on with if iOS
+    /// ends the app. With nothing written, no file stays.
+    public func saveDraft(typedTags: String = "") {
+        guard let draftFile, state == .ready else { return }
+        let tags = tags(adding: typedTags)
+        guard hasChanges || tags != self.tags else { return draftFile.remove() }
+        draftFile.write(SavedDraft(
+            notetypeID: notetypeID, deckID: deckID,
+            fields: shownFields.map { SavedDraft.Field(name: fields[$0].name, content: fields[$0].content) },
+            tags: tags,
+            occlusion: isImageOcclusion ? SavedDraft.Occlusion(
+                image: pendingOcclusionImage?.data,
+                masks: occlusionMasks.compactMap { mask in
+                    (try? mask.shape.serializedData()).map { SavedDraft.Mask(ordinal: mask.ordinal, shape: $0) }
+                },
+                occludesInactive: occludesInactiveMasks
+            ) : nil
+        ))
+    }
+
+    /// Forgets the saved draft for good, for when the learner discards the
+    /// note and the editor closes.
+    public func abandonDraft() {
+        draftFile?.remove()
+        draftFile = nil
+    }
+
+    /// Drops the restored draft and starts over as a new editor does.
+    public func discardRestoredDraft() async throws(CoreError) {
+        try await startDefaultNote()
+        leaveImageOcclusion()
+        tags = []
+        restoredFields = nil
+        draftFile?.remove()
+    }
+
+    /// Fills the new note with a saved one. If its note type is gone or has
+    /// other fields now, all its text goes into the first field.
+    private func restore(_ draft: SavedDraft) async {
+        if let occlusion = draft.occlusion {
+            try? await startImageOcclusion(with: occlusion.image.flatMap { ImageMedia(data: $0) })
+            if isImageOcclusion {
+                occludesInactiveMasks = occlusion.occludesInactive
+                setOcclusionMasks(occlusion.masks.compactMap { mask in
+                    (try? ImageOcclusionMask.Shape(serializedBytes: mask.shape)).map {
+                        ImageOcclusionMask(ordinal: mask.ordinal, shape: $0)
+                    }
+                })
+            }
+        } else if notetypes.contains(where: { $0.id == draft.notetypeID }) {
+            try? await startNote(notetypeID: draft.notetypeID)
+        }
+        if decks.contains(where: { $0.id == draft.deckID }) { deckID = draft.deckID }
+        let shown = shownFields
+        if shown.map({ fields[$0].name }) == draft.fields.map(\.name) {
+            for (index, field) in zip(shown, draft.fields) { setMarkup(field.content, ofField: index) }
+        } else if let first = shown.first {
+            setMarkup(draft.fields.map(\.content).filter { !$0.isEmpty }.joined(separator: "<br><br>"), ofField: first)
+        }
+        tags = draft.tags
+    }
+
+    /// The fields the learner fills in, without those the masks and the image make up.
+    private var shownFields: [Int] { fields.indices.filter(showsEditor) }
 
     private var currentDraft: Draft {
         Draft(

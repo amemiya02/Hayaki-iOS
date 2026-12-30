@@ -18,6 +18,23 @@
         }
       }
     },
+    "Draft restored" : {
+      "comment" : "Banner in Add Note after iOS ended the app while a note was being written, and VoiceOver's announcement of it. A Discard button follows.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下書きを復元しました"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已恢复草稿"
+          }
+        }
+      }
+    },
     "Added to %@" : {
       "comment" : "Banner after adding a note; the argument is the deck's name. An Undo button follows.",
       "localizations" : {

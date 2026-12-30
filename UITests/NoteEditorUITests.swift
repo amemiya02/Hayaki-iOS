@@ -1,6 +1,6 @@
 import XCTest
 
-/// What the learner writes is stored as typed.
+/// What the learner writes is stored as typed, and outlives the app.
 @MainActor
 final class NoteEditorUITests: XCTestCase {
     private var app: XCUIApplication!
@@ -36,6 +36,30 @@ final class NoteEditorUITests: XCTestCase {
         tap(button("Card 1"))
         XCTAssertTrue(source.waitForExistence(timeout: 20))
         XCTAssertEqual(source.value as? String, text, "It is stored as typed")
+    }
+
+    func testANoteBeingWrittenOutlivesTheApp() {
+        app.launchEnvironment["HAYAKI_UI_TEST_QUICK_ACTION"] = "io.github.amemiya02.hayaki.add-note"
+        app.launch()
+        let front = app.descendants(matching: .any)["note-field-0"].firstMatch
+        XCTAssertTrue(front.waitForExistence(timeout: 60))
+        let discard = app.buttons["discard-restored-draft"]
+        XCTAssertFalse(discard.exists)
+        front.tap()
+        front.typeText("tener")
+
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        app.terminate()
+        app.launch()
+
+        XCTAssertTrue(discard.waitForExistence(timeout: 60))
+        XCTAssertEqual(front.value as? String, "tener")
+        attachScreen("Draft restored")
+        discard.tap()
+        XCTAssertTrue(discard.waitForNonExistence(timeout: 10))
+        XCTAssertNotEqual(front.value as? String, "tener")
+        attachScreen("Draft discarded")
     }
 
     private func button(_ label: String) -> XCUIElement {
