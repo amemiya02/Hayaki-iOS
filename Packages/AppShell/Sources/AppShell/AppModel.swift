@@ -59,6 +59,7 @@ public final class AppModel {
     @ObservationIgnored private let language: String
     @ObservationIgnored private let preferences: UserDefaults
     @ObservationIgnored private let accountStorage: @Sendable (UUID?) -> any SyncAccountStorage
+    @ObservationIgnored private let extensionBridge: ExtensionBridge?
     @ObservationIgnored private let reminderCentre: (any NotificationCentre)?
     @ObservationIgnored private var isOpening = false
     private static let profilesKey = "hayakiProfiles"
@@ -128,6 +129,7 @@ public final class AppModel {
         self.language = language
         self.preferences = preferences
         self.accountStorage = accountStorage
+        self.extensionBridge = extensionBridge
         self.reminderCentre = reminderCentre
         appExtensions = extensionBridge.map(AppExtensions.init)
         let saved = preferences.data(forKey: Self.profilesKey)
@@ -183,7 +185,8 @@ public final class AppModel {
         try saveProfiles(updated, active: activeProfile.id == id ? renamed : activeProfile)
     }
 
-    /// Permanently removes an inactive profile and its collection, media, backups and sign-in.
+    /// Permanently removes an inactive profile and its collection, media, backups, sign-in, reminders
+    /// and the notes shared to it.
     public func deleteProfile(_ id: UUID) async throws {
         guard !isSwitchingProfile else { throw ProfileError.busy }
         guard profiles.contains(where: { $0.id == id }) else { throw ProfileError.unavailable }
@@ -214,6 +217,8 @@ public final class AppModel {
             try storage.remove()
         }.value
         SyncModel.removePolicy(in: preferences, profileID: profileID)
+        await ReminderSchedule.removeReminders(of: id, from: reminderCentre, defaults: preferences)
+        try extensionBridge?.removeInbox(for: id)
         try saveProfiles(profiles, active: activeProfile, pendingDeletions: pendingProfileDeletions.subtracting([id]))
     }
 

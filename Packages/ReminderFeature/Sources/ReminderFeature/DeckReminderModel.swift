@@ -37,6 +37,10 @@ public struct DeckReminder: Codable, Equatable, Identifiable, Sendable {
         defaults.set(data, forKey: key(for: profileID))
     }
 
+    static func removeAll(profileID: UUID, from defaults: UserDefaults) {
+        defaults.removeObject(forKey: key(for: profileID))
+    }
+
     private static func key(for profileID: UUID) -> String { "reminder.decks.\(profileID.uuidString)" }
 }
 

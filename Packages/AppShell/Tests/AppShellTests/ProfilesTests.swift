@@ -2,8 +2,10 @@ import AppShell
 import CollectionStore
 import CollectionTesting
 import DecksFeature
+import ExtensionBridge
 import Foundation
 import PackagesFeature
+@testable import ReminderFeature
 import Synchronization
 import SyncFeature
 import SyncTesting
@@ -75,6 +77,74 @@ struct ProfilesTests {
         reopened.backups?.loadBackups()
         #expect(reopened.backups?.entries.count == 1)
         try await reopened.store?.close()
+    }
+
+    @Test("Deleting a profile removes its reminders and shared notes, also when only the next launch finishes the deletion",
+          arguments: [false, true], [false, true])
+    func deletedProfileLeavesNoReminders(deletesOriginal: Bool, interrupted: Bool) async throws {
+        let folder = try TemporaryFolder()
+        let location = CollectionLocation(folder: folder.url.appendingPathComponent("Collection"))
+        let backups = folder.url.appendingPathComponent("Backups")
+        let shared = folder.url.appendingPathComponent("Extensions")
+        let suite = "HayakiProfilesTests.\(UUID())"
+        let preferences = try #require(UserDefaults(suiteName: suite))
+        defer { preferences.removePersistentDomain(forName: suite) }
+        let centre = PendingProfileReminders()
+        let bridge = ExtensionBridge(directory: shared)
+        let account = ProfileTestAccount()
+        func launch() -> AppModel {
+            AppModel(location: { location }, backupFolder: { backups }, language: "en", preferences: preferences,
+                     accountStorage: { _ in account }, extensionBridge: bridge, reminderCentre: centre)
+        }
+        /// A reminder for all decks, one that was snoozed, and a note from the share sheet.
+        func fill(_ app: AppModel) async throws {
+            let store = try #require(app.store)
+            try await store.addBasicNotes(count: 1, toDeck: store.addDeck(named: "Spanish"))
+            let reminders = DeckReminderModel(store: store, profileID: app.activeProfile.id, centre: centre, defaults: preferences)
+            await reminders.save(DeckReminder(hour: 9, minute: 0))
+            let next = try #require(centre.identifiers.compactMap(DeckReminderDestination.init).first { $0.profileID == app.activeProfile.id })
+            await DeckReminderActions.snooze(.oneHour, target: next, title: "Hayaki", body: "1 card is due.", in: centre)
+            try bridge.enqueue(SharedNote(
+                profileID: app.activeProfile.id, deckID: 1, noteTypeID: 1, fieldNames: ["Front"], values: ["uno"], mode: .quickAdd
+            ))
+        }
+        func reminders(of profile: CollectionProfile) -> [DeckReminderDestination] {
+            centre.identifiers.compactMap(DeckReminderDestination.init).filter { $0.profileID == profile.id }
+        }
+
+        var app = launch()
+        await app.open()
+        let original = app.activeProfile
+        try await fill(app)
+        let added = try app.addProfile(named: "Second")
+        try await app.switchProfile(to: added.id)
+        try await fill(app)
+        let deleted = deletesOriginal ? original : added
+        let kept = deletesOriginal ? added : original
+        if app.activeProfile != kept { try await app.switchProfile(to: kept.id) }
+        let keptReminders = reminders(of: kept)
+        #expect(Set(reminders(of: deleted).map(\.isSnoozed)) == [true, false])
+        #expect(Set(keptReminders.map(\.isSnoozed)) == [true, false])
+
+        if interrupted {
+            account.refusesRemoval = true
+            await #expect(throws: CocoaError.self) { try await app.deleteProfile(deleted.id) }
+            account.refusesRemoval = false
+            try await app.store?.close()
+            app = launch()
+            await app.open()
+        } else {
+            try await app.deleteProfile(deleted.id)
+        }
+
+        #expect(app.profiles == [kept])
+        #expect(reminders(of: deleted).isEmpty)
+        #expect(reminders(of: kept) == keptReminders)
+        #expect(preferences.object(forKey: "reminder.decks.\(deleted.id)") == nil)
+        #expect(preferences.object(forKey: "reminder.decks.\(kept.id)") != nil)
+        let inboxes = try FileManager.default.contentsOfDirectory(atPath: shared.appendingPathComponent("Inbox").path)
+        #expect(inboxes == [kept.id.uuidString])
+        try await app.store?.close()
     }
 
     @Test("The original collection stays in place and a new profile reopens independently after relaunch")
@@ -478,8 +548,32 @@ struct ProfilesTests {
 
 private final class ProfileTestAccount: SyncAccountStorage {
     private let stored = Mutex<SyncAccount?>(nil)
+    private let refusal = Mutex(false)
+    /// Stands in for a Keychain that cannot be changed just now.
+    var refusesRemoval: Bool {
+        get { refusal.withLock { $0 } }
+        set { refusal.withLock { $0 = newValue } }
+    }
 
     func load() throws -> SyncAccount? { stored.withLock { $0 } }
     func save(_ account: SyncAccount) throws { stored.withLock { $0 = account } }
-    func remove() throws { stored.withLock { $0 = nil } }
+    func remove() throws {
+        if refusesRemoval { throw CocoaError(.fileWriteNoPermission) }
+        stored.withLock { $0 = nil }
+    }
+}
+
+/// Keeps the pending reminders in memory, with notifications allowed.
+@MainActor
+private final class PendingProfileReminders: NotificationCentre {
+    private var pending: [String: ScheduledReminder] = [:]
+    var identifiers: [String] { pending.keys.sorted() }
+
+    func permission() async -> NotificationPermission { .allowed }
+    func requestPermission() async throws -> Bool { true }
+    func pendingReminders() async -> [ScheduledReminder] { pending.values.sorted { $0.delivery < $1.delivery } }
+    func add(_ reminder: ScheduledReminder) async throws { pending[reminder.identifier] = reminder }
+    func removeReminders(withIdentifiers identifiers: [String]) async {
+        for identifier in identifiers { pending[identifier] = nil }
+    }
 }

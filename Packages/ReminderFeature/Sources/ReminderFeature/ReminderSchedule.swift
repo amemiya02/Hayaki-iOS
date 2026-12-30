@@ -62,12 +62,31 @@ public final class ReminderSchedule {
     /// Computes the reminders afresh from the learner's choices and the
     /// collection as it is now, and replaces the pending ones with them.
     public func update() async {
-        let previous = Self.lastUpdate
+        await Self.afterEarlierUpdates { await self.replacePendingReminders() }
+    }
+
+    /// Removes a deleted profile's reminders, the snoozed ones too, and the
+    /// choices they came from.
+    public static func removeReminders(
+        of profileID: UUID, from centre: (any NotificationCentre)?, defaults: UserDefaults
+    ) async {
+        await afterEarlierUpdates {
+            DeckReminder.removeAll(profileID: profileID, from: defaults)
+            guard let centre else { return }
+            let identifiers = await centre.pendingReminders().map(\.identifier)
+            await centre.removeReminders(withIdentifiers: identifiers.filter {
+                DeckReminderDestination(identifier: $0)?.profileID == profileID
+            })
+        }
+    }
+
+    private static func afterEarlierUpdates(_ body: @escaping @MainActor () async -> Void) async {
+        let previous = lastUpdate
         let update = Task {
             await previous?.value
-            await self.replacePendingReminders()
+            await body()
         }
-        Self.lastUpdate = update
+        lastUpdate = update
         await update.value
     }
 

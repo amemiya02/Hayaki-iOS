@@ -232,7 +232,7 @@ public struct ExtensionBridge: Sendable {
         try FileManager.default.removeItem(at: file(for: note))
     }
 
-    private func inbox(for profileID: UUID) -> URL {
+    func inbox(for profileID: UUID) -> URL {
         directory.appending(path: "Inbox", directoryHint: .isDirectory)
             .appending(path: profileID.uuidString, directoryHint: .isDirectory)
     }
