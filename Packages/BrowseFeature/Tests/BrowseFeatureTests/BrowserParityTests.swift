@@ -84,7 +84,7 @@ extension BrowserParityTests {
             let deck = try await store.addDeck(named: "Spanish Verbs")
             let card = try await store.addBasicCard(front: "correr", back: "run", inDeck: deck)
             let model = CardBrowserModel(store: store)
-            await model.applyFilter(.deck("Spanish Verbs"))
+            await model.applyFilters([.deck("Spanish Verbs")])
             let query = model.searchedText
             model.searchText = "unsubmitted draft"
             await model.saveSearch(named: "Verbs")

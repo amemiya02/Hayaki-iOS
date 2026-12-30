@@ -21,14 +21,14 @@ struct QuickFilterTests {
 
             #expect(model.choices.decks == ["Geography", "Spanish", "Spanish::Verbs (irregular)"])
 
-            await model.applyFilter(.deck("Spanish"))
+            await model.applyFilters([.deck("Spanish")])
             #expect(model.state == .loaded)
             #expect(await model.shownFronts() == ["perro", "ser"])
             // The search field shows the search in Anki's syntax.
             #expect(model.searchText == "deck:Spanish")
 
             // Names with characters that mean something in a search work too.
-            await model.applyFilter(.deck("Spanish::Verbs (irregular)"))
+            await model.applyFilters([.deck("Spanish::Verbs (irregular)")])
             #expect(model.state == .loaded)
             #expect(await model.shownFronts() == ["ser"])
         }
@@ -46,7 +46,7 @@ struct QuickFilterTests {
 
             #expect(model.choices.tags == ["animals", "colours", "pets"])
 
-            await model.applyFilter(.tag("animals"))
+            await model.applyFilters([.tag("animals")])
             #expect(await model.shownFronts() == ["gato", "perro"])
             #expect(model.searchText == "tag:animals")
         }
@@ -66,11 +66,11 @@ struct QuickFilterTests {
             model.selection = [gato]
             await model.perform(.flag(.blue))
 
-            await model.applyFilter(.flag(.red))
+            await model.applyFilters([.flag(.red)])
             #expect(await model.shownFronts() == ["perro"])
-            await model.applyFilter(.flag(.blue))
+            await model.applyFilters([.flag(.blue)])
             #expect(await model.shownFronts() == ["gato"])
-            await model.applyFilter(.flag(.green))
+            await model.applyFilters([.flag(.green)])
             #expect(model.state == .loaded)
             #expect(model.cardIDs.isEmpty)
         }
@@ -85,7 +85,7 @@ struct QuickFilterTests {
             try await store.suspend([perro])
             let model = CardBrowserModel(store: store)
 
-            await model.applyFilter(.suspended)
+            await model.applyFilters([.suspended])
             #expect(await model.shownFronts() == ["perro"])
             #expect(model.searchText == "is:suspended")
         }
@@ -106,7 +106,7 @@ struct QuickFilterTests {
             try await store.makeDue(inDays: 5, [rojo])
             let model = CardBrowserModel(store: store)
 
-            await model.applyFilter(.dueToday)
+            await model.applyFilters([.dueToday])
             #expect(await model.shownFronts() == ["gato", "perro"])
             #expect(model.searchText == "is:due")
         }

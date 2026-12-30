@@ -55,7 +55,7 @@ struct LargeCollectionTests {
             #expect(model.row(for: model.cardIDs[pageStart + 2 * pageSize]) == nil)
 
             // A filter, and a sort by another column, are quick too.
-            let filtering = await clock.measure { await model.applyFilter(.deck("French")) }
+            let filtering = await clock.measure { await model.applyFilters([.deck("French")]) }
             #expect(model.cardIDs.count == 40_000)
             let created = try #require(model.sortColumns.first { $0.id == "noteCrt" })
             let sorting = await clock.measure { await model.sortBy(created) }

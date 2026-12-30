@@ -7,8 +7,6 @@ public struct CardRow: Identifiable, Equatable, Sendable {
     /// The display text from the core, keyed by browser column.
     public let cells: [String: String]
     public var question: String { cells["question"] ?? cells["noteFld"] ?? "" }
-    /// The note's sort field, the row's primary text.
-    public var sortField: String { cells[Self.sortFieldColumn] ?? question }
     public var deck: String { cells[Self.deckColumn] ?? "" }
     public var due: String { cells[Self.dueColumn] ?? "" }
     /// The answer side without the question, as one line of text: the

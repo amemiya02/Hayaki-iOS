@@ -19,7 +19,7 @@ struct BrowseRowTests {
             await model.loadRow(gato)
 
             let row = try #require(model.row(for: gato))
-            #expect(row.sortField == "gato")
+            #expect(row.displayText(for: "noteFld", showsMediaFilenames: false) == "gato")
             #expect(row.answer == "cat")
             #expect(row.deck == "Spanish")
             // A new card's due column shows its position in the new queue;

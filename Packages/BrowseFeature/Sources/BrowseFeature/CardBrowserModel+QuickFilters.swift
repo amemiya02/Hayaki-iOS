@@ -4,19 +4,6 @@ import CollectionStore
 import Foundation
 
 extension CardBrowserModel {
-    /// Searches with a quick filter instead of the current search. The search
-    /// field then shows the filter's search in Anki's syntax, which the
-    /// learner can refine.
-    public func applyFilter(_ filter: QuickFilter) async {
-        do {
-            searchText = try await store.core.buildSearchString(filter.searchNode).val
-        } catch {
-            failure = error.message
-            return
-        }
-        await search()
-    }
-
     /// The search text and active filters shown when reopening the filter picker.
     public var filterDraft: (query: String, filters: [QuickFilter]) {
         if let filterSelection, filterSelection.builtQuery == searchText {
