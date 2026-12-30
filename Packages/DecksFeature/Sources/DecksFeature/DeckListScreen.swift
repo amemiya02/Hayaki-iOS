@@ -66,6 +66,8 @@ public struct DeckListScreen<SyncControl: View, Welcome: View>: View {
     @AppStorage(DeckBackgroundStyle.dimmingKey) private var backgroundDimming = DeckBackgroundStyle.defaultDimming
     @AppStorage(DeckBackgroundStyle.rowOpacityKey) private var rowOpacity = DeckBackgroundStyle.defaultRowOpacity
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.fontResolutionContext) private var fonts
+    @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let profileID: UUID?
     private let onStudyingChange: (Bool) -> Void
@@ -200,6 +202,8 @@ public struct DeckListScreen<SyncControl: View, Welcome: View>: View {
         let currentDeckID = model.currentDeck?.id
         let summary = model.summary
         let countsUnderName = dynamicTypeSize.isAccessibilitySize
+        let columns = DeckColumns(decks: model.decks, locale: locale, fonts: fonts)
+        let hasSubdecks = model.decks.contains { !$0.children.isEmpty }
         return List {
             if !summary.isHidden {
                 Section {
@@ -214,6 +218,8 @@ public struct DeckListScreen<SyncControl: View, Welcome: View>: View {
                     DeckRow(
                         item: item,
                         isCurrent: item.id == currentDeckID,
+                        hasChevronSlot: hasSubdecks,
+                        columns: columns,
                         countsUnderName: countsUnderName,
                         study: study,
                         setExpanded: setExpanded
@@ -224,9 +230,11 @@ public struct DeckListScreen<SyncControl: View, Welcome: View>: View {
                 }
             } header: {
                 if !countsUnderName {
-                    DeckColumnHeaders()
-                        .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 6, trailing: 16))
+                    DeckColumnHeaders(columns: columns)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { headerPosition.frame = $0 }
+                        // Outermost, or the list keeps its own insets and
+                        // the headings miss the columns by 4 pt.
+                        .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 6, trailing: 16))
                 }
             }
         }
@@ -236,7 +244,7 @@ public struct DeckListScreen<SyncControl: View, Welcome: View>: View {
         #endif
         .overlay(alignment: .top) {
             if !countsUnderName {
-                PinnedColumnHeaders(position: headerPosition)
+                PinnedColumnHeaders(columns: columns, position: headerPosition)
             }
         }
         .environment(\.deckRowOpacity, backgroundImage == nil ? nil : rowOpacity)
@@ -301,30 +309,27 @@ public struct DeckListScreen<SyncControl: View, Welcome: View>: View {
 }
 
 /// "New Learn Due" over the count columns, the headings of Anki's desktop
-/// deck list. Each column is 44 pt wide, growing with the text size so the
-/// localized headings fit. Hidden from VoiceOver: each row says its counts
-/// in words.
+/// deck list. Hidden from VoiceOver: each row says its counts in words.
 private struct DeckColumnHeaders: View {
-    @ScaledMetric(relativeTo: .body) private var columnWidth: CGFloat = 44
+    let columns: DeckColumns
 
     var body: some View {
         HStack(spacing: 0) {
             Spacer(minLength: 0)
-            heading(Text("deck_column_new", bundle: .module, comment: "Deck list column heading over the new card counts. Anki's own heading (actions-new)."))
-            heading(Text("deck_column_learn", bundle: .module, comment: "Deck list column heading over the learning card counts. Anki's own heading (decks-learn-header)."))
-            heading(Text("deck_column_due", bundle: .module, comment: "Deck list column heading over the due review counts. Anki's own heading (decks-review-header)."))
+            heading(Text("deck_column_new", bundle: .module, comment: "Deck list column heading over the new card counts. Anki's own heading (actions-new)."), width: columns.new)
+            heading(Text("deck_column_learn", bundle: .module, comment: "Deck list column heading over the learning card counts. Anki's own heading (decks-learn-header)."), width: columns.learning)
+            heading(Text("deck_column_due", bundle: .module, comment: "Deck list column heading over the due review counts. Anki's own heading (decks-review-header)."), width: columns.due)
         }
-        .font(.footnote)
+        .font(DeckColumns.headingFont)
         .foregroundStyle(SemanticColor.tertiaryInk)
         .textCase(nil)
         .accessibilityHidden(true)
     }
 
-    private func heading(_ text: Text) -> some View {
+    private func heading(_ text: Text, width: CGFloat) -> some View {
         text
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .frame(width: columnWidth, alignment: .trailing)
+            .fixedSize()
+            .frame(width: width, alignment: .trailing)
     }
 }
 
@@ -338,6 +343,7 @@ private final class ColumnHeaderPosition {
 /// A copy of the column headers held at the top of the list once the real
 /// ones scroll under the bar, so the columns stay labelled.
 private struct PinnedColumnHeaders: View {
+    let columns: DeckColumns
     let position: ColumnHeaderPosition
     @State private var top: CGRect = .zero
     @Environment(\.deckRowOpacity) private var rowOpacity
@@ -351,7 +357,7 @@ private struct PinnedColumnHeaders: View {
         let headerFrame = position.frame
         return VStack(spacing: 0) {
             if isPinned {
-                DeckColumnHeaders()
+                DeckColumnHeaders(columns: columns)
                     .frame(width: headerFrame.width, height: headerFrame.height)
                     .padding(.leading, max(headerFrame.minX - top.minX, 0))
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -413,32 +419,41 @@ private struct DeckListPlaceholder: View {
 }
 
 /// One deck in the list: a disclosure chevron for decks with children, the
-/// name (up to two lines) and today's counts in three columns, or a neutral
+/// name (up to three lines) and today's counts in three columns, or a neutral
 /// check once the deck is done for today. Child decks are indented 16 pt
 /// per level.
 private struct DeckRow: View {
     let item: DeckRowItem
     let isCurrent: Bool
+    /// Whether a deck in the list has children: then every row has room for a
+    /// chevron, so the names of one level start at the same place.
+    let hasChevronSlot: Bool
+    let columns: DeckColumns
     /// At accessibility text sizes the counts move under the name.
     let countsUnderName: Bool
     let study: (DeckNode) -> Void
     let setExpanded: (Bool, DeckNode) -> Void
     @Environment(\.hayakiTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .body) private var columnWidth: CGFloat = 44
+
+    private static let chevronSlot: CGFloat = 28
 
     private var deck: DeckNode { item.deck }
     private var hasChildren: Bool { !deck.children.isEmpty }
     private var isDone: Bool { deck.counts.isEmpty && deck.totalCards > 0 }
+    /// Where the name starts.
+    private var nameInset: CGFloat {
+        16 + CGFloat(item.depth) * 16 + (hasChevronSlot ? Self.chevronSlot : 0)
+    }
 
     var body: some View {
         HStack(spacing: 0) {
-            leadingSlot
-                .padding(.leading, CGFloat(item.depth) * 16)
+            if hasChildren { chevron }
             Button {
                 study(deck)
             } label: {
                 label
+                    .padding(.leading, hasChildren ? 0 : nameInset)
                     .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                     .contentShape(.rect)
             }
@@ -449,37 +464,28 @@ private struct DeckRow: View {
         }
     }
 
-    /// 44 pt wide: the disclosure chevron, the current deck's bookmark when
-    /// it has no children, or nothing.
-    @ViewBuilder
-    private var leadingSlot: some View {
-        if hasChildren {
-            Button {
-                setExpanded(deck.isCollapsed, deck)
-            } label: {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(SemanticColor.tertiaryInk)
-                    .rotationEffect(.degrees(deck.isCollapsed ? 0 : 90))
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: deck.isCollapsed)
-                    .frame(width: 24, height: 24)
-                    .frame(width: 44)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .frame(minHeight: 44)
-            .accessibilityLabel(deck.isCollapsed
-                ? Text("Expand \(deck.name)", bundle: .module)
-                : Text("Collapse \(deck.name)", bundle: .module))
-            .accessibilityIdentifier("deck-disclosure-\(deck.name)")
-        } else if isCurrent {
-            bookmark
-                .frame(width: 44)
-        } else {
-            Color.clear
-                .frame(width: 44, height: 1)
+    /// The disclosure chevron. It takes taps from the row's edge to the name,
+    /// at least 44 pt.
+    private var chevron: some View {
+        Button {
+            setExpanded(deck.isCollapsed, deck)
+        } label: {
+            Image(systemName: "chevron.right")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(SemanticColor.tertiaryInk)
+                .rotationEffect(.degrees(deck.isCollapsed ? 0 : 90))
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: deck.isCollapsed)
+                .frame(width: Self.chevronSlot, height: 24)
+                .frame(width: nameInset, alignment: .trailing)
+                .frame(maxHeight: .infinity)
+                .contentShape(.rect)
         }
+        .buttonStyle(.plain)
+        .frame(minHeight: 44)
+        .accessibilityLabel(deck.isCollapsed
+            ? Text("Expand \(deck.name)", bundle: .module)
+            : Text("Collapse \(deck.name)", bundle: .module))
+        .accessibilityIdentifier("deck-disclosure-\(deck.name)")
     }
 
     private var bookmark: some View {
@@ -498,7 +504,7 @@ private struct DeckRow: View {
             }
             .padding(.vertical, 8)
         } else {
-            HStack(spacing: 8) {
+            HStack(spacing: 0) {
                 name
                     .frame(maxWidth: .infinity, alignment: .leading)
                 trailing
@@ -509,20 +515,18 @@ private struct DeckRow: View {
     }
 
     private var name: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             Text(verbatim: deck.name)
                 .font(.body.weight(isCurrent ? .semibold : .regular))
                 .foregroundStyle(.primary)
-                .lineLimit(countsUnderName ? nil : 2)
+                .lineLimit(countsUnderName ? nil : 3)
                 .fixedSize(horizontal: false, vertical: true)
             if deck.isFiltered {
                 Image(systemName: "line.3.horizontal.decrease")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(SemanticColor.secondaryInk)
             }
-            // A parent's leading slot holds its chevron, so its bookmark
-            // follows the name.
-            if isCurrent, hasChildren {
+            if isCurrent {
                 bookmark
             }
         }
@@ -537,6 +541,7 @@ private struct DeckRow: View {
                 Text("Done", bundle: .module, comment: "In place of the counts of a deck with nothing left today.")
                     .font(.subheadline)
             }
+            .padding(.leading, countsUnderName ? 0 : 12)
             .foregroundStyle(SemanticColor.secondaryInk)
         } else if countsUnderName {
             // No column headings at this size: each count carries its word.
@@ -547,23 +552,22 @@ private struct DeckRow: View {
             }
         } else {
             HStack(spacing: 0) {
-                column(deck.counts.new, signal: .new)
-                column(deck.counts.learning, signal: .learning)
-                column(deck.counts.due, signal: .due)
+                column(deck.counts.new, signal: .new, width: columns.new)
+                column(deck.counts.learning, signal: .learning, width: columns.learning)
+                column(deck.counts.due, signal: .due, width: columns.due)
             }
         }
     }
 
     /// A count in its signal colour, or "0" in the lowest text tone so the
     /// column stays readable.
-    private func column(_ value: Int, signal: SemanticColor) -> some View {
+    private func column(_ value: Int, signal: SemanticColor, width: CGFloat) -> some View {
         Text(value, format: .number)
-            .font(.body)
-            .hayakiNumeric()
+            .font(DeckColumns.countFont)
             .contentTransition(.numericText())
             .foregroundStyle(value == 0 ? SemanticColor.tertiaryInk : signal.color)
-            .lineLimit(1)
-            .frame(minWidth: columnWidth, alignment: .trailing)
+            .fixedSize()
+            .frame(width: width, alignment: .trailing)
     }
 
     private func inlineCount(_ value: Int, signal: SemanticColor, word: Text) -> some View {
