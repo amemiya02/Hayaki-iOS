@@ -1,4 +1,4 @@
-import BrowseFeature
+@testable import BrowseFeature
 import CollectionStore
 import CollectionTesting
 import Foundation
@@ -279,8 +279,10 @@ struct BrowseChipSearchTests {
         defer { defaults.removePersistentDomain(forName: name) }
         try await withTemporaryCollection { store in
             let french = try await store.addDeck(named: "French Verbs")
+            let nouns = try await store.addDeck(named: "French Nouns")
             let quoted = try await store.addDeck(named: "The “Cool” Deck")
             try await store.addBasicCard(front: "aller", back: "to go", inDeck: french)
+            try await store.addBasicCard(front: "chat", back: "cat", inDeck: nouns)
             try await store.addBasicCard(front: "chouette", back: "cool", inDeck: quoted)
             let model = CardBrowserModel(store: store, defaults: defaults)
 
@@ -293,6 +295,12 @@ struct BrowseChipSearchTests {
             }
             #expect(model.recentSearches == [#"deck:"French Verbs""#])
 
+            // Its end typed again, on the same keyboard.
+            model.searchText = model.searchText.replacing(#"Verbs""#, with: "Nouns”")
+            await model.submitSearch()
+            #expect(await model.shownFronts() == ["chat"])
+            #expect(model.searchText == #"deck:"French Nouns""#)
+
             // Within straight quotes, curly ones belong to the name.
             await model.chooseDeck("The “Cool” Deck")
             model.searchText += " “chouette”"
@@ -304,6 +312,28 @@ struct BrowseChipSearchTests {
             await model.applyFilters([.new], query: "deck:“French Verbs”")
             #expect(await model.shownFronts() == ["aller"])
         }
+    }
+
+    @Test("Quotes around a term become straight, also in pairs of two kinds; those inside it stay", arguments: [
+        (#"deck:"French Nouns”"#, #"deck:"French Nouns""#),
+        (#"deck:“French Nouns" “to go”"#, #"deck:"French Nouns" "to go""#),
+        (#"deck:"French Nouns” "to go""#, #"deck:"French Nouns" "to go""#),
+        (#"deck:"French Nouns” or deck:"French Verbs”"#, #"deck:"French Nouns" or deck:"French Verbs""#),
+        (#"(-"to go” or „to eat“) is:new"#, #"(-"to go" or "to eat") is:new"#),
+        (#"gato“is:new”perro"#, #"gato"is:new"perro"#),
+        (#""say \"hi\"”"#, #""say \"hi\"""#),
+        (#"deck:"The “Cool” Deck" “chouette”"#, #"deck:"The “Cool” Deck" "chouette""#),
+        (#"deck:"The “Cool” Deck”"#, #"deck:"The “Cool” Deck""#),
+        (#"deck:“The “Cool” Deck”"#, #"deck:"The “Cool” Deck""#),
+        (#"deck:"“Cool” Deck” “chouette”"#, #"deck:"“Cool” Deck" "chouette""#),
+        (#"deck:"他说“好”了""#, #"deck:"他说“好”了""#),
+        (#"deck:"7” Records" “chouette”"#, #"deck:"7” Records" "chouette""#),
+        (#""say “hi” "perro"#, #""say “hi” "perro"#),
+        (#"deck:"French “Nouns”"#, #"deck:"French “Nouns”"#),
+    ])
+    func straightQuotes(typed: String, read: String) {
+        #expect(SearchTerms.straightQuotes(in: typed) == read)
+        #expect(SearchTerms.straightQuotes(in: read) == read)
     }
 
     @Test("Submitted searches the core accepts are offered again, most recent first, once each")
