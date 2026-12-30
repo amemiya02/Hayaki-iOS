@@ -1,3 +1,4 @@
+import HayakiAppearance
 import SwiftUI
 
 struct SyncCertificateRow: View {
@@ -42,10 +43,7 @@ private struct SyncCertificateEditor: View {
                 Section {
                     TextEditor(text: $draft)
                         .font(.body.monospaced())
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        #endif
+                        .codeInput()
                         .frame(minHeight: 180)
                         .accessibilityLabel(Text("PEM Certificate", bundle: .module))
                 } footer: {
