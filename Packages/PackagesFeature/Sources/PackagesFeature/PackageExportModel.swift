@@ -249,13 +249,33 @@ public final class PackageExportModel {
     /// desktop Anki does ("Languages__Spanish.apkg"); for several decks,
     /// "decks-2026-11-17@09-30-00.apkg".
     private func deckFileName(for chosen: [ExportableDeck]) -> String {
-        if chosen.count == 1 {
-            let unsafe = CharacterSet(charactersIn: "\\/?<>:*|\"^")
-            let stem = String(chosen[0].fullName.unicodeScalars.map { unsafe.contains($0) ? "_" : Character($0) })
-            return "\(stem).apkg"
-        }
+        if chosen.count == 1 { return "\(fileNameStem(for: chosen[0])).apkg" }
         let stem = String(localized: "decks", bundle: .module, comment: "Start of the file name of a deck package holding several decks, followed by the date and time. Lowercase, like desktop Anki's \"collection\" file names.")
         return "\(stem)-\(timestamp()).apkg"
+    }
+
+    /// A name too long for a file loses its outermost parents first, since
+    /// the last part says which deck it is, and then its end. It ends with the
+    /// deck's id then: what is left may be the name of another deck too, whose
+    /// file the export would replace.
+    private func fileNameStem(for deck: ExportableDeck) -> String {
+        let unsafe = CharacterSet(charactersIn: "\\/?<>:*|\"^")
+        // Android and Linux, where the package may go, allow 255 bytes in a
+        // file name, and Apple's systems hardly more. A file URL holds the
+        // name decomposed, where が takes six bytes and 각 nine.
+        func isTooLong(_ stem: String) -> Bool {
+            "\(stem).apkg".decomposedStringWithCanonicalMapping.utf8.count > 255
+        }
+        func safe(_ parts: ArraySlice<String>) -> String {
+            String(parts.joined(separator: "::").unicodeScalars.map { unsafe.contains($0) ? "_" : Character($0) })
+        }
+        var parts = deck.fullName.components(separatedBy: "::")[...]
+        guard isTooLong(safe(parts)) else { return safe(parts) }
+        let id = "-\(deck.id)"
+        while parts.count > 1, isTooLong(safe(parts) + id) { parts.removeFirst() }
+        var stem = safe(parts)
+        while isTooLong(stem + id) { stem.removeLast() }
+        return stem + id
     }
 
     private func timestamp() -> String {

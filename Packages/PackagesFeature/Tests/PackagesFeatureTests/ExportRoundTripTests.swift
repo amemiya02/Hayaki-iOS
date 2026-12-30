@@ -72,6 +72,80 @@ struct ExportRoundTripTests {
         }
     }
 
+    /// The file's name is decomposed, so が, 각 and ᾧ take more bytes in it than in the deck's name.
+    @Test("A deck whose full name is too long for a file exports under its own name, cut to fit, and its id", arguments: [
+        String(repeating: "語", count: 100), String(repeating: "が", count: 100), String(repeating: "각", count: 100),
+        String(repeating: "\u{1FA7}", count: 80),
+        String(repeating: "👩‍👩‍👧‍👦", count: 20), "N1 " + String(repeating: "vocabulary ", count: 30),
+    ])
+    func longDeckName(name: String) async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "日本語::JLPT::\(name)")
+            try await store.addBasicNotes(count: 1, toDeck: deck)
+            let exports = try TemporaryFolder()
+            let model = PackageExportModel(store: store, exportFolder: exports.url, decks: [deck])
+
+            await model.export()
+
+            let package = try #require(model.exportedPackage, "expected a finished export, got \(model.step)")
+            try #require(package.name.hasSuffix("-\(deck).apkg"))
+            let stem = package.name.dropLast("-\(deck).apkg".count)
+            #expect(!stem.isEmpty)
+            #expect(package.name.utf8.count <= 255)
+            #expect(name.hasPrefix(stem), "It begins with the deck's own name and ends between two characters: \(package.name)")
+            #expect(try FileManager.default.contentsOfDirectory(atPath: exports.url.path).count == 1)
+        }
+    }
+
+    @Test("A parent's name stays in the file name while there is room for it")
+    func longParentName() async throws {
+        try await withTemporaryCollection { store in
+            let parent = String(repeating: "語", count: 70)
+            let deck = try await store.addDeck(named: "\(parent)::N1::語彙")
+            try await store.addBasicNotes(count: 1, toDeck: deck)
+            let exports = try TemporaryFolder()
+            let model = PackageExportModel(store: store, exportFolder: exports.url, decks: [deck])
+
+            await model.export()
+            #expect(model.exportedPackage?.name == "\(parent)__N1__語彙.apkg")
+
+            let deeper = try await store.addDeck(named: "\(parent)::N1::語彙::\(parent.prefix(50))")
+            try await store.addBasicNotes(count: 1, toDeck: deeper)
+            model.selectedDeckIDs = [deeper]
+            await model.export()
+            #expect(model.exportedPackage?.name == "N1__語彙__\(parent.prefix(50))-\(deeper).apkg")
+        }
+    }
+
+    @Test("Decks whose shortened names begin alike do not replace each other's files")
+    func alikeLongNames() async throws {
+        try await withTemporaryCollection { store in
+            let course = "日本語能力試験対策コース::" + String(repeating: "語彙と文法のまとめ・", count: 8)
+            let exports = try TemporaryFolder()
+            var written: [(url: URL, notes: Int)] = []
+            for (index, name) in ["第1課", "\(course)上巻::第1課", "\(course)下巻::第1課"].enumerated() {
+                let deck = try await store.addDeck(named: name)
+                try await store.addBasicNotes(count: index + 1, toDeck: deck)
+                let model = PackageExportModel(store: store, exportFolder: exports.url, decks: [deck])
+                await model.export()
+                let package = try #require(model.exportedPackage, "expected a finished export, got \(model.step)")
+                written.append((package.url, index + 1))
+
+                // The same deck again takes the place of its earlier file, as with a name that fits.
+                await model.export()
+                #expect(model.exportedPackage?.url == package.url)
+            }
+
+            #expect(try FileManager.default.contentsOfDirectory(atPath: exports.url.path).count == 3)
+            for (url, notes) in written {
+                try await withTemporaryCollection { fresh in
+                    try await fresh.importPackage(at: url)
+                    #expect(try await fresh.contents().notes == notes, "\(url.lastPathComponent)")
+                }
+            }
+        }
+    }
+
     @Test("Several chosen decks go into one deck package")
     func severalDecks() async throws {
         try await withTemporaryCollection { store in
