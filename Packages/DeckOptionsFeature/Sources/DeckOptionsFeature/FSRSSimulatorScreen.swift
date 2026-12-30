@@ -117,7 +117,7 @@ struct FSRSSimulatorScreen: View {
                 }
                 Picker(selection: $input.reviewOrder) {
                     ForEach(ReviewSortOrder.choices(fsrs: true), id: \.self) { order in
-                        order.title(fsrs: true).tag(order)
+                        Text(order.title(fsrs: true)).tag(order)
                     }
                 } label: {
                     Text("Review sort order", bundle: .module)

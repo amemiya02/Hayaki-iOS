@@ -46,7 +46,7 @@ struct EasyDaysRows: View {
                     setValue(choice.next.rawValue, on: day)
                 } label: {
                     VStack(spacing: 4) {
-                        Text(verbatim: Calendar.current.shortWeekdaySymbols[(day + 1) % 7])
+                        Text(verbatim: EasyDay.shortNames[day])
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(ink(for: choice))
                             .frame(maxWidth: .infinity, minHeight: 44)
@@ -103,8 +103,14 @@ struct EasyDaysRows: View {
 }
 
 /// How much of a normal day's reviews a weekday takes, in the order a tap goes through them.
-private enum EasyDay: Float, CaseIterable {
+enum EasyDay: Float, CaseIterable {
     case normal = 1, reduced = 0.5, minimum = 0
+
+    /// Monday first, as Anki stores the week.
+    static var shortNames: [String] {
+        let names = Calendar.current.shortWeekdaySymbols
+        return Array(names[1...] + names[..<1])
+    }
 
     /// Anki reads every value between the two ends as reduced.
     init(_ value: Float) {

@@ -38,8 +38,9 @@ struct UntouchedOptionsTests {
             })
             let model = await openOptions(store, deck: deck)
             let screen = HostedScreen(Form {
-                StepsSections(model: model)
-                TimerSection(model: model)
+                ForEach([OptionSection.newCards, .lapses, .timers], id: \.self) { section in
+                    OptionSectionView(model: model, section: section, options: section.options) {}
+                }
             })
             defer { screen.close() }
 
