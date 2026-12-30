@@ -25,7 +25,6 @@ struct SyncStatusRow: Equatable {
     var failure: SyncFailure?
 
     var isRunning: Bool { kind == .syncing }
-    var isFailed: Bool { kind == .failed }
 
     var status: String {
         switch kind {

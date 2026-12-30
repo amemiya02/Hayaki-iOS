@@ -175,13 +175,6 @@ public final class CollectionStore: Sendable {
         return response
     }
 
-    /// The name of the operation `undo()` would revert, in the core's
-    /// language, such as "Add Deck"; nil when there is nothing to undo.
-    public func undoableAction() async throws(CoreError) -> String? {
-        let name = try await core.getUndoStatus().undo
-        return name.isEmpty ? nil : name
-    }
-
     /// Reverts the last operation that can be undone, signals what that
     /// changed, and returns the operation's name.
     @discardableResult

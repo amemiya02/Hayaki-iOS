@@ -32,8 +32,8 @@ struct SyncStatusRowTests {
     func mediaFailureReason() {
         #expect(SyncStatusRow(media: .failed(failure), lastSynced: nil).failure == failure)
         #expect(SyncStatusRow(media: .failed(nil), lastSynced: nil).failure == nil)
-        #expect(SyncStatusRow(media: .failed(nil), lastSynced: nil).isFailed)
-        #expect(!SyncStatusRow(media: .interrupted, lastSynced: nil).isFailed)
+        #expect(SyncStatusRow(media: .failed(nil), lastSynced: nil).kind == .failed)
+        #expect(SyncStatusRow(media: .interrupted, lastSynced: nil).kind == .interrupted)
     }
 
     @Test("The collection row shows determinate progress for uploads and downloads with a known size")
@@ -59,10 +59,10 @@ struct SyncStatusRowTests {
     @Test("A collection failure keeps its reason, and a cancelled sync reads as interrupted, not failed")
     func collectionFailure() {
         let failed = SyncStatusRow(collection: .failed(failure), lastSynced: nil)
-        #expect(failed.isFailed)
+        #expect(failed.kind == .failed)
         #expect(failed.failure == failure)
         let cancelled = SyncStatusRow(collection: .failed(SyncFailure(reason: .cancelled)), lastSynced: nil)
-        #expect(!cancelled.isFailed)
+        #expect(cancelled.kind == .cancelled)
         #expect(cancelled.systemImage == SyncStatusRow(media: .cancelled, lastSynced: nil).systemImage)
         #expect(cancelled.failure?.reason == .cancelled)
     }

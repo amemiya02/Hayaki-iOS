@@ -45,16 +45,16 @@ struct CollectionStoreTests {
     @Test("Undo names the last operation, reverts it, and signals what changed back")
     func undoLastOperation() async throws {
         try await withTemporaryCollection { store in
-            #expect(try await store.undoableAction() == nil)
+            #expect(try await store.core.getUndoStatus().undo.isEmpty)
             try await store.addDeck(named: "Spanish")
             let changes = store.changes()
 
             // The label is the core's own, from its "actions-add-deck" string.
-            #expect(try await store.undoableAction() == "Add Deck")
+            #expect(try await store.core.getUndoStatus().undo == "Add Deck")
             #expect(try await store.undo() == "Add Deck")
 
             #expect(try await store.deckNames() == ["Default"])
-            #expect(try await store.undoableAction() == nil)
+            #expect(try await store.core.getUndoStatus().undo.isEmpty)
             var heard = changes.makeAsyncIterator()
             #expect(await heard.next()?.contains(.deck) == true)
         }
