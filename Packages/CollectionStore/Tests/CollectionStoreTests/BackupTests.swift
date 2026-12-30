@@ -158,6 +158,58 @@ struct BackupTests {
             #expect(try await store.noteIDs() == notes)
         }
     }
+
+    @Test("A failed automatic backup is never counted on, even if one is requested while both wait for a long call")
+    func backupsAskedForTogether() async throws {
+        try await withTemporaryCollection { store in
+            let folder = try TemporaryFolder()
+            let backups = folder.url
+            let cutOff = try backups.addCutOffBackup()
+            try await store.addBasicNotes(count: 5_000, toDeck: 1)
+            let longSearch = Array(repeating: "re:zzzz.*yyyy", count: 40).joined(separator: " or ")
+            // Which of the two reaches the core first is not certain.
+            for round in 0..<10 {
+                try await store.addBasicNotes(count: 1, toDeck: 1)
+                try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: backups.path)
+                let search = Task { try await store.core.searchNotes(.with { $0.search = longSearch }) }
+                let automatic = Task { try await store.backUp(to: backups, force: false) }
+                let requested = Task { try await store.backUp(to: backups, force: true) }
+                try await Task.sleep(for: .milliseconds(10))
+                try Data("Cut off \(round)".utf8).write(to: cutOff)
+
+                await #expect(throws: CoreError.self) { try await requested.value }
+                #expect(await (try? automatic.value) != true)
+                _ = try await search.value
+
+                try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: backups.path)
+                #expect(try await store.backUp(to: backups, force: true))
+                // A recent one would put off the next automatic backup.
+                for file in backups.files where file.lastPathComponent != cutOff.lastPathComponent {
+                    try FileManager.default.removeItem(at: file)
+                }
+            }
+        }
+    }
+
+    @Test("Replacing the collection does not hide that an automatic backup failed")
+    func replaceDuringAFailingBackup() async throws {
+        try await withTemporaryCollection { store in
+            let folder = try TemporaryFolder()
+            let backups = folder.url
+            // The core can list the folder, but not write in it.
+            try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: backups.path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: backups.path) }
+            try await store.addSlowToBackUpNotes()
+            // From before the core copies the collection until after it.
+            for delay in 0..<20 {
+                try await store.addBasicNotes(count: 1, toDeck: 1)
+                let automatic = Task { try await store.backUp(to: backups, force: false) }
+                try await Task.sleep(for: .milliseconds(delay))
+                try await store.replace { _, _ in }
+                #expect(await (try? automatic.value) != true)
+            }
+        }
+    }
 }
 
 private extension URL {
@@ -168,6 +220,14 @@ private extension URL {
 
     var size: Int? {
         get throws { try FileManager.default.attributesOfItem(atPath: path)[.size] as? Int }
+    }
+
+    /// Adds a file like the one the core leaves on a full disk, too old to put off an automatic backup.
+    func addCutOffBackup() throws -> URL {
+        let file = appendingPathComponent("Cut off.colpkg")
+        let yesterday = Date(timeIntervalSinceNow: -86_400)
+        #expect(FileManager.default.createFile(atPath: file.path, contents: nil, attributes: [.creationDate: yesterday]))
+        return file
     }
 }
 

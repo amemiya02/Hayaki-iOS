@@ -105,6 +105,46 @@ struct DownloadBackupTests {
         }
     }
 
+    @Test("A backup cut off while the download waited behind it is not counted on when the download is tried again")
+    func cutOffBackupIsNotCountedOn() async throws {
+        try await withTemporaryCollection { store in
+            let folder = try TemporaryFolder()
+            let backups = folder.url
+            // On a full disk the core leaves a cut-off file. Here it can write none, so the test alters one.
+            // It is old, because a recent one would put off the automatic backup.
+            let cutOff = backups.appendingPathComponent("Cut off.colpkg")
+            let yesterday = Date(timeIntervalSinceNow: -86_400)
+            #expect(FileManager.default.createFile(atPath: cutOff.path, contents: nil, attributes: [.creationDate: yesterday]))
+            try await store.addBasicNotes(count: 5_000, toDeck: 1)
+            let model = signedIn(store, backupFolder: backups)
+            let longSearch = Array(repeating: "re:zzzz.*yyyy", count: 40).joined(separator: " or ")
+            // Which of the two backups reaches the core first is not certain.
+            for round in 0..<10 {
+                try await store.addBasicNotes(count: 1, toDeck: 1)
+                try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: backups.path)
+                let search = Task.detached { try await store.core.searchNotes(.with { $0.search = longSearch }) }
+                let automatic = Task { try await store.backUp(to: backups, force: false) }
+                let download = Task { await model.download() }
+                try await Task.sleep(for: .milliseconds(10))
+                try Data("Cut off \(round)".utf8).write(to: cutOff)
+                await download.value
+                _ = await automatic.result
+                _ = try await search.value
+                #expect(model.status.failure?.reason == .backup)
+
+                try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: backups.path)
+                model.status = .choosingDirection(.either)
+                await model.download()
+
+                #expect(model.status.failure?.reason == .unreachable)
+                let made = files(in: backups).filter { $0 != cutOff.lastPathComponent }
+                #expect(made.count == 1)
+                for file in made { try FileManager.default.removeItem(at: backups.appendingPathComponent(file)) }
+                model.status = .choosingDirection(.either)
+            }
+        }
+    }
+
     @Test("Cancelling while the backup is made keeps this device's collection")
     func cancelDuringTheBackup() async throws {
         try await withTemporaryCollection { store in

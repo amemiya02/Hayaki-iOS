@@ -57,6 +57,8 @@ public final class CollectionStore: Sendable {
     @MainActor var rwkvPreparation = RwkvPreparation()
     private let changeState = Mutex(Changes())
     let lastBackup = Mutex<CompletedBackup?>(nil)
+    /// The backup asked for last. It begins once the one before it has ended.
+    let latestBackupTask = Mutex<Task<Bool, any Error>?>(nil)
 
     /// Advances whenever the store signals a change, even with no subscribers.
     public var changeRevision: UInt64 { changeState.withLock { $0.revision } }
@@ -86,8 +88,9 @@ public final class CollectionStore: Sendable {
     /// Closes the collection, once a backup still being written is complete.
     /// Nothing may use the store afterwards.
     public func close() async throws(CoreError) {
-        // Whoever started the backup hears of a failure.
-        try? await core.awaitBackupCompletion()
+        // Not through the core, which would tell this call of a failure
+        // instead of whoever asked for the backup.
+        _ = await latestBackupTask.withLock { $0 }?.result
         try await core.closeCollection(.init())
     }
 

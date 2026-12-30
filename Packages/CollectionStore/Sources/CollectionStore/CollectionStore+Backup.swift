@@ -10,8 +10,24 @@ extension CollectionStore {
     ///
     /// Returns false when no backup was needed. After a forced one that means
     /// that `folder` still holds a complete backup of the collection as it is.
+    ///
+    /// Backups are made one at a time. The core reports a failure only to the
+    /// first call that asks, and beginning a second backup asks too: the one
+    /// that failed would then pass for complete.
     @discardableResult
     public func backUp(to folder: URL, force: Bool) async throws -> Bool {
+        let backup = latestBackupTask.withLock { latest in
+            let task = Task { [latest] in
+                _ = await latest?.result
+                return try await self.makeBackup(to: folder, force: force)
+            }
+            latest = task
+            return task
+        }
+        return try await backup.value
+    }
+
+    private func makeBackup(to folder: URL, force: Bool) async throws -> Bool {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let request = Anki_Collection_CreateBackupRequest.with {
             $0.backupFolder = folder.path
