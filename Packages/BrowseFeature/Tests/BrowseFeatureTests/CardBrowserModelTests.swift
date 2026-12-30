@@ -232,6 +232,49 @@ struct CardBrowserModelTests {
         }
     }
 
+    @Test("A refresh keeps the listed rows until their new state is read")
+    func refreshingKeepsRows() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Spanish")
+            let perro = try await store.addBasicCard(front: "perro", back: "dog", inDeck: deck)
+            let model = CardBrowserModel(store: store)
+            await model.search()
+            await model.loadRow(perro)
+            try await store.suspend([perro])
+
+            await model.refreshResults()
+            let kept = try #require(model.row(for: perro), "The row turned into a placeholder")
+            #expect(!kept.isDimmed)
+            await model.loadRow(perro)
+            #expect(model.row(for: perro)?.isDimmed == true)
+        }
+    }
+
+    @Test("When a sync or import changes the row mode, a card's row is not kept for a note with the same ID")
+    func changedModeDropsRows() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Spanish")
+            try await store.addBasicCard(front: "perro", back: "dog", inDeck: deck)
+            let json = Data(#"{"kind": "query", "sql": "update cards set id = nid", "args": [], "first_row_only": false}"#.utf8)
+            _ = try await store.core.runDbCommandProto(.with { $0.json = json })
+            let card = try #require(try await store.cardIDs().first)
+            let note = try await store.core.getCard(.with { $0.cid = card }).noteID
+            try #require(card == note)
+            let model = CardBrowserModel(store: store)
+            let shown = Task { await model.run() }
+            defer { shown.cancel() }
+            try await eventually("the card listed") { model.cardIDs == [card] }
+            await model.loadRow(card)
+            try #require(model.row(for: card) != nil)
+
+            await CardBrowserModel(store: store).setMode(.notes)
+            store.signal(.everything)
+            try await eventually("the note listed") { model.mode == .notes && model.generation > 1 }
+            #expect(model.rowIDs == [note])
+            #expect(model.row(for: note) == nil)
+        }
+    }
+
     @Test("Returning to Browse after the collection's next day began refreshes the relative due labels")
     func returningOnAnotherDay() async throws {
         try await withTemporaryCollection { store in

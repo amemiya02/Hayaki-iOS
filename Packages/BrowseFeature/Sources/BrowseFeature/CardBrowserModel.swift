@@ -198,7 +198,10 @@ public final class CardBrowserModel {
             if !hasLoadedMode {
                 let notes = try await store.core.getConfigBool(.with { $0.key = .browserTableShowNotesMode }).val
                 guard thisSearch == searchCount, !Task.isCancelled else { return }
-                mode = notes ? .notes : .cards
+                let savedMode: Mode = notes ? .notes : .cards
+                // A card and a note may have the same ID.
+                if savedMode != mode { rows.removeAll() }
+                mode = savedMode
                 hasLoadedMode = true
             }
             let mode = mode
@@ -261,7 +264,6 @@ public final class CardBrowserModel {
             searchedText = text
             finishedSearch = thisSearch
             appearanceRevision = store.changeRevision
-            rows.removeAll(keepingCapacity: true)
             nextTimedLabelRefresh = nil
             generation += 1
             state = .loaded
