@@ -67,14 +67,18 @@ public struct CardRow: Identifiable, Equatable, Sendable {
     public func displayText(for column: String, showsMediaFilenames: Bool, locale: Locale = .current) -> String {
         let text = cells[column] ?? ""
         if let date = Self.localizedDate(text, locale: locale) { return date }
-        return showsMediaFilenames ? text : text.replacing(/🔉[^🔉]*🔉/, with: "")
+        // Rows are drawn often and few have audio, so look before running the regex.
+        guard !showsMediaFilenames, text.unicodeScalars.contains("🔉") else { return text }
+        return text.replacing(/🔉[^🔉]*🔉/, with: "")
     }
 
     /// An ISO date ("2026-12-15") or date and time ("2026-12-15 @ 09:56"), as
     /// the engine writes them in local time, in the locale's own format;
     /// nil for any other text.
     static func localizedDate(_ text: String, locale: Locale = .current) -> String? {
-        guard let match = text.wholeMatch(of: /(\d{4})-(\d{2})-(\d{2})(?: @ (\d{2}):(\d{2}))?/),
+        // The length rules out nearly every other text, for much less than the regex.
+        guard [10, 18].contains(text.utf8.count),
+              let match = text.wholeMatch(of: /(\d{4})-(\d{2})-(\d{2})(?: @ (\d{2}):(\d{2}))?/),
               let year = Int(match.output.1), let month = Int(match.output.2), let day = Int(match.output.3) else { return nil }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current

@@ -1,5 +1,6 @@
 import Foundation
 import HayakiAppearance
+import Synchronization
 
 /// Where a card stands in Anki's queues, as the collection stores it.
 public struct CardSchedule: Equatable, Sendable {
@@ -161,11 +162,24 @@ public struct DueLabel: Equatable, Sendable {
         }
     }
 
+    private struct FormatterKey: Hashable {
+        let locale: Locale
+        let style: RelativeDateTimeFormatter.UnitsStyle
+    }
+
+    /// The formatters made so far: a row needs two each time it is drawn.
+    private static let formatters = Mutex<[FormatterKey: RelativeDateTimeFormatter]>([:])
+
     private static func relative(_ interval: TimeInterval, locale: Locale, style: RelativeDateTimeFormatter.UnitsStyle) -> String {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.locale = locale
-        formatter.unitsStyle = style
-        formatter.dateTimeStyle = .numeric
-        return formatter.localizedString(fromTimeInterval: interval)
+        formatters.withLock { formatters in
+            let key = FormatterKey(locale: locale, style: style)
+            if let formatter = formatters[key] { return formatter.localizedString(fromTimeInterval: interval) }
+            let formatter = RelativeDateTimeFormatter()
+            formatter.locale = locale
+            formatter.unitsStyle = style
+            formatter.dateTimeStyle = .numeric
+            formatters[key] = formatter
+            return formatter.localizedString(fromTimeInterval: interval)
+        }
     }
 }
