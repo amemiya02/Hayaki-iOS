@@ -145,9 +145,9 @@ public final class StudySessionModel {
     }
 
     public private(set) var leechFeedback: LeechFeedback?
-    /// Whether the core refused the last rating, because the card is no
-    /// longer as it was shown: a new day has begun, or it was reviewed
-    /// elsewhere. The queue has then been read again.
+    /// Whether the core refused the last rating because the card is no longer
+    /// as it was shown: a new day has begun, or it was reviewed elsewhere. The
+    /// queue has then been read again. Any other refusal ends the session.
     public private(set) var ratingWasRefused = false
     /// The last review answered in this session, for the study bar's Undo
     /// chip, while undoing would revert it: nil once it is undone or once
@@ -571,7 +571,7 @@ public final class StudySessionModel {
             isAnswering = false
             let spoken = await spokenInterval(of: newState)
             if lastAnswer == answered { lastAnswer?.spokenInterval = spoken }
-        } catch where error.kind == .invalidInput {
+        } catch where error.refusesOutdatedCard {
             isAnswering = false
             await refreshAfterExternalChanges()
             ratingWasRefused = true
@@ -1089,6 +1089,17 @@ public struct AnsweredReview: Equatable, Sendable {
     /// The same interval spelt out for VoiceOver, such as "3 days"; empty
     /// until the core has described it, and when it could not.
     public internal(set) var spokenInterval = ""
+}
+
+private extension CoreError {
+    /// Whether the core refused an answer because the card, or its place in
+    /// the queue, is no longer as it was shown, which reading the queue again
+    /// puts right. Other refusals, such as of a custom scheduler's data, have
+    /// the same kind, so only the messages tell them apart; they are not
+    /// translated (see `answer_card_inner` and `pop_entry` in rslib).
+    var refusesOutdatedCard: Bool {
+        kind == .invalidInput && (message.hasPrefix("card was modified") || message == "not at top of queue")
+    }
 }
 
 extension Anki_Scheduler_SchedulingState {

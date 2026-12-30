@@ -41,6 +41,46 @@ struct CustomSchedulingTests {
         }
     }
 
+    /// The card rated is the learning card itself, whose elapsed seconds go
+    /// on, or a new card while the learning card falls due behind it.
+    @Test("A rating refused for its custom data ends the session with the reason, not as if the card had changed",
+          arguments: [1, 2])
+    func refusedCustomData(noteCount: Int) async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Custom Scheduler")
+            let learningID = try #require(try await store.addBasicNotes(count: noteCount, toDeck: deck).first)
+            _ = try await store.core.setConfigString(.with {
+                $0.key = .cardStateCustomizer
+                $0.value = "customData.good.stability = 1;"
+            })
+            let model = StudySessionModel(store: store, deckID: deck)
+            await model.start()
+            let first = try #require(model.customSchedulingRequest)
+            await model.applyCustomSchedule(requestID: first.id, json: first.statesJSON)
+            model.showAnswer()
+            await model.answer(.again)
+
+            let request = try #require(model.customSchedulingRequest)
+            #expect((request.cardID == learningID) == (noteCount == 1))
+            var states = try Anki_Scheduler_SchedulingStates(jsonString: request.statesJSON)
+            // The core takes keys of at most 8 bytes.
+            states.good.customData = #"{"stability":1}"#
+            await model.applyCustomSchedule(requestID: request.id, json: try states.jsonString())
+            model.showAnswer()
+            // As when two minutes pass.
+            try await store.execute("update cards set due = due - 120 where id = \(learningID)")
+            await model.answer(.good)
+
+            guard case .failed(let message) = model.state else {
+                Issue.record("Not failed: \(model.state)")
+                return
+            }
+            #expect(message.contains("custom data"))
+            #expect(!model.ratingWasRefused)
+            #expect(!model.isBusy)
+        }
+    }
+
     @Test("A stale scheduler response is ignored and a failed transform recovers the original intervals")
     func staleThenFailedScheduling() async throws {
         try await withTemporaryCollection { store in

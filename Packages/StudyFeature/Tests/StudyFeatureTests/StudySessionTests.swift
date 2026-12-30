@@ -326,6 +326,28 @@ struct StudySessionTests {
         }
     }
 
+    @Test("After another window has begun another deck, a refused rating brings this session's own card back")
+    func ratingAfterAnotherWindowStudied() async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            let french = try await store.addDeck(named: "French")
+            let cardID = try #require(try await store.addBasicNotes(count: 1, toDeck: spanish).first)
+            try await store.addBasicNotes(count: 1, toDeck: french)
+            let session = StudySessionModel(store: store, deckID: spanish)
+            await session.start()
+            session.showAnswer()
+
+            await StudySessionModel(store: store, deckID: french).start()
+            await session.answer(.good)
+
+            #expect(session.state.answer?.id == cardID, "\(session.state)")
+            #expect(session.ratingWasRefused)
+
+            await session.answer(.good)
+            #expect(session.reviewedCount == 1)
+        }
+    }
+
     @Test("Coming back the next morning keeps the shown answer, up to date, and the rating is saved")
     func returningTheNextDay() async throws {
         try await withTemporaryCollection { store in
@@ -390,11 +412,7 @@ private extension CollectionStore {
     /// Begins the next scheduler day, as the clock does at the rollover hour:
     /// the core counts days from the collection's creation.
     func beginNextDay() async throws {
-        let request: [String: Any] = [
-            "kind": "query", "sql": "update col set crt = crt - 86400", "args": [Any](), "first_row_only": false,
-        ]
-        let json = try JSONSerialization.data(withJSONObject: request)
-        _ = try await core.runDbCommandProto(.with { $0.json = json })
+        try await execute("update col set crt = crt - 86400")
         // It remembers the day until the rollover hour changes, here to
         // midnight, which has always passed.
         _ = try await core.updateSchedulingPreferences { $0.rollover = 0 }
