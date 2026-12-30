@@ -11,11 +11,23 @@ extension CollectionStore {
     @discardableResult
     public func backUp(to folder: URL, force: Bool) async throws -> Bool {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        if force, lastBackupFailed.withLock({ $0 }) {
+            // The core counts a backup as made even if its file could not be
+            // written, until the collection is opened again.
+            try await reopening { _ in }
+        }
         let request = Anki_Collection_CreateBackupRequest.with {
             $0.backupFolder = folder.path
             $0.force = force
             $0.waitForCompletion = true
         }
-        return force ? try await core.createBackup(request).val : try await core.createBackupInBackground(request)
+        do {
+            let created = force ? try await core.createBackup(request).val : try await core.createBackupInBackground(request)
+            if created { lastBackupFailed.withLock { $0 = false } }
+            return created
+        } catch {
+            lastBackupFailed.withLock { $0 = true }
+            throw error
+        }
     }
 }

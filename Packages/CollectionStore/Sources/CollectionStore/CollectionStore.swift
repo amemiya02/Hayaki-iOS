@@ -56,6 +56,8 @@ public final class CollectionStore: Sendable {
     @MainActor var rwkvRetry: (model: Anki_ZzHayaki_RwkvModel, at: ContinuousClock.Instant)?
     @MainActor var rwkvPreparation = RwkvPreparation()
     private let changeState = Mutex(Changes())
+    /// Whether the last backup was started but not written.
+    let lastBackupFailed = Mutex(false)
 
     /// Advances whenever the store signals a change, even with no subscribers.
     public var changeRevision: UInt64 { changeState.withLock { $0.revision } }

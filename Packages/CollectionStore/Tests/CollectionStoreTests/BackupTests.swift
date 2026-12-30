@@ -52,6 +52,27 @@ struct BackupTests {
         #expect(try await backup.value)
         #expect(try backups.files.first?.size == size)
     }
+
+    @Test("A backup that could not be written is made the next time one is asked for")
+    func backupAfterAFailedOne() async throws {
+        try await withTemporaryCollection { store in
+            let folder = try TemporaryFolder()
+            let backups = folder.url.appendingPathComponent("Backups")
+            // The folder is there, but the core cannot write in it.
+            try FileManager.default.createDirectory(at: backups, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o500])
+            try await store.addDeck(named: "Spanish")
+            for _ in 0..<2 {
+                await #expect(throws: CoreError.self) { try await store.backUp(to: backups, force: true) }
+            }
+
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: backups.path)
+            #expect(try await store.backUp(to: backups, force: true))
+
+            let package = try #require(backups.files.first)
+            try await store.restore(package)
+            #expect(try await store.deckNames() == ["Default", "Spanish"])
+        }
+    }
 }
 
 private extension URL {
