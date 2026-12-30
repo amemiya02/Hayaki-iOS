@@ -487,7 +487,7 @@ struct CardWebView: UIViewRepresentable {
                 return
             }
             awaitingTemplateRequests += 1
-            Task {
+            Task { [self] in
                 guard pageToken == templateToken else {
                     replyHandler(TemplateReply.unavailable.message, nil)
                     return
