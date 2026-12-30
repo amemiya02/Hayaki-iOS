@@ -19,7 +19,10 @@ final class BrowseEditingUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchEnvironment["HAYAKI_UI_TEST_COLLECTION_PACKAGE"] = package.path
-        app.launchArguments += ["-AppleLanguages", "(en)"]
+        // A swipe to the left on a previewed card turns Answer Side Only on.
+        let controls = #"{"bindings":[{"id":{"gesture":{"_0":"swipeLeft"}},"command":"answerOnly"}]}"#
+        let data = Data(controls.utf8).map { String(format: "%02x", $0) }.joined()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-preview.controls", "<\(data)>"]
         app.launch()
         let browse = app.tabBars.buttons["Browse"]
         XCTAssertTrue(browse.waitForExistence(timeout: 60))
@@ -43,8 +46,7 @@ final class BrowseEditingUITests: XCTestCase {
         assertTypedTextStays(turningTo: [.landscapeLeft, .portrait])
 
         // Card Info is still open below.
-        app.navigationBars["Edit Note"].buttons["Close"].tap()
-        tap(app.alerts["Discard Changes?"].buttons["Discard"])
+        discardChanges()
         XCTAssertTrue(app.navigationBars["Card Info"].waitForExistence(timeout: 10))
     }
 
@@ -55,6 +57,14 @@ final class BrowseEditingUITests: XCTestCase {
         tap(app.buttons["Preview Options"])
         tap(app.buttons["Edit Note"])
         assertTypedTextStays(turningTo: [.portrait, .landscapeLeft])
+
+        // This preview was made under the open editor. A swipe reaches it.
+        discardChanges()
+        let card = app.webViews.firstMatch
+        XCTAssertTrue(card.staticTexts.firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Show Answer"].exists)
+        card.swipeLeft()
+        XCTAssertTrue(app.buttons["Show Question"].waitForExistence(timeout: 10))
     }
 
     private var firstResult: XCUIElement {
@@ -72,6 +82,13 @@ final class BrowseEditingUITests: XCTestCase {
             let text = field.value as? String ?? ""
             XCTAssertTrue(text.contains("marker"), text)
         }
+    }
+
+    private func discardChanges() {
+        let editor = app.navigationBars["Edit Note"]
+        editor.buttons["Close"].tap()
+        tap(app.alerts["Discard Changes?"].buttons["Discard"])
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 10))
     }
 
     private func turn(to orientation: UIDeviceOrientation) {

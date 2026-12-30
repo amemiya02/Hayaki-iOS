@@ -12,12 +12,13 @@ struct BrowserPreviewScreen: View {
     /// the window gets narrow, and an editor of its own would go with it.
     /// It then has no Done button and never dismisses itself.
     let browseEditor: Binding<Int64?>?
-    @State private var model: BrowserPreviewModel
+    @State private(set) var model: BrowserPreviewModel
     @State private var replay: UUID?
     @State private var editingCard: EditingCard?
     @State private var controls = PreviewControls()
-    /// The gesture settings the card view read, and which card view that is:
-    /// it reads them once, so it is made again when they changed.
+    /// The gesture settings the card view read, and which card view that is.
+    /// It reads them once, and its game controller and shake actions keep the
+    /// controls they began with, so it is made again when either changed.
     @State private var gestures: ReviewerPreferences?
     @State private var cardView = 0
     @State private var busy = false
@@ -39,12 +40,7 @@ struct BrowserPreviewScreen: View {
         NavigationStack {
             Group {
                 if let shown = model.shown {
-                    CardPreviewView(
-                        content: shown.content, showsAnswer: shown.showsAnswer, mediaFolder: store.location.mediaFolder,
-                        cardID: shown.cardID, controls: isEditing ? nil : controls, replay: replay,
-                        onCommand: perform, onReveal: { model.setShowsAnswer(true) }
-                    )
-                    .id(cardView)
+                    card(shown).id(cardView)
                 } else if let failure = model.failure {
                     ContentUnavailableView {
                         Text("Could Not Preview Card", bundle: .module)
@@ -102,10 +98,11 @@ struct BrowserPreviewScreen: View {
             .onChange(of: cardIDs) { model.show(cardIDs) }
             .onChange(of: isEditing) { if !isEditing { model.reload() } }
             .onAppear {
-                controls = .load()
-                let saved = ReviewerPreferences.load()
-                if let gestures, gestures != saved { cardView += 1 }
-                gestures = saved
+                let savedControls = PreviewControls.load()
+                let savedGestures = ReviewerPreferences.load()
+                if let gestures, gestures != savedGestures || controls != savedControls { cardView += 1 }
+                controls = savedControls
+                gestures = savedGestures
             }
             .sheet(item: $editingCard) { card in
                 NoteEditorScreen(store: store, editingCardID: card.id) {
@@ -122,6 +119,17 @@ struct BrowserPreviewScreen: View {
                 Text(actionFailure ?? "")
             }
         }
+    }
+
+    /// The card always has its controls, also under an open editor, where
+    /// `perform` ignores them: a web view made without them would never report
+    /// a tap, swipe or key.
+    func card(_ shown: BrowserPreviewModel.Shown) -> CardPreviewView {
+        CardPreviewView(
+            content: shown.content, showsAnswer: shown.showsAnswer, mediaFolder: store.location.mediaFolder,
+            cardID: shown.cardID, controls: controls, replay: replay,
+            onCommand: perform, onReveal: { model.setShowsAnswer(true) }
+        )
     }
 
     private var actions: some View {

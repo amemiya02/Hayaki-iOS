@@ -2,6 +2,7 @@ import AppKit
 @testable import BrowseFeature
 import CollectionStore
 import CollectionTesting
+@testable import StudyFeature
 import SwiftUI
 import Testing
 
@@ -36,6 +37,31 @@ struct BrowseEditingTests {
                 try await Task.sleep(for: .milliseconds(500))
                 #expect(window.editorFields.contains("marker tener"))
             }
+        }
+    }
+
+    /// The card's web view gets the script that reports taps, swipes and keys
+    /// only when it is made with controls, and game controllers and shakes
+    /// keep the action they were given then. One card view draws every card.
+    @Test("The preview beside the list, made while its note is edited, has controls that work once the editor closes")
+    func previewMadeUnderTheEditor() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Spanish")
+            let card = try await store.addBasicCard(front: "tener", back: "to have", inDeck: deck)
+            var edited: Int64? = 1
+            let preview = BrowserPreviewScreen(
+                store: store, cardIDs: [card], browseEditor: Binding { edited } set: { edited = $0 }
+            )
+            await preview.model.load()
+            let view = preview.card(try #require(preview.model.shown))
+
+            #expect(view.controls != nil)
+            view.onCommand?(.edit)
+            #expect(edited == 1)
+
+            edited = nil
+            view.onCommand?(.edit)
+            #expect(edited == card)
         }
     }
 }
