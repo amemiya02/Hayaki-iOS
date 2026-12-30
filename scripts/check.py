@@ -77,9 +77,7 @@ ALLOWED = {
         "StatisticsFeature/StatisticsPreferences.swift": 1,
         "SyncFeature/SyncModel.swift": 1,
     },
-    "bundle": {
-        "StudyFeature/ReviewerVoiceControls.swift": 4,  # shown in English in every language
-    },
+    "bundle": {},
     "plural": {
         "BrowseFeature: %lld Cards": 1,
         "BrowseFeature: %lld Notes": 1,

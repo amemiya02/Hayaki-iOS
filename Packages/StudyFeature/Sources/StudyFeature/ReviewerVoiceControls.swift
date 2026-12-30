@@ -12,7 +12,8 @@ struct ReviewerVoiceControls: View {
                 ProgressView()
             case .recording, .paused:
                 Button(
-                    recorder.state == .recording ? "Pause Recording" : "Resume Recording",
+                    recorder.state == .recording
+                        ? reviewerLocalized("Pause Recording") : reviewerLocalized("Resume Recording"),
                     systemImage: recorder.state == .recording ? "pause.circle" : "mic.circle"
                 ) {
                     if recorder.state == .recording { recorder.pause() } else { recorder.resume() }
@@ -24,7 +25,7 @@ struct ReviewerVoiceControls: View {
                     Task { await recorder.record() }
                 }
                 Button(
-                    recorder.state == .playing ? "Stop Replay" : "Replay Voice",
+                    recorder.state == .playing ? reviewerLocalized("Stop Replay") : reviewerLocalized("Replay Voice"),
                     systemImage: recorder.state == .playing ? "stop.circle" : "play.circle"
                 ) {
                     stopCardAudio()
