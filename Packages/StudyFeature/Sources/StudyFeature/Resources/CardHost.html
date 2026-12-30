@@ -6,7 +6,10 @@
   MathJax under /_hayaki/. Nothing is loaded from the network.
 
   Native code shows a card side with hayaki.show({html, css, bodyClass,
-  isAnswer}). hayaki.language(lang) sets <html lang>. The page posts to the "hayaki" message handler:
+  isAnswer}, token, focusTypedAnswer) and sets the theme's colours, the page
+  language, the zoom and the bottom inset with hayaki.configure({canvas,
+  legacyDark, accent, lang, zoom, bottomInset}). The page posts to the
+  "hayaki" message handler:
     "tap"               a tap on the card, not on a link or control
     {play: "q:0"}       a tap on a replay button
     {typed: "…"}        the text typed into a typed-answer field, as it changes
@@ -45,7 +48,7 @@
         --replay-ink: #e5e5ea;
     }
     /* Room below the card for the controls floating over the bottom of the
-       screen (hayaki.bottomInset), so its last line can scroll above them.
+       screen (configure's bottomInset), so its last line can scroll above them.
        A card that fits above them does not scroll at all. */
     html {
         padding-bottom: calc(var(--hayaki-bottom-inset, 0px) / var(--hayaki-zoom, 1));
@@ -53,7 +56,7 @@
     /* No background of our own: the card's (or, in dark mode, the canvas
        colour below) fills the page, and without one the native background
        shows through the transparent web view.
-       The root's CSS zoom (hayaki.zoom) follows the learner's text size.
+       The root's CSS zoom (configure's zoom) follows the learner's text size.
        It also enlarges viewport units and margins, so the host's own
        measurements divide by it to keep their size on screen. */
     body {
@@ -445,7 +448,7 @@
         post("tap");
     });
 
-    window.hayaki = { show, appearance, language, zoom, bottomInset, configure };
+    window.hayaki = { show, configure };
 })();
 </script>
 </body>

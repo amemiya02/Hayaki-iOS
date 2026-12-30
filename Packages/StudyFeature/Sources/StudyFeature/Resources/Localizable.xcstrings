@@ -1551,22 +1551,6 @@
         }
       }
     },
-    "Timebox Off": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "制限時間なし"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭限时学习"
-          }
-        }
-      }
-    },
     "Timebox Reached": {
       "localizations": {
         "ja": {
@@ -2220,22 +2204,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "画笔"
-          }
-        }
-      }
-    },
-    "Toolbar Only": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ツールバーに表示"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仅工具栏"
           }
         }
       }
@@ -3107,22 +3075,6 @@
         }
       }
     },
-    "%lld%%" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld%%"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld%%"
-          }
-        }
-      }
-    },
     "Allow microphone access in Settings to record your voice." : {
       "localizations" : {
         "ja" : {
@@ -3551,22 +3503,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法播放录音。"
-          }
-        }
-      }
-    },
-    "Timebox: %lld min" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "学習時間の区切り：%lld分"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "学习时限：%lld 分钟"
           }
         }
       }
