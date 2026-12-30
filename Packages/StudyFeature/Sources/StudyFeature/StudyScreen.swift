@@ -26,12 +26,15 @@ extension View {
     /// Presents a full-screen study session over `deck` while it is set,
     /// and sets it back to nil when the learner closes the session.
     public func studySession(of deck: Binding<StudyDeck?>, store: CollectionStore) -> some View {
+        onChange(of: deck.wrappedValue) { _, deck in
+            if deck != nil { FirstCardSignpost.begin() }
+        }
         #if os(iOS)
-        fullScreenCover(item: deck) { deck in
+        .fullScreenCover(item: deck) { deck in
             StudyScreen(store: store, deck: deck)
         }
         #else
-        sheet(item: deck) { deck in
+        .sheet(item: deck) { deck in
             StudyScreen(store: store, deck: deck)
         }
         #endif
@@ -278,6 +281,7 @@ public struct StudyScreen: View {
     /// a destination that hands back a deck to study (such as Custom Study)
     /// do: a new session over that deck, on this same screen.
     private func switchSession(to requested: StudyDeck) {
+        FirstCardSignpost.begin()
         deckName = requested.name
         typedAnswer = ""
         autoAdvance = false
@@ -589,9 +593,9 @@ public struct StudyScreen: View {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
-            if model.state.card != nil, model.showsRemainingCounts {
+            if model.state.card != nil, model.showsRemainingCounts, let minutes = model.remainingMinutes {
                 // VoiceOver hears the time with the counts.
-                Text(verbatim: "· " + StudyBarCounts.minutesText(model.remainingMinutes))
+                Text(verbatim: "· " + StudyBarCounts.minutesText(minutes))
                     .font(.subheadline)
                     .foregroundStyle(SemanticColor.tertiaryInk)
                     .hayakiNumeric()
@@ -671,14 +675,17 @@ public struct StudyScreen: View {
         }
     }
 
-    @ViewBuilder
     private var content: some View {
-        // One view for both sides of every card, so the card's web view and
-        // its page stay loaded for the whole session.
-        if let card = model.state.card {
+        // One view for both sides of every card, there before the first card
+        // and after the last: the card's web view and its page load while the
+        // session reads the queue, and stay for the deck after this one.
+        let card = model.state.card
+        return ZStack {
             studying(card, showingAnswer: model.state.answer != nil)
-        } else {
-            noCard
+                .opacity(card == nil ? 0 : 1)
+            if card == nil {
+                noCard
+            }
         }
     }
 
@@ -738,8 +745,8 @@ public struct StudyScreen: View {
         showsBottomControls ? bottomControlsHeight : 0
     }
 
-    private func studying(_ card: StudyCard, showingAnswer: Bool) -> some View {
-        cardView(CardDisplay(card, isAnswer: showingAnswer, presentation: model.presentationNumber))
+    private func studying(_ card: StudyCard?, showingAnswer: Bool) -> some View {
+        cardView(card.map { CardDisplay($0, isAnswer: showingAnswer, presentation: model.presentationNumber) })
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(preferences.cardFrame ? 8 : 0)
             .background(preferences.cardFrame ? theme.surface : Color.clear)
@@ -752,12 +759,12 @@ public struct StudyScreen: View {
             }
             #if os(iOS)
             .overlay {
-                if deckTools.whiteboardEnabled && deckTools.drawingShown {
+                if card != nil, deckTools.whiteboardEnabled, deckTools.drawingShown {
                     ReviewerWhiteboard(drawing: drawing, tools: deckTools, isErasing: isErasing)
                 }
             }
             .overlay(alignment: whiteboardAlignment) {
-                if deckTools.whiteboardEnabled {
+                if card != nil, deckTools.whiteboardEnabled {
                     ReviewerWhiteboardTools(drawing: drawing, options: $deckTools, isErasing: $isErasing)
                         .padding(8)
                         .padding(.bottom, whiteboardAlignment == .bottom ? cardBottomInset : 0)
@@ -777,8 +784,10 @@ public struct StudyScreen: View {
             // The answer bar floats over the card in its glass container;
             // the card's content scrolls beneath it.
             .overlay(alignment: .bottom) {
-                bottomControls(card, showingAnswer: showingAnswer)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomControlsHeight = $0 }
+                if let card {
+                    bottomControls(card, showingAnswer: showingAnswer)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomControlsHeight = $0 }
+                }
             }
     }
 
@@ -839,10 +848,10 @@ public struct StudyScreen: View {
     #endif
 
     @ViewBuilder
-    private func cardView(_ display: CardDisplay) -> some View {
+    private func cardView(_ display: CardDisplay?) -> some View {
         #if os(iOS)
         CardWebView(
-            display: display, mediaFolder: model.mediaFolder,
+            display: display, expectsMaths: model.expectsMaths, mediaFolder: model.mediaFolder,
             zoom: dynamicTypeSize.cardZoom * Double(preferences.cardZoom) / 100,
             bottomInset: cardBottomInset,
             reviewer: ReviewerWebOptions(
@@ -862,6 +871,7 @@ public struct StudyScreen: View {
             case .rendered(let shown):
                 cardHostUnavailable = false
                 model.sideDidRender(shown.side)
+                FirstCardSignpost.end()
             case .unavailable: cardHostUnavailable = true
             case .submitTypedAnswer: dispatch(.showAnswer)
             case .reviewer(let input): handleWebInput(input)
@@ -884,7 +894,11 @@ public struct StudyScreen: View {
         // VoiceOver reads the card's own content inside the web view.
         .accessibilityIdentifier("card")
         // Each side's audio plays when it appears.
-        .onChange(of: SideShown(display, presentation: model.presentationNumber), initial: true) {
+        .onChange(of: display?.side) {
+            guard let display else {
+                stopCardSounds()
+                return
+            }
             if !display.isAnswer { drawing.clear() }
             if recorder.state == .recording || recorder.state == .paused { recorder.stopRecording() }
             recorder.stopPlayback()
@@ -899,18 +913,22 @@ public struct StudyScreen: View {
                 afterCurrent: display.isAnswer && !model.interruptsAudioWhenAnswering
             )
         }
-        .onDisappear {
-            audio.stop()
-            templateSpeech.stop()
-            templateRecognition.stop()
-        }
+        .onDisappear(perform: stopCardSounds)
         #else
-        Text(verbatim: display.html)
-            .onChange(of: display, initial: true) { model.sideDidRender(display.side) }
+        Text(verbatim: display?.html ?? "")
+            .onChange(of: display) {
+                if let display { model.sideDidRender(display.side) }
+            }
         #endif
     }
 
     #if os(iOS)
+    private func stopCardSounds() {
+        audio.stop()
+        templateSpeech.stop()
+        templateRecognition.stop()
+    }
+
     private func handleTemplateRequest(_ request: TemplateRequest, context: CardTemplateContext) async -> TemplateReply {
         guard context.isCurrent(), store.allowsNewProfileWork, timebox == nil,
               model.state.card?.id == context.cardID else { return .unavailable }
@@ -1022,19 +1040,6 @@ private extension EnvironmentValues {
     var studyNoteEditor: StudyNoteEditor? {
         get { self[StudyNoteEditorKey.self] }
         set { self[StudyNoteEditorKey.self] = newValue }
-    }
-}
-
-/// Which side of which card is shown, to play its audio once when it appears.
-private struct SideShown: Equatable {
-    let cardID: Int64
-    let isAnswer: Bool
-    let presentation: Int
-
-    init(_ display: CardDisplay, presentation: Int) {
-        cardID = display.cardID
-        isAnswer = display.isAnswer
-        self.presentation = presentation
     }
 }
 

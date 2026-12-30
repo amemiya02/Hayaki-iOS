@@ -8,7 +8,9 @@
   Native code shows a card side with hayaki.show({html, css, bodyClass,
   isAnswer}, token, focusTypedAnswer) and sets the theme's colours, the page
   language, the zoom and the bottom inset with hayaki.configure({canvas,
-  legacyDark, accent, lang, zoom, bottomInset}). The page posts to the
+  legacyDark, accent, lang, zoom, bottomInset}). hayaki.clear() takes the
+  last card away and hayaki.expectMaths() loads MathJax ahead of a card with
+  maths. The page posts to the
   "hayaki" message handler:
     "tap"               a tap on the card, not on a link or control
     {play: "q:0"}       a tap on a replay button
@@ -428,6 +430,22 @@
         drawing = drawing.then(function () { return render(side, token, focusTypedAnswer); }).catch(console.error);
     }
 
+    // Takes the last card away, with its look. The page stays for the next one.
+    function clear() {
+        drawing = drawing.then(function () {
+            document.getElementById("qa").replaceChildren();
+            document.getElementById("card-style").textContent = "";
+            shownBodyClass = "card";
+            applyColorScheme();
+        });
+    }
+
+    // Loads MathJax once the card now shown is drawn, so that a coming card
+    // with maths does not wait for it.
+    function expectMaths() {
+        drawing.then(loadMathJax).catch(console.error);
+    }
+
     dark.addEventListener("change", applyColorScheme);
     applyColorScheme();
 
@@ -448,7 +466,7 @@
         post("tap");
     });
 
-    window.hayaki = { show, configure };
+    window.hayaki = { show, clear, expectMaths, configure };
 })();
 </script>
 </body>

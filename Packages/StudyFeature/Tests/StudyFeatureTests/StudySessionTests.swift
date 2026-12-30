@@ -27,6 +27,30 @@ struct StudySessionTests {
         }
     }
 
+    @Test("The first card does not wait for the averages behind the minutes left, and no wrong minutes are shown meanwhile")
+    func firstCardComesBeforeTheEstimate() async throws {
+        try await withTemporaryCollection { store in
+            let spanish = try await store.addDeck(named: "Spanish")
+            try await store.addBasicNotes(count: 3, toDeck: spanish)
+            let session = StudySessionModel(store: store, deckID: spanish)
+
+            // The minutes at the moment the first card is shown.
+            let minutesWithFirstCard = Mutex<Int?>(-1)
+            withObservationTracking { _ = session.state } onChange: {
+                MainActor.assumeIsolated {
+                    let minutes: Int? = session.remainingMinutes
+                    minutesWithFirstCard.withLock { $0 = minutes }
+                }
+            }
+            await session.start()
+
+            #expect(session.state.question != nil)
+            #expect(minutesWithFirstCard.withLock { $0 } == nil)
+            // 3 × 20 s, without history.
+            #expect(session.remainingMinutes == 1)
+        }
+    }
+
     @Test("Revealing shows the answer side, which for Basic repeats the question above the answer")
     func revealShowsAnswer() async throws {
         try await withTemporaryCollection { store in

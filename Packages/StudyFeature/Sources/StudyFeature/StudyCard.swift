@@ -107,6 +107,11 @@ public struct StudyCard: Equatable, Sendable {
         typedAnswerPrompt != nil
     }
 
+    /// Whether either side has TeX for MathJax to typeset.
+    var hasMaths: Bool {
+        [question.html, answer.html].contains { $0.contains(#"\("#) || $0.contains(#"\["#) }
+    }
+
     static func isMarkTag(_ tag: String) -> Bool {
         tag.caseInsensitiveCompare("marked") == .orderedSame
     }

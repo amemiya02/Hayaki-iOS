@@ -33,6 +33,13 @@ struct CardDisplay: Equatable, Encodable {
         self.presentation = presentation
     }
 
+    /// Whether the side can start a script.
+    var canRunScripts: Bool {
+        html.range(
+            of: #"<script|[\s/"']on\w+\s*=|javascript:"#, options: [.regularExpression, .caseInsensitive]
+        ) != nil
+    }
+
     /// Which side of which showing of the card this is.
     var side: ShownSide {
         ShownSide(cardID: cardID, isAnswer: isAnswer, presentation: presentation)
@@ -60,7 +67,8 @@ struct CardTemplateContext {
 /// (`CardHost.html`); everything around the card is native (ADR 0004).
 ///
 /// The page is loaded once and each side is handed to it, so turning a card
-/// over or moving to the next one does not reload the page. The page, the
+/// over or moving to the next one, even in another deck, does not reload the
+/// page. It can load before there is a card to show. The page, the
 /// collection's media and the bundled MathJax come through the card URL
 /// scheme (`CardResources`), never from the network.
 struct CardWebView: UIViewRepresentable {
@@ -69,7 +77,10 @@ struct CardWebView: UIViewRepresentable {
     #if DEBUG
     @AppStorage(StudyDisplayPreferences.inspectCardContentKey) private var inspectCardContent = false
     #endif
-    let display: CardDisplay
+    /// The side to show, or nil to leave the page empty.
+    let display: CardDisplay?
+    /// Whether a card with maths is coming.
+    var expectsMaths = false
     /// The collection's media folder, which the card's images, sounds and
     /// fonts come from.
     let mediaFolder: URL
@@ -88,7 +99,7 @@ struct CardWebView: UIViewRepresentable {
     @AppStorage(CardGlyphStyle.preferenceKey) private var glyphStyle = CardGlyphStyle.default
 
     init(
-        display: CardDisplay, mediaFolder: URL, zoom: CGFloat, bottomInset: CGFloat = 0,
+        display: CardDisplay?, expectsMaths: Bool = false, mediaFolder: URL, zoom: CGFloat, bottomInset: CGFloat = 0,
         reviewer: ReviewerWebOptions? = nil,
         onTemplateRequest: ((TemplateRequest, CardTemplateContext) async -> TemplateReply)? = nil,
         customScheduling: CustomSchedulingRequest? = nil,
@@ -96,6 +107,7 @@ struct CardWebView: UIViewRepresentable {
         onEvent: @escaping (CardPageEvent) -> Void
     ) {
         self.display = display
+        self.expectsMaths = expectsMaths
         self.mediaFolder = mediaFolder
         self.zoom = zoom
         self.bottomInset = bottomInset
@@ -174,6 +186,7 @@ struct CardWebView: UIViewRepresentable {
         context.coordinator.focusTypedAnswer = focusTypedAnswer
         context.coordinator.updateReviewer(reviewer)
         context.coordinator.show(display)
+        if expectsMaths { context.coordinator.expectMaths() }
         context.coordinator.schedule(customScheduling, completion: onCustomSchedule)
     }
 
@@ -211,6 +224,9 @@ struct CardWebView: UIViewRepresentable {
         /// The side last handed to the page.
         private var shown: CardDisplay?
         private var pageLoaded = false
+        /// Whether a side shown on this page could start a script.
+        private var mayRunScripts = false
+        private var expectsMaths = false
         private var navigation: WKNavigation?
         private var renderDeadline: Task<Void, Never>?
         private var retries = 0
@@ -219,9 +235,18 @@ struct CardWebView: UIViewRepresentable {
 
         func loadHostPage() {
             pageLoaded = false
+            mayRunScripts = false
+            expectsMaths = false
             sentSchedule = nil
             invalidateTemplate()
             shown = nil
+            #if DEBUG
+            // Counted by StudyPerformanceUITests.
+            CFNotificationCenterPostNotification(
+                CFNotificationCenterGetDarwinNotifyCenter(),
+                CFNotificationName("io.github.amemiya02.hayaki.card-page-load" as CFString), nil, nil, true
+            )
+            #endif
             navigation = webView?.load(URLRequest(url: CardResources.hostPageURL))
             waitForRendering()
         }
@@ -333,17 +358,48 @@ struct CardWebView: UIViewRepresentable {
             )
         }
 
-        func show(_ display: CardDisplay) {
+        func show(_ display: CardDisplay?) {
             let changed = wanted != display
             if changed { reloaded = nil }
             wanted = display
-            if hostFailed && changed {
+            if display == nil {
+                if changed { clear() }
+            } else if hostFailed && changed {
                 hostFailed = false
                 retries = 0
                 loadHostPage()
             } else {
                 sendIfReady()
             }
+        }
+
+        /// Takes the last card off the page. A script can go on playing or
+        /// speaking after its card, so the page of one is loaded again;
+        /// otherwise the same page waits for the next deck.
+        private func clear() {
+            invalidateTemplate()
+            shown = nil
+            guard pageLoaded, let webView else { return }
+            webView.endEditing(true)
+            webView.scrollView.showsHorizontalScrollIndicator = true
+            webView.scrollView.showsVerticalScrollIndicator = true
+            if mayRunScripts {
+                loadHostPage()
+            } else {
+                renderDeadline?.cancel()
+                renderDeadline = nil
+                webView.callAsyncJavaScript(
+                    "window.hayaki.clear();", arguments: [:], in: nil, in: .page, completionHandler: nil
+                )
+            }
+        }
+
+        func expectMaths() {
+            guard pageLoaded, !expectsMaths, let webView else { return }
+            expectsMaths = true
+            webView.callAsyncJavaScript(
+                "window.hayaki.expectMaths();", arguments: [:], in: nil, in: .page, completionHandler: nil
+            )
         }
 
         private func sendIfReady() {
@@ -355,6 +411,7 @@ struct CardWebView: UIViewRepresentable {
             templateToken = token
             awaitingTemplateRequests = 0
             shown = wanted
+            mayRunScripts = mayRunScripts || wanted.canRunScripts
             waitForRendering()
             webView.callAsyncJavaScript(
                 "window.hayaki.show(JSON.parse(payload), token, focus);",

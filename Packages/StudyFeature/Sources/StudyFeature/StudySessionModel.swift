@@ -129,14 +129,19 @@ public final class StudySessionModel {
         guard total > 0 else { return 0 }
         return Double(reviewedCount) / Double(total)
     }
-    /// The averages the remaining time is estimated from, read once a session.
-    private var estimate = StudyEstimate()
-    /// About how many minutes the cards left today will take.
-    public var remainingMinutes: Int { estimate.remainingMinutes(for: counts) }
+    /// The averages the remaining time is estimated from, read once a
+    /// session, after its first card is shown.
+    private var estimate: StudyEstimate?
+    /// About how many minutes the cards left today will take; nil until the
+    /// averages are read.
+    public var remainingMinutes: Int? { estimate?.remainingMinutes(for: counts) }
     /// The study bar's counts with their words, the current queue and the
     /// remaining time.
     var barCounts: StudyBarCounts {
-        StudyBarCounts(counts: counts, current: activeQueue, minutes: remainingMinutes)
+        StudyBarCounts(
+            counts: counts, current: activeQueue,
+            minutes: (estimate ?? StudyEstimate()).remainingMinutes(for: counts)
+        )
     }
 
     public enum LeechFeedback: Equatable, Sendable {
@@ -239,6 +244,9 @@ public final class StudySessionModel {
 
     @ObservationIgnored private var prefetched: (id: Int64, states: Anki_Scheduler_SchedulingStates, card: StudyCard, options: CardOptions)?
     @ObservationIgnored private var prefetchTask: Task<Void, Never>?
+    /// Whether a card read ahead has maths, so the card page can load MathJax
+    /// while the learner is still on the card before.
+    private(set) var expectsMaths = false
     /// The scheduler day the queue was last read on, as the core counts days.
     @ObservationIgnored private var studyDay: UInt32?
 
@@ -259,10 +267,11 @@ public final class StudySessionModel {
         }
         deckSelectionStep = await store.core.deckSelectionStepName()
         await refreshReviewerPreferences()
-        estimate = await StudyEstimate.load(from: store)
         studyDay = try? await store.core.schedTimingToday().daysElapsed
         restartTimebox()
         await showNextCard()
+        // Only the minutes left need it, so the first card does not wait.
+        estimate = await StudyEstimate.load(from: store)
     }
 
     /// Starts the session, then keeps the shown card current until the
@@ -453,6 +462,7 @@ public final class StudySessionModel {
                   let settings = try? await self.options(for: card),
                   !Task.isCancelled else { return }
             self.prefetched = (upcoming.card.id, upcoming.states, card, settings)
+            if card.hasMaths { self.expectsMaths = true }
         }
     }
 

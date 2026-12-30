@@ -101,7 +101,7 @@ struct StudyBarTests {
             let session = StudySessionModel(store: store, deckID: deck)
             await session.start()
             #expect(session.progress == 0)
-            #expect(session.remainingMinutes >= 1)
+            #expect(try #require(session.remainingMinutes) >= 1)
 
             session.showAnswer()
             await session.answer(.again)
