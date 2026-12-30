@@ -1,6 +1,9 @@
 import SwiftUI
 
 extension CardRow.Flag {
+    /// Where the flag that the learner chose last is kept.
+    static let lastChosenKey = "browseLastFlag"
+
     /// The flag's name, as menus show it.
     var name: Text {
         switch self {
@@ -18,6 +21,12 @@ extension CardRow.Flag {
 extension CardBrowserModel {
     func flagName(_ flag: CardRow.Flag) -> Text {
         if let name = flagNames[flag] { Text(verbatim: name) } else { flag.name }
+    }
+
+    /// The learner's name for the flag, or "Red flag" and so on, where nothing
+    /// beside it says that it is a flag.
+    func flagTitle(_ flag: CardRow.Flag) -> Text {
+        if let name = flagNames[flag] { Text(verbatim: name) } else { flag.label }
     }
 }
 

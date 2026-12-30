@@ -26,9 +26,9 @@ public struct BrowseScreen: View {
     @State private var actionPrompt: BrowserActionPrompt?
     @State private var inspectedCard: CardLink?
     @AppStorage("browseTruncatesRows") private var truncatesRows = true
-    /// What a deletion the learner asked for would delete, while it waits
-    /// for confirmation.
-    @State private var deletion: DeletionSummary?
+    /// The rows the learner asked to delete, while that waits for
+    /// confirmation.
+    @State private var deletion: Deletion?
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.scenePhase) private var scenePhase
     /// The row shown beside the list on iPad.
@@ -109,20 +109,20 @@ public struct BrowseScreen: View {
         // An alert, as in Decks: a dialog would point at the list's
         // edge, next to the sidebar on iPad.
         .alert(
-            Text("Delete \(deletion?.noteCount ?? 0) Notes?", bundle: .module),
+            Text("Delete \(deletion?.summary.noteCount ?? 0) Notes?", bundle: .module),
             isPresented: isConfirmingDeletion,
             presenting: deletion
-        ) { _ in
+        ) { deletion in
             Button(role: .destructive) {
-                Task { await model.perform(.delete) }
+                Task { await model.perform(.delete, on: deletion.rows) }
             } label: {
                 Text("Delete", bundle: .module)
             }
             Button(role: .cancel) {} label: {
                 Text("Cancel", bundle: .module)
             }
-        } message: { summary in
-            Text("Deleting a card deletes its note, with the note's other cards: \(summary.cardCount) cards in all.", bundle: .module)
+        } message: { deletion in
+            Text("Deleting a card deletes its note, with the note's other cards: \(deletion.summary.cardCount) cards in all.", bundle: .module)
         }
         .task { await model.run() }
         .onChange(of: scenePhase) { _, phase in
@@ -263,11 +263,9 @@ public struct BrowseScreen: View {
                     Text("Done", bundle: .module)
                 }
             }
-            ToolbarItem(placement: .primaryAction) {
+            BulkActionBar(model: model, onMove: { isMoving = true }, onDelete: { askToDelete(model.selectedRows) }) {
                 BulkActionMenu(
                     model: model,
-                    isMoving: $isMoving,
-                    deletion: $deletion,
                     prompt: $actionPrompt,
                     onEdit: { openFirstSelection(asInfo: false) },
                     onInfo: { openFirstSelection(asInfo: true) },
@@ -275,7 +273,6 @@ public struct BrowseScreen: View {
                     onExport: export,
                     onChangeNoteType: changeNoteType
                 )
-                .disabled(model.selection.isEmpty || model.isPerformingAction)
             }
         } else {
             // One glass capsule: Add Note and a menu with the rest.
@@ -293,6 +290,11 @@ public struct BrowseScreen: View {
     private struct ConversionSelection: Identifiable {
         let noteIDs: [Int64]
         var id: [Int64] { noteIDs }
+    }
+
+    private struct Deletion {
+        let rows: [Int64]
+        let summary: DeletionSummary
     }
 
     private var configurationMenu: some View {
@@ -424,6 +426,12 @@ public struct BrowseScreen: View {
         guard !ids.isEmpty else { return }
         let selection = model.mode == .cards ? ExportSelection.cards(ids) : .notes(ids)
         sheet = asPackage ? .packageExport(selection) : .textExport(selection)
+    }
+
+    private func askToDelete(_ rows: [Int64]) {
+        Task {
+            deletion = await model.deletionSummary(of: rows).map { Deletion(rows: rows, summary: $0) }
+        }
     }
 
     private var isConfirmingDeletion: Binding<Bool> {
@@ -586,11 +594,11 @@ public struct BrowseScreen: View {
         let row = CardRowView(model: model, cardID: rowID, truncates: truncatesRows)
         if isSelecting {
             row
-        } else if showsDetailColumn {
-            row.contextMenu { rowMenu(rowID) }
         } else {
             Group {
-                if model.mode == .cards {
+                if showsDetailColumn {
+                    row
+                } else if model.mode == .cards {
                     // The due label takes the trailing edge; the row still
                     // opens its card.
                     NavigationLink(value: CardLink(cardID: rowID)) { row }
@@ -602,7 +610,7 @@ public struct BrowseScreen: View {
                     .buttonStyle(.plain)
                 }
             }
-            .contextMenu { rowMenu(rowID) }
+            .modifier(CardRowActions(model: model, rowID: rowID, onDelete: { askToDelete([rowID]) }) { rowMenu(rowID) })
         }
     }
 
@@ -686,7 +694,7 @@ private struct CardRowView: View {
     var body: some View {
         let row = model.row(for: cardID)
         CardRowContent(
-            row: row, columns: model.visibleColumns, truncates: truncates, flagLabel: flagLabel(row),
+            row: row, columns: model.visibleColumns, truncates: truncates, flagLabel: row?.flag.map(model.flagTitle),
             showsTemplate: model.mode == .cards && model.showsTemplateNames, cardsMode: model.mode == .cards,
             searchedDeck: model.searchedDeck, deckNames: model.deckNames
         )
@@ -694,12 +702,6 @@ private struct CardRowView: View {
             .task(id: RowVersion(cardID: cardID, generation: model.generation)) {
                 await model.loadRow(cardID)
             }
-    }
-
-    private func flagLabel(_ row: CardRow?) -> Text? {
-        // The learner's name for the flag, or "Red flag" and so on.
-        guard let flag = row?.flag else { return nil }
-        return model.flagNames[flag].map { Text(verbatim: $0) } ?? flag.label
     }
 
     private struct RowVersion: Hashable {
@@ -968,8 +970,14 @@ extension DueLabel {
 extension CardRow.Flag {
     /// The Flag's color, as Android Hayaki tunes it: at least 4.5:1 on the
     /// app's backgrounds in light and dark mode.
-    var color: Color {
-        let (light, dark): (UInt32, UInt32) = switch self {
+    var color: Color { Color(browseLight: tones.light, dark: tones.dark) }
+
+    /// The Flag's color behind white text, as swipe buttons have it: the
+    /// darker of its two tones, whatever the appearance.
+    var swipeTint: Color { Color(browseLight: tones.light, dark: tones.light) }
+
+    private var tones: (light: UInt32, dark: UInt32) {
+        switch self {
         case .red: (0xB3261E, 0xF2B8B5)
         case .orange: (0x8B5000, 0xF0C36D)
         case .green: (0x1B6E3A, 0x8BD8A0)
@@ -978,7 +986,6 @@ extension CardRow.Flag {
         case .turquoise: (0x006A66, 0x7DD3CC)
         case .purple: (0x6B4A8E, 0xCDB4F2)
         }
-        return Color(browseLight: light, dark: dark)
     }
 
     var label: Text {

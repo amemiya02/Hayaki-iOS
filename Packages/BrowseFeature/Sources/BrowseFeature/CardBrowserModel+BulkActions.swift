@@ -53,10 +53,19 @@ public struct DeletionSummary: Equatable, Sendable {
 }
 
 extension CardBrowserModel {
+    /// The selected rows, in the order they are listed.
+    var selectedRows: [Int64] { rowIDs.filter { selection.contains($0) } }
+
     /// Applies the action to the current selection as a single undoable operation.
     public func perform(_ action: BulkAction) async {
+        await perform(action, on: selectedRows)
+    }
+
+    /// Applies the action to those of these rows that are still listed,
+    /// whatever is selected, as a single undoable operation.
+    public func perform(_ action: BulkAction, on rows: [Int64]) async {
         guard !isPerformingAction else { return }
-        let selected = rowIDs.filter { selection.contains($0) }
+        let selected = rows.filter { rowIndices[$0] != nil }
         let mode = mode
         if case .findAndReplace(_, _, _, _, _, _, false) = action {
             // The unscoped Find and Replace action searches all notes.
@@ -238,10 +247,23 @@ extension CardBrowserModel {
         return try await setCardQueue(otherwise, ids: ids)
     }
 
+    /// What the Suspend command does to the selection. A row may be selected
+    /// without having been read, and then only the core knows its queue.
+    var selectionSuspendAction: BulkAction {
+        let areAllSuspended = !selection.isEmpty && selection.allSatisfy { row(for: $0)?.isSuspended == true }
+        return areAllSuspended ? .unsuspend : .toggleSuspend
+    }
+
     /// How many notes and cards deleting the selection would remove.
     public func deletionSummary() async -> DeletionSummary? {
-        guard let notes = await selectedNoteIDs(), !notes.isEmpty else { return nil }
+        await deletionSummary(of: selectedRows)
+    }
+
+    /// How many notes and cards deleting these rows would remove.
+    func deletionSummary(of rows: [Int64]) async -> DeletionSummary? {
         do {
+            let notes = try await noteIDs(for: rows, mode: mode)
+            guard !notes.isEmpty else { return nil }
             return DeletionSummary(noteCount: notes.count, cardCount: try await cardIDs(for: notes, mode: .notes).count)
         } catch {
             failure = error.message

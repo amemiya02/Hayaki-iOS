@@ -31,6 +31,10 @@ public struct CardRow: Identifiable, Equatable, Sendable {
     /// Whether the row is dimmed: its card is suspended.
     public var isDimmed: Bool { mark == .suspended }
 
+    /// Whether the card is suspended, or every card of the note. Read from the
+    /// queue, because `mark` of a flagged or marked card names only that.
+    public var isSuspended: Bool { dueLabel?.kind == .suspended }
+
     static let questionColumn = "question"
     static let sortFieldColumn = "noteFld"
     static let deckColumn = "deck"

@@ -1,12 +1,206 @@
 import SwiftUI
 
-/// The actions on the selected cards, in one menu beside Done while the
-/// learner selects cards: flag, move, suspend, unsuspend, delete. (A bottom
-/// bar would sit under the app's Add Note button.)
+/// The actions on the selected cards, in a bar at the bottom while the learner
+/// selects: the four frequent ones, then a menu with the rest. The tab bar
+/// stays below it, because the sync strip there has Cancel and Retry.
+struct BulkActionBar<More: View>: ToolbarContent {
+    let model: CardBrowserModel
+    let onMove: () -> Void
+    let onDelete: () -> Void
+    @ViewBuilder let more: More
+
+    var body: some ToolbarContent {
+        ToolbarItemGroup(placement: Self.placement) {
+            SuspendSelectionButton(model: model)
+                .disabled(isDisabled)
+            FlagMenu(model: model) { flag in
+                Task { await model.perform(.flag(flag)) }
+            }
+            .disabled(isDisabled)
+            Button(action: onMove) {
+                Label {
+                    Text("Move to Deck…", bundle: .module)
+                } icon: {
+                    Image(systemName: "folder")
+                }
+            }
+            .disabled(isDisabled)
+        }
+        ToolbarSpacer(.flexible, placement: Self.placement)
+        ToolbarItem(placement: Self.placement) {
+            Button(role: .destructive, action: onDelete) {
+                Label {
+                    Text("Delete…", bundle: .module)
+                } icon: {
+                    Image(systemName: "trash")
+                }
+            }
+            .disabled(isDisabled)
+        }
+        ToolbarSpacer(.flexible, placement: Self.placement)
+        ToolbarItem(placement: Self.placement) {
+            more.disabled(isDisabled)
+        }
+    }
+
+    private var isDisabled: Bool { model.selection.isEmpty || model.isPerformingAction }
+
+    private static var placement: ToolbarItemPlacement {
+        #if os(iOS)
+        .bottomBar
+        #else
+        .automatic
+        #endif
+    }
+}
+
+private struct SuspendSelectionButton: View {
+    let model: CardBrowserModel
+
+    var body: some View {
+        let action = model.selectionSuspendAction
+        Button {
+            Task { await model.perform(action) }
+        } label: {
+            SuspendLabel(action: action)
+        }
+    }
+}
+
+/// The name and symbol of a Suspend command: `.suspend`, `.unsuspend`, or
+/// `.toggleSuspend` when it is not known which of the two it will be.
+private struct SuspendLabel: View {
+    let action: BulkAction
+
+    var body: some View {
+        Label {
+            switch action {
+            case .suspend: Text("Suspend", bundle: .module)
+            case .unsuspend: Text("Unsuspend", bundle: .module)
+            default: Text("Toggle Suspend", bundle: .module)
+            }
+        } icon: {
+            Image(systemName: action == .unsuspend ? "play.circle" : "pause.circle")
+        }
+    }
+}
+
+/// The seven Flags and No Flag. The Flag chosen last is the one a row's swipe
+/// offers.
+private struct FlagMenu: View {
+    let model: CardBrowserModel
+    let onChoose: (CardRow.Flag?) -> Void
+    @AppStorage(CardRow.Flag.lastChosenKey) private var lastFlag = CardRow.Flag.red
+
+    var body: some View {
+        Menu {
+            ForEach(CardRow.Flag.allCases, id: \.self) { flag in
+                Button {
+                    lastFlag = flag
+                    onChoose(flag)
+                } label: {
+                    Label {
+                        model.flagName(flag)
+                    } icon: {
+                        Image(systemName: "flag.fill")
+                    }
+                }
+            }
+            Divider()
+            Button {
+                onChoose(nil)
+            } label: {
+                Label {
+                    Text("No Flag", bundle: .module)
+                } icon: {
+                    Image(systemName: "flag.slash")
+                }
+            }
+        } label: {
+            Label {
+                Text("Flag", bundle: .module)
+            } icon: {
+                Image(systemName: "flag")
+            }
+        }
+    }
+}
+
+/// The commands of one row: its context menu, and swipes to flag, suspend and
+/// delete. It reads the row here, so that the list is not drawn again when
+/// rows arrive.
+struct CardRowActions<Commands: View>: ViewModifier {
+    let model: CardBrowserModel
+    let rowID: Int64
+    let onDelete: () -> Void
+    /// The menu's first commands, which open something.
+    @ViewBuilder let commands: Commands
+    @AppStorage(CardRow.Flag.lastChosenKey) private var lastFlag = CardRow.Flag.red
+
+    func body(content: Content) -> some View {
+        content
+            .contextMenu {
+                commands
+                Divider()
+                FlagMenu(model: model) { perform(.flag($0)) }
+                suspendButton
+                Divider()
+                Button(role: .destructive, action: onDelete) {
+                    deleteLabel
+                }
+            }
+            // No full swipes: one careless swipe must not change a card.
+            .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                // A list of notes shows no Flags.
+                if model.mode == .cards { flagButton }
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                // Not a destructive role: the row stays until the learner
+                // confirms the deletion.
+                Button(action: onDelete) {
+                    deleteLabel
+                }
+                .tint(.red)
+                suspendButton
+            }
+    }
+
+    /// Named and coloured, so the learner sees which Flag it sets.
+    private var flagButton: some View {
+        let flag = model.row(for: rowID)?.flag == lastFlag ? nil : lastFlag
+        return Button {
+            perform(.flag(flag))
+        } label: {
+            if let flag { model.flagTitle(flag) } else { Text("No Flag", bundle: .module) }
+        }
+        .tint(flag?.swipeTint)
+    }
+
+    private var suspendButton: some View {
+        let action: BulkAction = model.row(for: rowID)?.isSuspended == true ? .unsuspend : .suspend
+        return Button {
+            perform(action)
+        } label: {
+            SuspendLabel(action: action)
+        }
+    }
+
+    private var deleteLabel: some View {
+        Label {
+            Text("Delete…", bundle: .module)
+        } icon: {
+            Image(systemName: "trash")
+        }
+    }
+
+    private func perform(_ action: BulkAction) {
+        Task { await model.perform(action, on: [rowID]) }
+    }
+}
+
+/// The less frequent actions on the selected cards.
 struct BulkActionMenu: View {
     let model: CardBrowserModel
-    @Binding var isMoving: Bool
-    @Binding var deletion: DeletionSummary?
     @Binding var prompt: BrowserActionPrompt?
     let onEdit: () -> Void
     let onInfo: () -> Void
@@ -17,51 +211,9 @@ struct BulkActionMenu: View {
     var body: some View {
         Menu {
             BrowserUndoMenuAction(model: model)
-            Menu {
-                ForEach(CardRow.Flag.allCases, id: \.self) { flag in
-                    Button {
-                        perform(.flag(flag))
-                    } label: {
-                        Label {
-                            model.flagName(flag)
-                        } icon: {
-                            Image(systemName: "flag.fill")
-                        }
-                    }
-                }
-                Divider()
-                Button {
-                    perform(.flag(nil))
-                } label: {
-                    Label {
-                        Text("No Flag", bundle: .module)
-                    } icon: {
-                        Image(systemName: "flag.slash")
-                    }
-                }
-            } label: {
-                Label {
-                    Text("Flag", bundle: .module)
-                } icon: {
-                    Image(systemName: "flag")
-                }
-            }
-            Button {
-                isMoving = true
-            } label: {
-                Label {
-                    Text("Move to Deck…", bundle: .module)
-                } icon: {
-                    Image(systemName: "folder")
-                }
-            }
             Button { prompt = .tags } label: {
                 Label { Text("Edit Tags", bundle: .module) } icon: { Image(systemName: "tag") }
             }
-            Button { perform(.toggleSuspend) } label: {
-                Label { Text("Toggle Suspend", bundle: .module) } icon: { Image(systemName: "pause.circle") }
-            }
-            Divider()
             Button(action: onEdit) {
                 Label { Text("Edit Note", bundle: .module) } icon: { Image(systemName: "square.and.pencil") }
             }
@@ -94,16 +246,6 @@ struct BulkActionMenu: View {
             Button { prompt = .reset } label: { BrowserActionPrompt.reset.title }
             Button { perform(.toggleBury) } label: {
                 Label { Text("Toggle Bury", bundle: .module) } icon: { Image(systemName: "moon.zzz") }
-            }
-            Divider()
-            Button(role: .destructive) {
-                Task { deletion = await model.deletionSummary() }
-            } label: {
-                Label {
-                    Text("Delete…", bundle: .module)
-                } icon: {
-                    Image(systemName: "trash")
-                }
             }
         } label: {
             Label {

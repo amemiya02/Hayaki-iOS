@@ -1727,7 +1727,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "対象外"
+            "value" : "休止"
           }
         },
         "zh-Hans" : {
@@ -1915,7 +1915,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保留を解除"
+            "value" : "休止を解除"
           }
         },
         "zh-Hans" : {

@@ -93,7 +93,7 @@ public final class CardBrowserModel {
     /// Card IDs are available while Browse shows cards.
     public var cardIDs: [Int64] { mode == .cards ? rowIDs : [] }
 
-    @ObservationIgnored private var rowIndices: [Int64: Int] = [:]
+    @ObservationIgnored private(set) var rowIndices: [Int64: Int] = [:]
 
     /// Selected row IDs. Every search keeps only the selected rows it still lists.
     public var selection: Set<Int64> = []
