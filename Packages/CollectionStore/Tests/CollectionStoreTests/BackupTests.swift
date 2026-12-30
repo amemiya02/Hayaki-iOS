@@ -73,6 +73,91 @@ struct BackupTests {
             #expect(try await store.deckNames() == ["Default", "Spanish"])
         }
     }
+
+    @Test("A collection that could not be opened again, as on a full disk, stays readable when a backup fails twice")
+    func collectionStaysOpenWhenBackupsFail() async throws {
+        try await withTemporaryCollection { store in
+            let folder = try TemporaryFolder()
+            let backups = folder.url.appendingPathComponent("Backups")
+            try FileManager.default.createDirectory(at: backups, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o500])
+            try await store.addDeck(named: "Spanish")
+            let file = store.location.collectionFile.path
+            await #expect(throws: CoreError.self) { try await store.backUp(to: backups, force: false) }
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file)
+
+            await #expect(throws: CoreError.self) { try await store.backUp(to: backups, force: true) }
+            #expect(try await store.deckNames() == ["Default", "Spanish"])
+
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: backups.path)
+            #expect(try await store.backUp(to: backups, force: true))
+            #expect(try await store.deckNames() == ["Default", "Spanish"])
+        }
+    }
+
+    @Test("A requested backup is only left out while the one before it is still there")
+    func backupAfterItsFileWasDeleted() async throws {
+        try await withTemporaryCollection { store in
+            let folder = try TemporaryFolder()
+            let backups = folder.url
+            try await store.addDeck(named: "Spanish")
+            #expect(try await store.backUp(to: backups, force: false))
+            #expect(try await !store.backUp(to: backups, force: true))
+            #expect(backups.files.count == 1)
+
+            // As in the Files app, to free space.
+            try FileManager.default.removeItem(at: #require(backups.files.first))
+            #expect(try await store.backUp(to: backups, force: true))
+
+            let package = try #require(backups.files.first)
+            try await store.restore(package)
+            #expect(try await store.deckNames() == ["Default", "Spanish"])
+        }
+    }
+
+    @Test("An older backup does not stand in for one that was deleted while it was written")
+    func backupDeletedWhileWritten() async throws {
+        try await withTemporaryCollection { store in
+            let notes = try await store.addSlowToBackUpNotes()
+            let folder = try TemporaryFolder()
+            let backups = folder.url
+            let older = backups.appendingPathComponent("Older.colpkg")
+            // Old enough not to put off the automatic backup.
+            let yesterday = Date(timeIntervalSinceNow: -86_400)
+            #expect(FileManager.default.createFile(atPath: older.path, contents: Data("older".utf8), attributes: [.creationDate: yesterday]))
+            let automatic = Task { try await store.backUp(to: backups, force: false) }
+            try await eventually("the backup being written") { backups.files.count == 2 }
+            try FileManager.default.removeItem(at: #require(backups.files.first { $0.lastPathComponent != older.lastPathComponent }))
+            #expect(try await automatic.value)
+
+            #expect(try await store.backUp(to: backups, force: true))
+
+            try await store.restore(#require(backups.files.first { $0.lastPathComponent != older.lastPathComponent }))
+            #expect(try await store.noteIDs() == notes)
+        }
+    }
+
+    @Test("A requested backup that waited for an automatic one does not count on it if that fails")
+    func automaticBackupFailsMeanwhile() async throws {
+        try await withTemporaryCollection { store in
+            let notes = try await store.addSlowToBackUpNotes()
+            let folder = try TemporaryFolder()
+            let backups = folder.url
+            let automatic = Task { try await store.backUp(to: backups, force: false) }
+            try await eventually("the backup being written") { !backups.files.isEmpty }
+            // The core lists the folder once the file is written, and fails.
+            try FileManager.default.setAttributes([.posixPermissions: 0o300], ofItemAtPath: backups.path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: backups.path) }
+
+            await #expect(throws: CoreError.self) { try await store.backUp(to: backups, force: true) }
+
+            await #expect(throws: CoreError.self) { try await automatic.value }
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: backups.path)
+            #expect(try await store.backUp(to: backups, force: true))
+            try await store.restore(#require(backups.files.max { $0.lastPathComponent < $1.lastPathComponent }))
+            #expect(try await store.noteIDs() == notes)
+        }
+    }
 }
 
 private extension URL {

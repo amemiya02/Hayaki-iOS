@@ -64,18 +64,62 @@ struct DownloadBackupTests {
         }
     }
 
+    @Test("A backup deleted in the Files app is made again before the download")
+    func deletedBackupIsMadeAgain() async throws {
+        try await withTemporaryCollection { store in
+            let folder = try TemporaryFolder()
+            let backups = folder.url
+            try await store.addBasicNotes(count: 1, toDeck: store.addDeck(named: "Only Here"))
+            #expect(try await store.backUp(to: backups, force: false))
+            for file in try FileManager.default.contentsOfDirectory(at: backups, includingPropertiesForKeys: nil) {
+                try FileManager.default.removeItem(at: file)
+            }
+            let model = signedIn(store, backupFolder: backups)
+
+            await model.download()
+
+            #expect(model.status.failure?.reason == .unreachable)
+            #expect(model.backedUpBeforeDownload)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: backups.path).count == 1)
+        }
+    }
+
+    @Test("When an automatic backup under way fails, the download does not go ahead without one")
+    func automaticBackupFailsMeanwhile() async throws {
+        try await withTemporaryCollection { store in
+            let folder = try TemporaryFolder()
+            let backups = folder.url
+            try await addSlowToBackUpNotes(to: store)
+            let model = signedIn(store, backupFolder: backups)
+            let automatic = Task { try await store.backUp(to: backups, force: false) }
+            try await eventually("the backup being written") { !files(in: backups).isEmpty }
+            // The core lists the folder once the file is written, and fails.
+            try FileManager.default.setAttributes([.posixPermissions: 0o300], ofItemAtPath: backups.path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: backups.path) }
+
+            await model.download()
+
+            await #expect(throws: (any Error).self) { try await automatic.value }
+            #expect(model.status.failure?.reason == .backup)
+            #expect(!model.backedUpBeforeDownload)
+        }
+    }
+
     @Test("Cancelling while the backup is made keeps this device's collection")
     func cancelDuringTheBackup() async throws {
         try await withTemporaryCollection { store in
             let folder = try TemporaryFolder()
-            let model = signedIn(store, backupFolder: folder.url)
+            let backups = folder.url
+            try await addSlowToBackUpNotes(to: store)
+            let model = signedIn(store, backupFolder: backups)
 
             let download = Task { await model.download() }
-            try await eventually("the download under way") { model.isTransferring }
+            try await eventually("the backup being written") { !files(in: backups).isEmpty }
             model.cancel()
             await download.value
 
             #expect(model.status.failure?.reason == .cancelled)
+            #expect(!model.backedUpBeforeDownload)
         }
     }
 
@@ -91,6 +135,21 @@ struct DownloadBackupTests {
             #expect(model.status.failure?.reason == .unreachable)
             #expect(try FileManager.default.contentsOfDirectory(atPath: folder.url.path).isEmpty)
         }
+    }
+
+    /// The files in `folder`, the one the core is still writing included.
+    private func files(in folder: URL) -> [String] {
+        (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+    }
+
+    /// Adds notes whose text does not compress, so that writing a backup takes a few hundred milliseconds.
+    private func addSlowToBackUpNotes(to store: CollectionStore) async throws {
+        let random = try #require(FileHandle(forReadingAtPath: "/dev/urandom"))
+        let fields = try (0..<48).map { index in
+            let noise = try random.read(upToCount: 1 << 20)
+            return ["Question \(index)", try #require(noise).base64EncodedString()]
+        }
+        _ = try await store.addNotes(ofType: "Basic", fields: fields, toDeck: 1)
     }
 
     /// Signed in to a server nobody runs, and asked which collection to keep.

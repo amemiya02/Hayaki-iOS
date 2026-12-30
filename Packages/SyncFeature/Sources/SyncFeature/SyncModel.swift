@@ -716,7 +716,8 @@ public final class SyncModel {
         cancelRunning = { isCancelled = true }
         defer { cancelRunning = nil }
         do {
-            try await store.backUp(to: folder, force: true)
+            // False means that a complete backup of this very collection is there already.
+            _ = try await store.backUp(to: folder, force: true)
         } catch {
             return SyncFailure(reason: .backup, detail: error.localizedDescription)
         }

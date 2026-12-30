@@ -59,6 +59,34 @@ struct CoreClientTests {
         try await core.closeCollection(.init())
     }
 
+    @Test("A backup can be made again without a change to the collection, and a sync sees none")
+    func backupAgain() async throws {
+        let collection = try TemporaryCollection()
+        let core = try await CoreClient(language: "en")
+        try await core.openCollection(collection.openRequest)
+        try await core.addBasicNotes(count: 1)
+        let modified = try await core.collectionModifiedTime()
+        #expect(modified > 0)
+        let backups = collection.folder.appendingPathComponent("Backups")
+        try FileManager.default.createDirectory(at: backups, withIntermediateDirectories: true)
+        let request = Anki_Collection_CreateBackupRequest.with {
+            $0.backupFolder = backups.path
+            $0.force = true
+            $0.waitForCompletion = true
+        }
+        #expect(try await core.createBackup(request).val)
+        #expect(try await !core.createBackup(request).val)
+        for file in try FileManager.default.contentsOfDirectory(at: backups, includingPropertiesForKeys: nil) {
+            try FileManager.default.removeItem(at: file)
+        }
+
+        try await core.createBackupAgain(request)
+
+        #expect(try FileManager.default.contentsOfDirectory(atPath: backups.path).count == 1)
+        #expect(try await core.collectionModifiedTime() == modified)
+        try await core.closeCollection(.init())
+    }
+
     @Test("A long operation reports its progress while it runs")
     func longOperationProgress() async throws {
         let collection = try TemporaryCollection()

@@ -111,6 +111,41 @@ public final class CoreClient: Sendable {
         return true
     }
 
+    /// Makes a backup even if the core counts the collection as backed up. It
+    /// does so from the moment it copies the collection for a backup until it
+    /// closes it or the modified time changes, whether or not the file could
+    /// be written. So that time takes a step while the core makes the copy,
+    /// and then goes back, or the next sync would look for a change. The
+    /// collection stays open: on a full disk it could not be opened again.
+    /// This clears the undo history, as every direct write does.
+    public func createBackupAgain(_ request: Anki_Collection_CreateBackupRequest) async throws(CoreError) {
+        var request = request
+        request.force = true
+        request.waitForCompletion = false
+        let copying = request
+        _ = try await worker.run { () -> Result<Anki_Generic_Empty, CoreError> in
+            let step = { (sql: String) in
+                self.execute(.runDbCommand(.with {
+                    $0.json = Data(#"{"kind":"query","sql":"\#(sql)","args":[],"first_row_only":false}"#.utf8)
+                }))
+            }
+            if case .failure(let error) = step("update col set mod = mod + 1") { return .failure(error) }
+            let copied = self.execute(.createBackup(copying))
+            // If this fails, the next sync finds nothing to send.
+            _ = step("update col set mod = mod - 1")
+            return copied.flatMap { _ in self.execute(.awaitBackupCompletion()) }
+        }.get()
+    }
+
+    /// When the collection was last modified, in milliseconds: what the core
+    /// goes by to tell whether it needs a backup or a sync.
+    public func collectionModifiedTime() async throws(CoreError) -> Int64 {
+        let response = try await runDbCommandProto(.with {
+            $0.json = Data(#"{"kind":"query","sql":"select mod from col","args":[],"first_row_only":true}"#.utf8)
+        })
+        return response.result.rows.first?.fields.first?.longValue ?? 0
+    }
+
     /// Updates just the scheduler preferences on the core's serialized worker.
     public func updateSchedulingPreferences(
         _ update: @Sendable @escaping (inout Anki_Config_Preferences.Scheduling) -> Void
