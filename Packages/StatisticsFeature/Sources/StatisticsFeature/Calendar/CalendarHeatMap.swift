@@ -59,6 +59,13 @@ extension StatisticsGraphs {
     /// "days studied in 2026" never counts the last month alone.
     private var calendarPeriod: StatisticsPeriod { period == .allTime ? .allTime : .year }
 
+    /// The first day with reviews among those the calendar covers.
+    func firstStudyDate(calendar: Calendar = .statisticsCalendar) -> Date? {
+        displaying(calendarPeriod).reviewDays.first.flatMap {
+            calendar.date(byAdding: .day, value: $0.offset, to: studyDate)
+        }
+    }
+
     /// The first calendar day the calendar covers.
     public func earliestCalendarDate(calendar: Calendar = .statisticsCalendar) -> Date {
         if calendarPeriod == .allTime {

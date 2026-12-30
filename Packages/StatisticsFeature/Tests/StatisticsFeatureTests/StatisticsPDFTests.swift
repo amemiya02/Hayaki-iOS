@@ -105,4 +105,15 @@ struct StatisticsPDFTests {
             #expect(page.replacing("\u{202F}", with: " ").contains("6 PM"))
         }
     }
+
+    @Test("The calendar says what its shades mean")
+    func shades() async throws {
+        try await withTemporaryCollection { store in
+            let cards = try await store.addBasicNotes(count: 1, toDeck: store.addDeck(named: "Spanish"))
+            try await store.makeReviewCardsDueToday(cards, intervalDays: 40)
+            try await store.review(cards[0], rating: .good, daysAgo: 0)
+            let page = try #require(await pages(store, period: .month).first { $0.contains("Calendar") })
+            #expect(page.contains("Less") && page.contains("More"))
+        }
+    }
 }

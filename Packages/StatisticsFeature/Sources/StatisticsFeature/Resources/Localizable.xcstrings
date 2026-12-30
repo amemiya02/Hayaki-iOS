@@ -3011,6 +3011,40 @@
           }
         }
       }
+    },
+    "Less" : {
+      "comment" : "Calendar in Statistics: beside the lightest shade, for days with few reviews.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "少ない"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "少"
+          }
+        }
+      }
+    },
+    "More" : {
+      "comment" : "Calendar in Statistics: beside the darkest shade, for days with many reviews.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多い"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
