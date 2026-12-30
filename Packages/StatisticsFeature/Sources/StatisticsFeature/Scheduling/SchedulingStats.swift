@@ -2,6 +2,9 @@ import AnkiProto
 import Foundation
 
 public struct HourlyReviews: Identifiable, Equatable, Sendable {
+    /// Under this many reviews, an hour's success rate says little.
+    static let fewReviews = 10
+
     public let hour: Int
     public let count: Int
     public let correct: Int

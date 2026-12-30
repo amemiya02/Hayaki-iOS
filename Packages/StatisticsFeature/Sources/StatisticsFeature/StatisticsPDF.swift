@@ -1,4 +1,5 @@
 import CoreGraphics
+import HayakiAppearance
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -62,6 +63,8 @@ struct StatisticsPDF: FileDocument {
                         group.content
                         group.footer
                     }
+                    // As on the screen: a count is ink, not the accent.
+                    .foregroundStyle(.primary, SemanticColor.secondaryInk)
                 }
             }
             .frame(width: available.width, alignment: .leading)
