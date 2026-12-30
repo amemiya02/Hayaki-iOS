@@ -134,3 +134,82 @@ func studyingDefersTheSnapshot() async throws {
         try await eventually("the synced decks published") { newCards() == 1 }
     }
 }
+
+@MainActor
+@Suite("Widget publications")
+final class WidgetPublicationTests {
+    private let folder: TemporaryFolder
+    private let bridge: ExtensionBridge
+    private let service: AppExtensions
+    private let profile = CollectionProfile(id: UUID(), name: "Italian")
+
+    init() throws {
+        folder = try TemporaryFolder()
+        bridge = ExtensionBridge(directory: folder.url)
+        service = AppExtensions(bridge: bridge)
+    }
+
+    /// The deck as the widgets show it a number of study days from now.
+    private func published(_ deck: Int64, in store: CollectionStore, daysAhead: Int = 0) async throws -> ExtensionDeck? {
+        let nextDayAt = try await store.core.schedTimingToday().nextDayAt
+        let date = daysAhead == 0 ? Date.now : Date(timeIntervalSince1970: TimeInterval(nextDayAt + Int64(daysAhead - 1) * 86_400))
+        return bridge.snapshot()?.decks(at: date)?.first { $0.id == deck }
+    }
+
+    @Test("After a finished day, the widgets already have the cards of the days that follow")
+    func laterDays() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Phrases")
+            try await store.makeDue(inDays: 1, store.addBasicNotes(count: 1, toDeck: deck))
+            try await store.makeDue(inDays: 3, store.addBasicNotes(count: 2, toDeck: deck))
+
+            await service.publish(store: store, profile: profile, isCurrent: { true })
+
+            let today = try #require(try await published(deck, in: store))
+            #expect(today.review == 0)
+            #expect(today.destination == .options)
+            let tomorrow = try #require(try await published(deck, in: store, daysAhead: 1))
+            #expect(tomorrow.review == 1)
+            #expect(tomorrow.destination == .study)
+            #expect(try await published(deck, in: store, daysAhead: 2)?.review == 1)
+            #expect(try await published(deck, in: store, daysAhead: 3)?.review == 3)
+            #expect(try await published(deck, in: store, daysAhead: 7)?.review == 3)
+            #expect(try await published(deck, in: store, daysAhead: 8) == nil)
+        }
+    }
+
+    @Test("A publication while the learner uses the app counts today only and keeps the later days")
+    func todayOnly() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Phrases")
+            try await store.makeDue(inDays: 1, store.addBasicNotes(count: 1, toDeck: deck))
+            await service.publish(store: store, profile: profile, includingLaterDays: false, isCurrent: { true })
+            #expect(try await published(deck, in: store)?.review == 0)
+            #expect(try await published(deck, in: store, daysAhead: 1) == nil)
+
+            await service.publish(store: store, profile: profile, isCurrent: { true })
+            try await store.addBasicNotes(count: 1, toDeck: deck)
+            await service.publish(store: store, profile: profile, includingLaterDays: false, isCurrent: { true })
+
+            #expect(try await published(deck, in: store)?.new == 1)
+            #expect(try await published(deck, in: store, daysAhead: 1)?.review == 1)
+        }
+    }
+
+    @Test("With RWKV scheduling, which only knows today's reviews, the widgets ask to open the app the next day")
+    func rwkvScheduling() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Phrases")
+            try await store.makeDue(inDays: 1, store.addBasicNotes(count: 1, toDeck: deck))
+            try await store.modify(.setConfigJson(.with {
+                $0.key = RwkvScheduling.configKey
+                $0.valueJson = Data("true".utf8)
+            }))
+
+            await service.publish(store: store, profile: profile, isCurrent: { true })
+
+            #expect(try await published(deck, in: store)?.review == 0)
+            #expect(try await published(deck, in: store, daysAhead: 1) == nil)
+        }
+    }
+}

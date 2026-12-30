@@ -38,7 +38,7 @@ final class AppExtensions {
         isStudying: @escaping () -> Bool, isCurrent: @escaping () -> Bool
     ) async {
         let changes = store.changes()
-        await publish(store: store, profile: profile, isCurrent: isCurrent)
+        await publish(store: store, profile: profile, includingLaterDays: false, isCurrent: isCurrent)
         var refresh: Task<Void, Never>?
         defer { refresh?.cancel() }
         for await event in changes where !event.isDisjoint(with: [.deck, .card, .notetype, .note, .config, .deckConfig, .studyQueues]) {
@@ -49,21 +49,30 @@ final class AppExtensions {
             refresh = Task {
                 try? await Task.sleep(for: .milliseconds(400))
                 guard !Task.isCancelled, isSync || !isStudying() else { return }
-                await publish(store: store, profile: profile, isCurrent: isCurrent)
+                await publish(store: store, profile: profile, includingLaterDays: false, isCurrent: isCurrent)
             }
         }
     }
 
-    func publish(store: CollectionStore, profile: CollectionProfile, isCurrent: @escaping () -> Bool) async {
+    /// Later days' counts take one more reading of every deck for each day.
+    /// While the learner uses the app a publication leaves them as they are:
+    /// another follows when a study session closes or the app is left.
+    func publish(
+        store: CollectionStore, profile: CollectionProfile, includingLaterDays: Bool = true,
+        isCurrent: @escaping () -> Bool
+    ) async {
         guard isCurrent(), store.allowsNewProfileWork else { return }
         startedPublication += 1
         let publication = startedPublication
-        guard let snapshot = try? await readSnapshot(store: store, profile: profile),
-              isCurrent(), store.allowsNewProfileWork, !Task.isCancelled, publication > completedPublication
+        guard var snapshot = try? await readSnapshot(
+            store: store, profile: profile, includingLaterDays: includingLaterDays
+        ), isCurrent(), store.allowsNewProfileWork, !Task.isCancelled, publication > completedPublication
         else { return }
 
         completedPublication = publication
-        if snapshot != bridge.snapshot(), (try? bridge.publish(snapshot)) != nil {
+        let stored = bridge.snapshot()
+        if !includingLaterDays, let stored { snapshot.keepLaterDays(of: stored) }
+        if snapshot != stored, (try? bridge.publish(snapshot)) != nil {
             reloadWidgets()
         }
     }
@@ -91,7 +100,13 @@ final class AppExtensions {
         #endif
     }
 
-    private func readSnapshot(store: CollectionStore, profile: CollectionProfile) async throws -> ExtensionSnapshot {
+    /// How many days the widgets stay right without the app.
+    private static let laterDayCount: Int64 = 7
+
+    private func readSnapshot(
+        store: CollectionStore, profile: CollectionProfile, includingLaterDays: Bool
+    ) async throws -> ExtensionSnapshot {
+        let nextDayAt = try await store.core.schedTimingToday().nextDayAt
         let root = try await store.core.deckTree(.with { $0.now = Int64(Date.now.timeIntervalSince1970) })
         let normalDecks = try await store.core.getDeckNames(.with {
             $0.skipEmptyDefault = false
@@ -105,9 +120,22 @@ final class AppExtensions {
         })
         let defaults = try await store.core.defaultsForAdding(.init())
         let types = try await noteTypes(in: store, profileID: profile.id)
+        var laterDays: [[ExtensionDeckCounts]] = []
+        // RWKV scheduling chooses the reviews of the current day only, so with
+        // it the core gives today's review counts for every later day.
+        if includingLaterDays, try await !store.rwkvStatus().enabled {
+            for day in 0..<Self.laterDayCount {
+                try Task.checkCancellation()
+                let root = try await store.core.deckTree(.with { $0.now = nextDayAt + day * 86_400 })
+                laterDays.append(Self.deckRows(root.children).filter { $0.destination == .study }.map {
+                    ExtensionDeckCounts(id: $0.id, new: $0.new, learning: $0.learning, review: $0.review)
+                })
+            }
+        }
         return ExtensionSnapshot(
             profileID: profile.id, profileName: profile.name, decks: decks, noteTypes: types,
-            defaultDeckID: defaults.deckID, defaultNoteTypeID: defaults.notetypeID
+            defaultDeckID: defaults.deckID, defaultNoteTypeID: defaults.notetypeID,
+            nextDayAt: Date(timeIntervalSince1970: TimeInterval(nextDayAt)), laterDays: laterDays
         )
     }
 
@@ -210,13 +238,20 @@ struct ExtensionIntegration: ViewModifier {
             .task(id: scenePhase) {
                 guard (scenePhase == .active || scenePhase == .background), isCurrent() else { return }
                 if scenePhase == .background || !model.isStudying {
-                    await model.appExtensions?.publish(store: store, profile: profile, isCurrent: isCurrent)
+                    await model.appExtensions?.publish(
+                        store: store, profile: profile, includingLaterDays: scenePhase == .background, isCurrent: isCurrent
+                    )
                 }
                 if scenePhase == .active { await consume() }
             }
             .onChange(of: model.isStudying) { _, studying in
                 guard !studying else { return }
-                Task { await model.appExtensions?.publish(store: store, profile: profile, isCurrent: isCurrent) }
+                Task {
+                    // The deck list, back on the screen, reads its counts first.
+                    try? await Task.sleep(for: .milliseconds(400))
+                    guard !model.isStudying else { return }
+                    await model.appExtensions?.publish(store: store, profile: profile, isCurrent: isCurrent)
+                }
             }
             .onChange(of: store.isEditing) { _, editing in
                 if !editing && scenePhase == .active { Task { await consume() } }

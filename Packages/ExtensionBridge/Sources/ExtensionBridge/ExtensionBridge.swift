@@ -5,19 +5,64 @@ import Foundation
 public struct ExtensionSnapshot: Codable, Equatable, Sendable {
     public let profileID: UUID
     public let profileName: String
+    /// Every deck, with today's counts.
     public let decks: [ExtensionDeck]
     public let noteTypes: [ExtensionNoteType]
     public let defaultDeckID: Int64?
     public let defaultNoteTypeID: Int64?
+    /// When the next study day starts and today's counts end. A file from a
+    /// version that only stored today's counts has neither this nor `laterDays`.
+    public let nextDayAt: Date?
+    /// The decks with cards on each study day after today, the next day first.
+    public private(set) var laterDays: [[ExtensionDeckCounts]]?
 
     public init(profileID: UUID, profileName: String, decks: [ExtensionDeck], noteTypes: [ExtensionNoteType],
-                defaultDeckID: Int64?, defaultNoteTypeID: Int64?) {
+                defaultDeckID: Int64?, defaultNoteTypeID: Int64?,
+                nextDayAt: Date? = nil, laterDays: [[ExtensionDeckCounts]]? = nil) {
         self.profileID = profileID
         self.profileName = profileName
         self.decks = decks
         self.noteTypes = noteTypes
         self.defaultDeckID = defaultDeckID
         self.defaultNoteTypeID = defaultNoteTypeID
+        self.nextDayAt = nextDayAt
+        self.laterDays = laterDays
+    }
+
+    private static let dayLength: TimeInterval = 86_400
+
+    /// The decks with their counts on the study day `date` falls in, or nil
+    /// after the last day the app counted.
+    public func decks(at date: Date) -> [ExtensionDeck]? {
+        guard let nextDayAt, date >= nextDayAt else { return decks }
+        let index = Int(date.timeIntervalSince(nextDayAt) / Self.dayLength)
+        guard let laterDays, index < laterDays.count else { return nil }
+        let day = Dictionary(uniqueKeysWithValues: laterDays[index].map { ($0.id, $0) })
+        return decks.map { deck in
+            let counts = day[deck.id]
+            return ExtensionDeck(
+                id: deck.id, name: deck.name, isFiltered: deck.isFiltered,
+                new: counts?.new ?? 0, learning: counts?.learning ?? 0, review: counts?.review ?? 0,
+                isVisibleInWidget: deck.isVisibleInWidget
+            )
+        }
+    }
+
+    /// When `decks(at:)` starts to answer differently: at the start of each
+    /// later day, and at the end of the last.
+    public var dayStarts: [Date] {
+        guard let nextDayAt else { return [] }
+        return (0...(laterDays?.count ?? 0)).map { nextDayAt + TimeInterval($0) * Self.dayLength }
+    }
+
+    /// Takes the later days that `earlier` stored and that are still to come,
+    /// for a snapshot whose decks were only counted for today.
+    public mutating func keepLaterDays(of earlier: ExtensionSnapshot) {
+        guard earlier.profileID == profileID, let nextDayAt, let earlierNextDayAt = earlier.nextDayAt else { return }
+        // Whole days, although a change of the clocks makes one an hour longer or shorter.
+        let passed = Int((nextDayAt.timeIntervalSince(earlierNextDayAt) / Self.dayLength).rounded())
+        guard passed >= 0 else { return }
+        laterDays = earlier.laterDays.map { Array($0.dropFirst(passed)) }
     }
 }
 
@@ -44,6 +89,21 @@ public struct ExtensionDeck: Codable, Equatable, Identifiable, Sendable {
     }
 
     public var destination: DeckLink.Action { new + learning + review > 0 ? .study : .options }
+}
+
+/// The cards a deck has to study on one day.
+public struct ExtensionDeckCounts: Codable, Equatable, Identifiable, Sendable {
+    public let id: Int64
+    public let new: Int
+    public let learning: Int
+    public let review: Int
+
+    public init(id: Int64, new: Int, learning: Int, review: Int) {
+        self.id = id
+        self.new = new
+        self.learning = learning
+        self.review = review
+    }
 }
 
 public struct ExtensionNoteType: Codable, Equatable, Identifiable, Sendable {

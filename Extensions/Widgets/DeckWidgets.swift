@@ -117,19 +117,24 @@ struct DeckWidgetProvider<Intent: DeckWidgetIntent>: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> DeckWidgetEntry { .placeholder }
 
     func snapshot(for configuration: Intent, in context: Context) async -> DeckWidgetEntry {
-        context.isPreview ? .placeholder : entry(configuration)
+        context.isPreview ? .placeholder : entry(configuration, ExtensionBridge.appGroup?.snapshot(), at: .now)
     }
 
+    /// One entry for now and one for each later study day the app counted,
+    /// then one that asks to open the app.
     func timeline(for configuration: Intent, in context: Context) async -> Timeline<DeckWidgetEntry> {
-        Timeline(entries: [entry(configuration)], policy: .never)
+        let data = ExtensionBridge.appGroup?.snapshot()
+        let now = Date.now
+        let dates = [now] + (data?.dayStarts ?? []).filter { $0 > now }
+        return Timeline(entries: dates.map { entry(configuration, data, at: $0) }, policy: .never)
     }
 
-    private func entry(_ configuration: Intent) -> DeckWidgetEntry {
-        guard let data = ExtensionBridge.appGroup?.snapshot() else {
-            return DeckWidgetEntry(date: .now, profileID: nil, decks: [], emptyMessage: "Open Hayaki to update")
+    private func entry(_ configuration: Intent, _ data: ExtensionSnapshot?, at date: Date) -> DeckWidgetEntry {
+        guard let data, let counted = data.decks(at: date) else {
+            return DeckWidgetEntry(date: date, profileID: data?.profileID, decks: [], emptyMessage: "Open Hayaki to update")
         }
         let selected = configuration.selectedDecks
-        let available = Dictionary(uniqueKeysWithValues: data.decks.filter(\.isVisibleInWidget).map {
+        let available = Dictionary(uniqueKeysWithValues: counted.filter(\.isVisibleInWidget).map {
             (WidgetDeck.identifier(for: $0, profileID: data.profileID), $0)
         })
         var seen: Set<String> = []
@@ -137,10 +142,10 @@ struct DeckWidgetProvider<Intent: DeckWidgetIntent>: AppIntentTimelineProvider {
         let message: LocalizedStringKey = selected.isEmpty
             ? "Edit the widget to choose decks"
             : "Selected decks are unavailable in this profile"
-        let total = data.decks.filter { !$0.name.contains("::") }.reduce(0) {
+        let total = counted.filter { !$0.name.contains("::") }.reduce(0) {
             $0 + $1.new + $1.learning + $1.review
         }
-        return DeckWidgetEntry(date: .now, profileID: data.profileID, decks: decks, emptyMessage: message, totalDue: total)
+        return DeckWidgetEntry(date: date, profileID: data.profileID, decks: decks, emptyMessage: message, totalDue: total)
     }
 }
 
