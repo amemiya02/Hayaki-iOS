@@ -259,8 +259,8 @@ extension DeckOptionsModel {
             String(localized: "\(maximumAnswerSeconds.formatted()) s", bundle: .module)
         case .autoAdvance:
             Self.joined([
-                secondsToShowQuestion > 0 ? String(localized: "Question \(secondsToShowQuestion.formatted()) s", bundle: .module) : nil,
-                secondsToShowAnswer > 0 ? String(localized: "Answer \(secondsToShowAnswer.formatted()) s", bundle: .module) : nil,
+                secondsToShowQuestion > 0 ? String(localized: "Question \(secondsToShowQuestion.formatted(.optionDecimal)) s", bundle: .module) : nil,
+                secondsToShowAnswer > 0 ? String(localized: "Answer \(secondsToShowAnswer.formatted(.optionDecimal)) s", bundle: .module) : nil,
             ])
         case .easyDays:
             Self.joined([

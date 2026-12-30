@@ -61,6 +61,12 @@ struct NumberRow<Label: View>: View {
     }
 }
 
+extension FormatStyle where Self == FloatingPointFormatStyle<Float> {
+    /// A decimal option as its field shows it. Without the limit, the error of
+    /// a Float shows from 16 up: 17.299999 for the 17.3 that was typed.
+    static var optionDecimal: Self { .number.grouping(.never).precision(.fractionLength(0...2)) }
+}
+
 struct DecimalOptionRow<Label: View>: View {
     @Binding var value: Float
     let unit: OptionUnit
@@ -70,9 +76,7 @@ struct DecimalOptionRow<Label: View>: View {
     @FocusState private var isFocused: Bool
 
     private var scale: Float { unit == .percent ? 100 : 1 }
-    private var format: FloatingPointFormatStyle<Float> {
-        .number.grouping(.never).precision(.fractionLength(0...2))
-    }
+    private var format: FloatingPointFormatStyle<Float> { .optionDecimal }
 
     var body: some View {
         OptionField(unit: unit, number: Int(value * scale), isFocused: $isFocused) {

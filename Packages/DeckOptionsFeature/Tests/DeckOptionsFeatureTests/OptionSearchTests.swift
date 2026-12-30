@@ -116,6 +116,22 @@ struct OptionSearchTests {
         }
     }
 
+    @Test("The row of Auto Advance shows the seconds as they were set, not as a Float holds them")
+    func summaryOfDecimals() async throws {
+        try await withOptions { model in
+            model.secondsToShowQuestion = 33.3
+            model.secondsToShowAnswer = 17.3
+            #expect(model.summary(of: .autoAdvance) == "Question 33.3 s · Answer 17.3 s")
+
+            // Each value that the field of desktop Anki steps through.
+            model.secondsToShowAnswer = 0
+            for tenths in 1...600 {
+                model.secondsToShowQuestion = Float(tenths) / 10
+                #expect(model.summary(of: .autoAdvance) == "Question \((Double(tenths) / 10).formatted()) s")
+            }
+        }
+    }
+
     @Test("Opening each page and a search leaves nothing to save and the stored options as they were", arguments: [false, true])
     func openingChangesNothing(fsrs: Bool) async throws {
         try await withTemporaryCollection { store in
