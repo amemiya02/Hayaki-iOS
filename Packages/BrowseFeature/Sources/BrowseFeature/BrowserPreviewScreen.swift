@@ -7,9 +7,11 @@ import SwiftUI
 struct BrowserPreviewScreen: View {
     let store: CollectionStore
     let cardIDs: [Int64]
-    /// Whether the preview sits beside the Browse list (iPad) rather than in
-    /// a sheet: it then has no Done button and never dismisses itself.
-    let isEmbedded: Bool
+    /// Set where the preview sits beside the Browse list (iPad) rather than
+    /// in a sheet: the card whose note Browse edits. The preview goes when
+    /// the window gets narrow, and an editor of its own would go with it.
+    /// It then has no Done button and never dismisses itself.
+    let browseEditor: Binding<Int64?>?
     @State private var model: BrowserPreviewModel
     @State private var replay: UUID?
     @State private var editingCard: EditingCard?
@@ -22,14 +24,15 @@ struct BrowserPreviewScreen: View {
     @State private var actionFailure: String?
     @Environment(\.dismiss) private var dismiss
 
-    init(store: CollectionStore, cardIDs: [Int64], isEmbedded: Bool = false) {
+    init(store: CollectionStore, cardIDs: [Int64], browseEditor: Binding<Int64?>? = nil) {
         self.store = store
         self.cardIDs = cardIDs
-        self.isEmbedded = isEmbedded
+        self.browseEditor = browseEditor
         _model = State(initialValue: BrowserPreviewModel(store: store, cardIDs: cardIDs))
     }
 
-    private var isEditing: Bool { editingCard != nil }
+    private var isEmbedded: Bool { browseEditor != nil }
+    private var isEditing: Bool { editingCard != nil || browseEditor?.wrappedValue != nil }
     private var inputEnabled: Bool { !isEditing && !busy && store.allowsNewProfileWork }
 
     var body: some View {
@@ -107,7 +110,7 @@ struct BrowserPreviewScreen: View {
             .sheet(item: $editingCard) { card in
                 NoteEditorScreen(store: store, editingCardID: card.id) {
                     model.remove(card.siblingIDs)
-                    if model.cardIDs.isEmpty, !isEmbedded { dismiss() }
+                    if model.cardIDs.isEmpty { dismiss() }
                 }
             }
             .alert(
@@ -165,6 +168,10 @@ struct BrowserPreviewScreen: View {
             let cardID = card.cardID
             switch command {
             case .edit:
+                if let browseEditor {
+                    browseEditor.wrappedValue = cardID
+                    return
+                }
                 mutate {
                     let siblings = try await store.core.cardsOfNote(.with { $0.nid = card.noteID })
                     guard store.allowsNewProfileWork else { return }

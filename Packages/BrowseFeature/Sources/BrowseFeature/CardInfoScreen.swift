@@ -11,9 +11,17 @@ public struct CardInfoScreen: View {
     @State private var didDeleteNote = false
     @Environment(\.dismiss) private var dismiss
     private let store: CollectionStore
+    /// Set within Browse: the card whose note Browse edits. This screen goes
+    /// when Browse changes its columns, and an editor of its own would too.
+    private let browseEditor: Binding<Int64?>?
 
     public init(store: CollectionStore, cardID: Int64) {
+        self.init(store: store, cardID: cardID, browseEditor: nil)
+    }
+
+    init(store: CollectionStore, cardID: Int64, browseEditor: Binding<Int64?>?) {
         self.store = store
+        self.browseEditor = browseEditor
         _model = State(initialValue: CardDetailModel(store: store, cardID: cardID))
     }
 
@@ -26,7 +34,9 @@ public struct CardInfoScreen: View {
             .toolbar {
                 if case .loaded = model.state {
                     ToolbarItem(placement: .primaryAction) {
-                        Button { isEditing = true } label: {
+                        Button {
+                            if let browseEditor { browseEditor.wrappedValue = model.cardID } else { isEditing = true }
+                        } label: {
                             Label {
                                 Text("Edit Note", bundle: .module)
                             } icon: {

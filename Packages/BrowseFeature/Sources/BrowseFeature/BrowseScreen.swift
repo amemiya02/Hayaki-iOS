@@ -35,17 +35,31 @@ public struct BrowseScreen: View {
     @State private var focusedRow: Int64?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    private var showsDetailColumn: Bool { horizontalSizeClass == .regular }
+    #else
+    // The Mac has one width class, so package tests set this instead.
+    @Environment(\.showsBrowseDetailColumn) private var showsDetailColumn
     #endif
     /// The app's shared Add Note action; without one (Browse opened from the
     /// reviewer), Browse shows the note editor itself.
     @Environment(\.addNote) private var addNote
 
     public init(store: CollectionStore, initialSearch: String = "", initialCardID: Int64? = nil) {
+        self.init(store: store, initialSearch: initialSearch, initialCardID: initialCardID, sheet: nil, inspectedCard: nil)
+    }
+
+    /// Package tests cannot tap, so they start with a sheet or a card open.
+    init(
+        store: CollectionStore, initialSearch: String = "", initialCardID: Int64? = nil,
+        sheet: BrowseSheet?, inspectedCard: CardLink?
+    ) {
         self.store = store
         let model = CardBrowserModel(store: store)
         model.searchText = initialSearch
         _model = State(initialValue: model)
         _initialCardID = State(initialValue: initialCardID)
+        _sheet = State(initialValue: sheet)
+        _inspectedCard = State(initialValue: inspectedCard)
     }
 
     public var body: some View {
@@ -54,6 +68,7 @@ public struct BrowseScreen: View {
                 // iPad: the list, and the selected card's preview beside it.
                 NavigationSplitView {
                     browseColumn
+                        .navigationDestination(item: $inspectedCard, destination: cardInfo)
                         .navigationSplitViewColumnWidth(min: 320, ideal: 400, max: 520)
                         #if os(iOS)
                         // A large title like the other tabs; in the split
@@ -61,14 +76,53 @@ public struct BrowseScreen: View {
                         .navigationBarTitleDisplayMode(.large)
                         #endif
                 } detail: {
-                    BrowseDetailPane(store: store, model: model, rowID: focusedRow)
+                    BrowseDetailPane(store: store, model: model, rowID: focusedRow, browseEditor: editedCard)
                 }
                 .navigationSplitViewStyle(.balanced)
             } else {
-                NavigationStack {
+                NavigationStack(path: inspectedPath) {
                     browseColumn
+                        .navigationDestination(for: CardLink.self, destination: cardInfo)
                 }
             }
+        }
+        // Everything that opens over Browse is attached here, outside the
+        // columns: SwiftUI makes those anew when the width class changes (a
+        // large iPhone turned, an iPad window resized), and a note editor
+        // among them would lose what was typed.
+        .sheet(item: $sheet) { sheet in
+            sheetContent(sheet)
+        }
+        .sheet(item: $actionPrompt) { prompt in
+            BrowserActionSheet(prompt: prompt, model: model)
+        }
+        .sheet(isPresented: $isMoving) {
+            MoveCardsSheet(model: model)
+        }
+        .sheet(item: $conversion) { selection in
+            ChangeNoteTypeScreen(store: store, noteIDs: selection.noteIDs) {
+                model.clearSelection()
+                isSelecting = false
+                await model.refreshResults()
+            }
+        }
+        // An alert, as in Decks: a dialog would point at the list's
+        // edge, next to the sidebar on iPad.
+        .alert(
+            Text("Delete \(deletion?.noteCount ?? 0) Notes?", bundle: .module),
+            isPresented: isConfirmingDeletion,
+            presenting: deletion
+        ) { _ in
+            Button(role: .destructive) {
+                Task { await model.perform(.delete) }
+            } label: {
+                Text("Delete", bundle: .module)
+            }
+            Button(role: .cancel) {} label: {
+                Text("Cancel", bundle: .module)
+            }
+        } message: { summary in
+            Text("Deleting a card deletes its note, with the note's other cards: \(summary.cardCount) cards in all.", bundle: .module)
         }
         .task { await model.run() }
         .onChange(of: scenePhase) { _, phase in
@@ -76,23 +130,9 @@ public struct BrowseScreen: View {
         }
     }
 
-    private var showsDetailColumn: Bool {
-        #if os(iOS)
-        horizontalSizeClass == .regular
-        #else
-        false
-        #endif
-    }
-
     private var browseColumn: some View {
         browseLayout
                 .navigationTitle(title)
-                .navigationDestination(for: CardLink.self) { link in
-                    CardInfoScreen(store: store, cardID: link.cardID)
-                }
-                .navigationDestination(item: $inspectedCard) { link in
-                    CardInfoScreen(store: store, cardID: link.cardID)
-                }
                 .toolbar { toolbar }
                 .selectingCards(isSelecting)
                 .animation(.default, value: model.completedAction)
@@ -103,46 +143,36 @@ public struct BrowseScreen: View {
                     try? await Task.sleep(for: .seconds(10))
                     if !Task.isCancelled { model.dismissCompletedAction() }
                 }
-                .sheet(item: $sheet) { sheet in
-                    sheetContent(sheet)
-                }
-                .sheet(item: $actionPrompt) { prompt in
-                    BrowserActionSheet(prompt: prompt, model: model)
-                }
-                .sheet(isPresented: $isMoving) {
-                    MoveCardsSheet(model: model)
-                }
-                .sheet(item: $conversion) { selection in
-                    ChangeNoteTypeScreen(store: store, noteIDs: selection.noteIDs) {
-                        model.clearSelection()
-                        isSelecting = false
-                        await model.refreshResults()
-                    }
-                }
-                // An alert, as in Decks: a dialog would point at the list's
-                // edge, next to the sidebar on iPad.
-                .alert(
-                    Text("Delete \(deletion?.noteCount ?? 0) Notes?", bundle: .module),
-                    isPresented: isConfirmingDeletion,
-                    presenting: deletion
-                ) { _ in
-                    Button(role: .destructive) {
-                        Task { await model.perform(.delete) }
-                    } label: {
-                        Text("Delete", bundle: .module)
-                    }
-                    Button(role: .cancel) {} label: {
-                        Text("Cancel", bundle: .module)
-                    }
-                } message: { summary in
-                    Text("Deleting a card deletes its note, with the note's other cards: \(summary.cardCount) cards in all.", bundle: .module)
-                }
                 .onChange(of: model.rowIDs.isEmpty) { _, isEmpty in
                     if isEmpty { isSelecting = false }
                 }
                 .onChange(of: model.rowIDs) { _, rowIDs in
                     if let focusedRow, !rowIDs.contains(focusedRow) { self.focusedRow = nil }
                 }
+    }
+
+    private func cardInfo(_ link: CardLink) -> some View {
+        CardInfoScreen(store: store, cardID: link.cardID, browseEditor: editedCard)
+    }
+
+    /// The open card as the path of the one-column stack, so that it is still
+    /// open when the width class changes.
+    private var inspectedPath: Binding<[CardLink]> {
+        Binding {
+            inspectedCard.map { [$0] } ?? []
+        } set: { path in
+            inspectedCard = path.last
+        }
+    }
+
+    /// The card whose note is edited over Browse, for the screens in its
+    /// columns that open the editor.
+    private var editedCard: Binding<Int64?> {
+        Binding {
+            if case .editing(let cardID) = sheet { cardID } else { nil }
+        } set: { cardID in
+            sheet = cardID.map(BrowseSheet.editing)
+        }
     }
 
     private var browseLayout: some View {
@@ -346,7 +376,11 @@ public struct BrowseScreen: View {
         case .savedSearches: BrowserSavedSearchesSheet(model: model)
         case .flags: BrowserFlagLabelsSheet(model: model)
         case .filteredDeck(let search): FilteredDeckScreen(store: store, initialSearch: search)
-        case .editing(let cardID): NoteEditorScreen(store: store, editingCardID: cardID)
+        case .editing(let cardID):
+            NoteEditorScreen(store: store, editingCardID: cardID) {
+                // Its note is deleted: leave the card's details too.
+                if inspectedCard?.cardID == cardID { inspectedCard = nil }
+            }
         case .addNote: NoteEditorScreen(store: store)
         case .preview(let cardIDs): BrowserPreviewScreen(store: store, cardIDs: cardIDs)
         case .textExport(let selection): TextExportScreen(store: store, selection: selection)
@@ -557,7 +591,7 @@ public struct BrowseScreen: View {
     }
 }
 
-private enum BrowseSheet: Identifiable {
+enum BrowseSheet: Identifiable {
     case filters, columns, savedSearches, flags, editing(Int64), preview([Int64]), addNote
     case textExport(ExportSelection), packageExport(ExportSelection), filteredDeck(String)
 
@@ -581,6 +615,12 @@ private enum BrowseSheet: Identifiable {
 struct CardLink: Hashable {
     let cardID: Int64
 }
+
+#if !os(iOS)
+extension EnvironmentValues {
+    @Entry var showsBrowseDetailColumn = false
+}
+#endif
 
 private extension View {
     /// The rows on one rounded surface, close under the chips.
@@ -770,12 +810,13 @@ private struct BrowseDetailPane: View {
     let store: CollectionStore
     let model: CardBrowserModel
     let rowID: Int64?
+    let browseEditor: Binding<Int64?>
     @State private var cardID: Int64?
 
     var body: some View {
         Group {
             if let cardID {
-                BrowserPreviewScreen(store: store, cardIDs: [cardID], isEmbedded: true)
+                BrowserPreviewScreen(store: store, cardIDs: [cardID], browseEditor: browseEditor)
             } else {
                 ContentUnavailableView {
                     Label {
