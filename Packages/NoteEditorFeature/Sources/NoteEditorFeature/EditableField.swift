@@ -4,31 +4,29 @@ import Foundation
 public struct EditableField: Equatable, Sendable {
     public let name: String
     public let storedContent: String
-    public private(set) var content: String
-    public var text: String {
-        FieldMarkup.plainText(fromHTML: content.replacing(FieldMarkup.soundTag, with: ""))
-    }
-    public var images: [String] { FieldMarkup.imageNames(inHTML: content) }
-    public var sounds: [String] { content.matches(of: FieldMarkup.soundTag).map { String($0.output.1) } }
+    public private(set) var content: String { didSet { parsed = Parsed(content) } }
+    /// Kept beside the content, since the screen reads every field again for
+    /// each character typed in one of them.
+    private var parsed: Parsed
+    public var text: String { parsed.text }
+    public var images: [String] { parsed.images }
+    public var sounds: [String] { parsed.sounds }
     public var isEdited: Bool { !storedContent.utf8.elementsEqual(content.utf8) }
 
     /// Text that can be represented losslessly by the plain-text editor,
     /// with canonical image tags at its end.
-    public var requiresMarkup: Bool {
-        let text = text
-        return !content.utf8.elementsEqual(plainHTML(text, replaceNewlines: true).utf8)
-            && !content.utf8.elementsEqual(plainHTML(text, replaceNewlines: false).utf8)
-    }
+    public var requiresMarkup: Bool { parsed.requiresMarkup }
 
     public init(name: String, storedContent: String) {
         self.name = name
         self.storedContent = storedContent
         content = storedContent
+        parsed = Parsed(storedContent)
     }
 
     mutating func setText(_ text: String, replaceNewlines: Bool = true) {
         guard !requiresMarkup else { return }
-        content = plainHTML(text, replaceNewlines: replaceNewlines)
+        content = Self.plainHTML(text, keepingMediaOf: content, replaceNewlines: replaceNewlines)
     }
 
     mutating func setMarkup(_ markup: String) {
@@ -67,11 +65,27 @@ public struct EditableField: Equatable, Sendable {
         }
     }
 
-    private func plainHTML(_ text: String, replaceNewlines: Bool) -> String {
+    private struct Parsed: Equatable {
+        let text: String
+        let images: [String]
+        let sounds: [String]
+        let requiresMarkup: Bool
+
+        init(_ content: String) {
+            let text = FieldMarkup.plainText(fromHTML: content.replacing(FieldMarkup.soundTag, with: ""))
+            self.text = text
+            images = FieldMarkup.imageNames(inHTML: content)
+            sounds = content.matches(of: FieldMarkup.soundTag).map { String($0.output.1) }
+            requiresMarkup = !content.utf8.elementsEqual(plainHTML(text, keepingMediaOf: content, replaceNewlines: true).utf8)
+                && !content.utf8.elementsEqual(plainHTML(text, keepingMediaOf: content, replaceNewlines: false).utf8)
+        }
+    }
+
+    private static func plainHTML(_ text: String, keepingMediaOf content: String, replaceNewlines: Bool) -> String {
         let attachments = content.matches(of: FieldMarkup.mediaTag).map { match in
             let value = String(match.output)
             if let image = FieldMarkup.imageNames(inHTML: value).first {
-                return Self.imageHTML(named: image)
+                return imageHTML(named: image)
             }
             return value
         }

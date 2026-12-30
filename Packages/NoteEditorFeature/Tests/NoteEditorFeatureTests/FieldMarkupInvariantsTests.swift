@@ -26,4 +26,23 @@ struct FieldMarkupInvariantsTests {
             #expect(field.text == "hello")
         }
     }
+
+    /// The screen reads all fields again for each character typed in one.
+    @Test("Reading ten long fields costs less than changing one of them")
+    func readingDoesNotParse() {
+        let html = String(repeating: "The quick brown fox &amp; the lazy dog.<br>", count: 48)
+        var fields = (0..<10).map { EditableField(name: "Field \($0)", storedContent: html + "[sound:\($0).mp3]") }
+        var changing = Duration.seconds(1), reading = Duration.seconds(1)
+        for _ in 0..<5 {
+            let typed = fields[0].text + "x"
+            changing = min(changing, ContinuousClock().measure { fields[0].setText(typed) })
+            reading = min(reading, ContinuousClock().measure {
+                for field in fields {
+                    #expect(!field.requiresMarkup && !field.text.isEmpty && field.images.isEmpty && field.sounds.count == 1)
+                }
+            })
+        }
+        #expect(fields[0].text.hasSuffix("xxxxx"))
+        #expect(reading < changing)
+    }
 }
