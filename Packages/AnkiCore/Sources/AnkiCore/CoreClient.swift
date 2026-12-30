@@ -21,8 +21,8 @@ import Synchronization
 /// A failed call throws `CoreError` with the core's error kind and its
 /// localised message. After a panic inside the core (`CoreError.isPanic`) the
 /// client replaces its backend, because a panic can leave the core's
-/// collection lock poisoned; any collection that was open is then closed and
-/// must be opened again.
+/// collection lock poisoned. A collection that was open is opened again before
+/// the next call; until that succeeds, calls throw the error from opening it.
 public final class CoreClient: Sendable {
     /// The Anki release bundled with the app, generated during the core build.
     public static let embeddedVersion = embeddedAnkiVersion
@@ -34,6 +34,15 @@ public final class CoreClient: Sendable {
     private let backend: Mutex<Backend?>
     /// The encoded `BackendInit`, kept to replace the backend after a panic.
     private let initRequest: Data
+
+    private struct OpenCollection {
+        let call: CoreCall<Anki_Generic_Empty>
+        /// Set once a panic has cost the backend this collection: until when
+        /// to wait for the old backend to let go of its files.
+        var lostUntil: ContinuousClock.Instant?
+    }
+    /// The collection the learner's calls are meant for, if one is open.
+    private let collection = Mutex<OpenCollection?>(nil)
 
     /// Starts the core in exactly one language, the one the app's own screens
     /// resolved to, given as a BCP 47 tag such as `"en"`, `"ja"` or `"zh-CN"`.
@@ -276,18 +285,52 @@ public final class CoreClient: Sendable {
     // MARK: Worker thread
 
     private func execute<Response>(_ call: CoreCall<Response>) -> Result<Response, CoreError> {
+        if call.method != CoreMethod.Collection.openCollection, let error = reopenLostCollection() {
+            return .failure(error)
+        }
         let result = self.call(call)
         if case .failure(let error) = result, error.isPanic {
             replaceBackend()
+        }
+        switch (call.method, result) {
+        case (CoreMethod.Collection.openCollection, .success):
+            let opened = (call as? CoreCall<Anki_Generic_Empty>).map { OpenCollection(call: $0) }
+            collection.withLock { $0 = opened }
+        case (CoreMethod.Collection.closeCollection, .success),
+             // Exporting closes the collection, even if it then fails.
+             (CoreMethod.ImportExport.exportCollectionPackage, _):
+            collection.withLock { $0 = nil }
+        default:
+            break
         }
         return result
     }
 
     /// If a new backend cannot be opened the old one stays, and later calls
     /// report whatever it reports.
-    private func replaceBackend() {
+    func replaceBackend() {
         guard let fresh = try? Backend(init: initRequest) else { return }
         backend.withLock { $0 = fresh }
+        collection.withLock { $0?.lostUntil = .now + .seconds(2) }
+    }
+
+    /// Opens the collection again if a panic closed it, and returns the error
+    /// if that fails. The old backend locks the files until it is released,
+    /// and another thread may still be in a call to it, so this tries again
+    /// for a moment. A later call tries anew.
+    private func reopenLostCollection() -> CoreError? {
+        guard let lost = collection.withLock({ $0 }), let deadline = lost.lostUntil else { return nil }
+        while true {
+            switch call(lost.call) {
+            case .success:
+                collection.withLock { $0?.lostUntil = nil }
+                return nil
+            case .failure(let error):
+                if error.isPanic { replaceBackend() }
+                guard ContinuousClock.now < deadline else { return error }
+                Thread.sleep(forTimeInterval: 0.02)
+            }
+        }
     }
 
     // MARK: Monitor thread

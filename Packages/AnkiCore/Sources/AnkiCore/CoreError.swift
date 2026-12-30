@@ -14,8 +14,8 @@ public struct CoreError: Error, Sendable, Equatable, LocalizedError {
         self.message = message
     }
 
-    /// A panic inside the core. The Core Client has replaced its backend, so
-    /// any collection that was open is closed and must be opened again.
+    /// A panic inside the core. The Core Client has replaced its backend, and
+    /// opens a collection that was open again before the next call.
     public var isPanic: Bool { kind == .ankidroidPanicError }
 
     /// The operation was cancelled before it finished.
