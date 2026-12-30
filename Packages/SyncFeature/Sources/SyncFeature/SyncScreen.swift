@@ -325,15 +325,18 @@ private struct SignedInSections: View {
 private struct SyncStatusSection: View {
     let model: SyncModel
 
-    private var serverMessage: String? {
-        if case .synced(let outcome) = model.status { outcome.serverMessage } else { nil }
+    private var message: String? {
+        guard case .synced(let outcome) = model.status else { return nil }
+        let backup = outcome.kind == .downloaded && model.backedUpBeforeDownload
+            ? String(localized: "A backup of your previous collection was saved in the Backups folder.", bundle: .module) : nil
+        return [outcome.serverMessage, backup].compactMap(\.self).joined(separator: "\n").nilIfEmpty
     }
 
     var body: some View {
         let collection = SyncStatusRow(collection: model.status, lastSynced: model.lastCollectionSync)
         let media = SyncStatusRow(media: model.mediaStatus, lastSynced: model.lastMediaSync)
         Section {
-            StatusRowView(row: collection, message: serverMessage) {
+            StatusRowView(row: collection, message: message) {
                 Text("Collection", bundle: .module)
             }
             .accessibilityIdentifier("collection-sync-status")
@@ -536,7 +539,7 @@ private struct DirectionChoice: View {
                 if choice == .downloadOnly {
                     Text("Replace the empty collection on this device with the one on the server.", bundle: .module)
                 } else {
-                    Text("Replace the collection on this device with the one on the server. Changes that only this device has are lost.", bundle: .module)
+                    Text("Replace the collection on this device with the one on the server. Changes that only this device has are lost. The collection on this device is backed up first.", bundle: .module)
                 }
             } action: {
                 Task { await model.download() }

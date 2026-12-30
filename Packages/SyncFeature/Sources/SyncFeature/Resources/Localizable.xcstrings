@@ -1,6 +1,23 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "A backup of your previous collection was saved in the Backups folder." : {
+      "comment" : "Shown on the Sync screen after a download replaced this device's collection. Backups is the folder shown in Files.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前のコレクションのバックアップを「Backups」フォルダに保存しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已将原集合的备份保存到 Backups 文件夹。"
+          }
+        }
+      }
+    },
     "Not signed in" : {
       "comment" : "More, account card: sync is not set up.",
       "localizations" : {
@@ -14,6 +31,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未登录"
+          }
+        }
+      }
+    },
+    "Nothing was downloaded, because the collection on this device could not be backed up first." : {
+      "comment" : "Shown when a download stopped before it began; the system's reason follows.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この端末のコレクションを先にバックアップできなかったため、何もダウンロードしませんでした。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未下载任何内容，因为无法先备份此设备上的集合。"
+          }
+        }
+      }
+    },
+    "Replace the collection on this device with the one on the server. Changes that only this device has are lost. The collection on this device is backed up first." : {
+      "comment" : "Explains what downloading overwrites.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この端末のコレクションをサーバー上のもので置き換えます。この端末にしかない変更は失われます。その前にこの端末のコレクションをバックアップします。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用服务器上的集合替换此设备上的集合。仅保存在此设备上的更改将丢失。系统会先备份此设备上的集合。"
           }
         }
       }
@@ -845,23 +896,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用此设备上的集合替换服务器上的集合。其他设备上仅同步到服务器的更改将丢失。"
-          }
-        }
-      }
-    },
-    "Replace the collection on this device with the one on the server. Changes that only this device has are lost." : {
-      "comment" : "Explains what downloading overwrites.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この端末のコレクションをサーバー上のもので置き換えます。この端末にしかない変更は失われます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用服务器上的集合替换此设备上的集合。仅保存在此设备上的更改将丢失。"
           }
         }
       }

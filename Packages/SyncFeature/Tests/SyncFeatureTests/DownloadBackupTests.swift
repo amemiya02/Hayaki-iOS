@@ -1,0 +1,103 @@
+import CollectionStore
+import CollectionTesting
+import Foundation
+@testable import SyncFeature
+import Testing
+
+/// What happens to this device's collection before the server's replaces it. No server is needed: nothing
+/// listens at the address, so a transfer that starts fails at once.
+@MainActor
+@Suite("Backup before downloading", .timeLimit(.minutes(1)))
+struct DownloadBackupTests {
+    @Test("Replacing this device's collection saves a backup of it first")
+    func downloadMakesABackup() async throws {
+        try await withTemporaryCollection { store in
+            let folder = try TemporaryFolder()
+            let backups = folder.url.appendingPathComponent("Backups")
+            try await store.addBasicNotes(count: 3, toDeck: store.addDeck(named: "Only Here"))
+            let expected = try await store.snapshot()
+            let model = signedIn(store, backupFolder: backups)
+
+            await model.download()
+
+            #expect(model.status.failure?.reason == .unreachable)
+            let package = try #require(try FileManager.default.contentsOfDirectory(at: backups, includingPropertiesForKeys: nil).first)
+            try await withTemporaryCollection { restored in
+                try await restored.replace { core, location in
+                    try await core.importCollectionPackage(.with {
+                        $0.colPath = location.collectionFile.path
+                        $0.backupPath = package.path
+                        $0.mediaFolder = location.mediaFolder.path
+                        $0.mediaDb = location.mediaDatabase.path
+                    })
+                }
+                #expect(try await restored.snapshot() == expected)
+            }
+        }
+    }
+
+    @Test("When the backup fails, nothing is downloaded, and trying again does not skip the backup")
+    func failedBackupStopsTheDownload() async throws {
+        try await withTemporaryCollection { store in
+            let folder = try TemporaryFolder()
+            let backups = folder.url.appendingPathComponent("Backups")
+            // The folder is there, but the core cannot write in it.
+            try FileManager.default.createDirectory(at: backups, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o500])
+            try await store.addBasicNotes(count: 1, toDeck: store.addDeck(named: "Only Here"))
+            let expected = try await store.snapshot()
+            let model = signedIn(store, backupFolder: backups)
+
+            for _ in 0..<2 {
+                await model.download()
+
+                #expect(model.status.failure?.reason == .backup)
+                #expect(model.status.failure?.detail?.isEmpty == false)
+                #expect(try await store.snapshot() == expected)
+                model.status = .choosingDirection(.either)
+            }
+
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: backups.path)
+            await model.download()
+
+            #expect(model.status.failure?.reason == .unreachable)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: backups.path).count == 1)
+        }
+    }
+
+    @Test("Cancelling while the backup is made keeps this device's collection")
+    func cancelDuringTheBackup() async throws {
+        try await withTemporaryCollection { store in
+            let folder = try TemporaryFolder()
+            let model = signedIn(store, backupFolder: folder.url)
+
+            let download = Task { await model.download() }
+            try await eventually("the download under way") { model.isTransferring }
+            model.cancel()
+            await download.value
+
+            #expect(model.status.failure?.reason == .cancelled)
+        }
+    }
+
+    @Test("An empty collection, or one that is uploaded, needs no backup", arguments: [FullSyncChoice.downloadOnly, .uploadOnly])
+    func noBackupWithoutALoss(choice: FullSyncChoice) async throws {
+        try await withTemporaryCollection { store in
+            let folder = try TemporaryFolder()
+            let model = signedIn(store, backupFolder: folder.url)
+            model.status = .choosingDirection(choice)
+
+            if choice == .downloadOnly { await model.download() } else { await model.upload() }
+
+            #expect(model.status.failure?.reason == .unreachable)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.url.path).isEmpty)
+        }
+    }
+
+    /// Signed in to a server nobody runs, and asked which collection to keep.
+    private func signedIn(_ store: CollectionStore, backupFolder: URL) -> SyncModel {
+        let account = SyncAccount(server: URL(string: "http://127.0.0.1:1/"), userName: "alice", hostKey: "key")
+        let model = SyncModel(store: store, backupFolder: backupFolder, storage: MemoryAccountStorage(account), network: { .unmetered })
+        model.status = .choosingDirection(.either)
+        return model
+    }
+}

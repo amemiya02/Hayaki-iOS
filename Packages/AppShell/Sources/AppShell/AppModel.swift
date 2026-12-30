@@ -336,6 +336,7 @@ public final class AppModel {
         let profileID = activeProfile.usesLegacyStorage ? nil : activeProfile.id
         sync = SyncModel(
             store: store,
+            backupFolder: backupFolder,
             storage: accountStorage(profileID),
             preferences: preferences,
             profileID: profileID

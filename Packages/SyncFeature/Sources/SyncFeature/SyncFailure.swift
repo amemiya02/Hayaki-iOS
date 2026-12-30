@@ -20,6 +20,8 @@ public struct SyncFailure: Equatable, Sendable {
         case unexpectedRedirect
         /// The Keychain could not be read or written.
         case secureStorage
+        /// This device's collection could not be backed up before a download replaces it.
+        case backup
         case other
     }
 
@@ -86,6 +88,8 @@ public struct SyncFailure: Equatable, Sendable {
             String(localized: "Could not use the device's secure storage for the sign-in.", bundle: .module)
         case .cancelled:
             String(localized: "The sync was cancelled before it finished.", bundle: .module)
+        case .backup:
+            String(localized: "Nothing was downloaded, because the collection on this device could not be backed up first.", bundle: .module)
         case .wrongCredentials, .unreachable, .serverMessage, .other:
             String(localized: "The sync failed.", bundle: .module)
         }

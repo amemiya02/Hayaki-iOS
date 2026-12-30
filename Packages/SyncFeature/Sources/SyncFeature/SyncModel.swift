@@ -67,7 +67,7 @@ public final class SyncModel {
 
     /// The learner's sign-in, or nil when sync is not set up.
     public private(set) var account: SyncAccount?
-    public private(set) var status: Status = .idle
+    public internal(set) var status: Status = .idle
     public private(set) var mediaStatus: MediaSyncStatus = .idle
     private(set) var mediaTiming: MediaSyncTiming?
 
@@ -140,10 +140,16 @@ public final class SyncModel {
     /// Cancels whatever is running: signing in or a sync.
     @ObservationIgnored private var cancelRunning: (() -> Void)?
 
-    /// - Parameter storage: Where the sign-in is kept; the Keychain unless a
-    ///   test passes another.
+    /// Whether the last download kept a backup of the collection it replaced.
+    public private(set) var backedUpBeforeDownload = false
+    private let backupFolder: URL?
+
+    /// - Parameters:
+    ///   - backupFolder: Where the collection is backed up before a download replaces it. Only tests go without.
+    ///   - storage: Where the sign-in is kept; the Keychain unless a test passes another.
     public init(
         store: CollectionStore,
+        backupFolder: URL? = nil,
         storage: any SyncAccountStorage = KeychainSyncAccountStorage(),
         preferences: UserDefaults? = nil,
         profileID: UUID? = nil,
@@ -151,6 +157,7 @@ public final class SyncModel {
         now: @escaping () -> Date = Date.init
     ) {
         self.store = store
+        self.backupFolder = backupFolder
         self.storage = storage
         self.preferences = preferences
         let keys = Self.keys(for: profileID)
@@ -676,6 +683,14 @@ public final class SyncModel {
               upload ? choice.allowsUpload : choice.allowsDownload
         else { return }
         status = .syncing(upload ? .uploading(transferred: 0, total: 0) : .downloading(transferred: 0, total: 0))
+        backedUpBeforeDownload = false
+        if !upload, choice == .either, let backupFolder {
+            if let failure = await backUp(to: backupFolder) {
+                status = .failed(failure)
+                return
+            }
+            backedUpBeforeDownload = true
+        }
         let request = Anki_Sync_FullUploadOrDownloadRequest.with {
             $0.auth = account.auth(timeoutSeconds: policy.timeoutSeconds)
             $0.upload = upload
@@ -692,6 +707,20 @@ public final class SyncModel {
         // The core closed the collection and opened it again, replaced when
         // downloading.
         await finishCollectionSync(SyncOutcome(kind: upload ? .uploaded : .downloaded, serverMessage: nil))
+    }
+
+    /// Backs up the collection a download is about to replace. Returns why the
+    /// download must not start, if so.
+    private func backUp(to folder: URL) async -> SyncFailure? {
+        var isCancelled = false
+        cancelRunning = { isCancelled = true }
+        defer { cancelRunning = nil }
+        do {
+            try await store.backUp(to: folder, force: true)
+        } catch {
+            return SyncFailure(reason: .backup, detail: error.localizedDescription)
+        }
+        return isCancelled ? SyncFailure(reason: .cancelled) : nil
     }
 
     private func finishCollectionSync(_ outcome: SyncOutcome, syncMedia: Bool = true) async {

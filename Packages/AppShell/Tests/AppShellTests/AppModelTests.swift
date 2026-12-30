@@ -2,6 +2,7 @@ import AppShell
 import CollectionStore
 import CollectionTesting
 import Foundation
+@testable import SyncFeature
 import Testing
 
 @MainActor
@@ -43,6 +44,31 @@ struct AppModelTests {
         #expect(!message.isEmpty)
     }
 
+    @Test("A download that replaces the collection is preceded by a backup in the profile's own folder")
+    func downloadBacksUpTheProfile() async throws {
+        let folder = try TemporaryFolder()
+        let location = CollectionLocation(folder: folder.url.appendingPathComponent("Collection"))
+        let backups = folder.url.appendingPathComponent("Backups")
+        // Nothing listens there, so the download itself fails at once.
+        let account = SyncAccount(server: URL(string: "http://127.0.0.1:1/"), userName: "alice", hostKey: "key")
+        let app = AppModel(
+            location: { location }, backupFolder: { backups }, language: "en",
+            accountStorage: { _ in SignedInAccount(account: account) }
+        )
+        await app.open()
+        let store = try #require(app.store)
+        let sync = try #require(app.sync)
+        try await store.addDeck(named: "Only Here")
+        sync.status = .choosingDirection(.either)
+
+        await sync.download()
+
+        #expect(sync.status.failure?.reason == .unreachable)
+        app.backups?.loadBackups()
+        #expect(app.backups?.entries.count == 1)
+        try await store.close()
+    }
+
     @Test("A startup failure can recover with a collection package and retain the damaged database")
     func recoverAfterOpeningFails() async throws {
         let folder = try TemporaryFolder()
@@ -70,4 +96,12 @@ struct AppModelTests {
         try await store.close()
     }
 
+}
+
+private struct SignedInAccount: SyncAccountStorage {
+    let account: SyncAccount
+
+    func load() throws -> SyncAccount? { account }
+    func save(_ account: SyncAccount) throws {}
+    func remove() throws {}
 }
