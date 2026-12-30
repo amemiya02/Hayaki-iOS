@@ -42,13 +42,13 @@ struct ForecastSection: View {
     @ViewBuilder
     private func summary(_ forecast: DueForecast) -> some View {
         LabeledContent {
-            Text(forecast.total, format: .number)
+            CountText(forecast.total)
         } label: {
             Text("Total", bundle: .module)
         }
         if forecast.overdue > 0 {
             LabeledContent {
-                Text(forecast.overdue, format: .number)
+                CountText(forecast.overdue)
             } label: {
                 Text("Overdue", bundle: .module)
             }
@@ -59,12 +59,12 @@ struct ForecastSection: View {
             Text("Average Due per Day", bundle: .module)
         }
         LabeledContent {
-            Text(forecast.tomorrow, format: .number)
+            CountText(forecast.tomorrow)
         } label: {
             Text("Due Tomorrow", bundle: .module)
         }
         LabeledContent {
-            Text(forecast.dailyLoad, format: .number)
+            CountText(forecast.dailyLoad)
         } label: {
             Text("Daily Load", bundle: .module)
         }

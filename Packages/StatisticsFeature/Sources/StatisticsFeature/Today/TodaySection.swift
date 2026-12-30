@@ -162,7 +162,7 @@ private struct TodayDetails: View {
             }
         }
         LabeledContent {
-            Text(today.againCount, format: .number)
+            CountText(today.againCount)
         } label: {
             Text("Again", bundle: .module)
         }
@@ -179,8 +179,7 @@ private struct TodayDetails: View {
             .accessibilityAddTraits(.isHeader)
         ForEach(today.byKind) { entry in
             LabeledContent {
-                Text(entry.count, format: .number)
-                    .monospacedDigit()
+                CountText(entry.count)
             } label: {
                 Text(entry.kind.title)
             }

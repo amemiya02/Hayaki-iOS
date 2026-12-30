@@ -1369,22 +1369,6 @@
         }
       }
     },
-    "About True Retention" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実測記憶保持率について"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "关于实际记忆保留率"
-          }
-        }
-      }
-    },
     "Added" : {
       "localizations" : {
         "ja" : {
@@ -1406,7 +1390,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "どちらも隠す"
+            "value" : "すべて"
           }
         },
         "zh-Hans" : {
@@ -1637,22 +1621,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "卡片记忆稳定性"
-          }
-        }
-      }
-    },
-    "Card Type" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カードタイプ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "卡片类型"
           }
         }
       }

@@ -69,11 +69,7 @@ struct RatingsSection: View {
 
         ForEach(Rating.allCases, id: \.self) { rating in
             LabeledContent {
-                Text(
-                    "\(ratings.count(rating), format: .number) (\(ratings.fraction(rating), format: .percent.precision(.fractionLength(0))))",
-                    bundle: .module
-                )
-                .monospacedDigit()
+                CountText(ratings.count(rating), fraction: ratings.fraction(rating))
             } label: {
                 Text(rating.title)
             }

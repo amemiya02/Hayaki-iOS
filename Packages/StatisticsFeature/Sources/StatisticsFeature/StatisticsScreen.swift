@@ -268,11 +268,18 @@ public struct StatisticsScreen: View {
             }
         } else {
             TodayOverview(graphs: graphs, tilesPerRow: isWide ? 4 : 2)
-            periodPicker
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                ForEach(sections: graphCards(graphs, cardCounts: cardCounts)) { section in
-                    StatisticsCard(section: section)
-                        .frame(maxHeight: .infinity, alignment: .top)
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 16, pinnedViews: .sectionHeaders) {
+                Section {
+                    ForEach(sections: graphCards(graphs, cardCounts: cardCounts)) { section in
+                        StatisticsCard(section: section)
+                            .frame(maxHeight: .infinity, alignment: .top)
+                    }
+                } header: {
+                    // Stays in reach while the cards it applies to scroll under it.
+                    periodPicker
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background { HayakiBackground(.grouped).padding(.horizontal, -16) }
                 }
             }
         }

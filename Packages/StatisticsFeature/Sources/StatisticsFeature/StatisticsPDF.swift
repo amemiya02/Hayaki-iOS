@@ -62,6 +62,8 @@ struct StatisticsPDF: FileDocument {
                         group.header.font(.title3.weight(.semibold))
                         group.content
                         group.footer
+                            .font(.footnote)
+                            .foregroundStyle(SemanticColor.secondaryInk)
                     }
                     // As on the screen: a count is ink, not the accent.
                     .foregroundStyle(.primary, SemanticColor.secondaryInk)

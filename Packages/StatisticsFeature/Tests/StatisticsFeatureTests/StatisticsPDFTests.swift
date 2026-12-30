@@ -116,4 +116,20 @@ struct StatisticsPDFTests {
             #expect(page.contains("Less") && page.contains("More"))
         }
     }
+
+    @Test("True Retention keeps the count behind every percentage in the report")
+    func retentionCounts() async throws {
+        try await withTemporaryCollection { store in
+            let cards = try await store.addBasicNotes(count: 4, toDeck: store.addDeck(named: "Spanish"))
+            try await store.makeReviewCardsDueToday(Array(cards[0..<3]), intervalDays: 5)
+            try await store.makeReviewCardsDueToday([cards[3]], intervalDays: 40)
+            try await store.review(cards[0], rating: .again, daysAgo: 2)
+            for card in cards[1...] { try await store.review(card, rating: .good, daysAgo: 2) }
+
+            let page = try #require(await pages(store, period: .month).first { $0.contains("True Retention") })
+            #expect(page.contains("Young 2 of 3 (66.7%)"))
+            #expect(page.contains("Mature 1 of 1 (100.0%)"))
+            #expect(page.contains("All Cards 3 of 4 (75.0%)"))
+        }
+    }
 }

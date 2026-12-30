@@ -85,17 +85,13 @@ struct CardCountsSection: View {
 
     private func countRow(_ entry: CardCounts.Entry) -> some View {
         LabeledContent {
-            Text(
-                "\(entry.count, format: .number) (\(counts.fraction(entry.state), format: .percent.precision(.fractionLength(0))))",
-                bundle: .module
-            )
-            .monospacedDigit()
+            CountText(entry.count, fraction: counts.fraction(entry.state))
         } label: {
             Label {
                 Text(entry.state.title)
             } icon: {
                 Image(systemName: "circle.fill")
-                    .foregroundStyle(entry.state.color)
+                    .foregroundStyle(entry.state.color.opacity(entry.count == 0 ? 0.3 : 1))
                     .accessibilityHidden(true)
             }
         }
