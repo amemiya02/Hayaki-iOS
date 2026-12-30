@@ -28,7 +28,7 @@ extension CardBrowserModel {
     /// Joins choices within one category with OR, and joins categories and
     /// the typed query with AND. The core normalizes and escapes the expression.
     public func applyFilters(_ filters: [QuickFilter], query: String? = nil) async {
-        let query = (query ?? filterDraft.query).trimmingCharacters(in: .whitespacesAndNewlines)
+        let query = SearchTerms.straightQuotes(in: query ?? filterDraft.query).trimmingCharacters(in: .whitespacesAndNewlines)
         let groups = Dictionary(grouping: filters, by: \.category)
         var nodes = QuickFilter.Category.allCases.compactMap { category -> Anki_Search_SearchNode? in
             guard let choices = groups[category], let first = choices.first else { return nil }

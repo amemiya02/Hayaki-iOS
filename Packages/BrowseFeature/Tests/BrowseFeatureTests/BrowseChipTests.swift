@@ -272,6 +272,40 @@ struct BrowseChipSearchTests {
         }
     }
 
+    @Test("A search typed with the curly quotes of iOS or a Chinese keyboard finds what straight quotes find")
+    func curlyQuotes() async throws {
+        let name = "BrowseChipTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        try await withTemporaryCollection { store in
+            let french = try await store.addDeck(named: "French Verbs")
+            let quoted = try await store.addDeck(named: "The “Cool” Deck")
+            try await store.addBasicCard(front: "aller", back: "to go", inDeck: french)
+            try await store.addBasicCard(front: "chouette", back: "cool", inDeck: quoted)
+            let model = CardBrowserModel(store: store, defaults: defaults)
+
+            for typed in ["deck:“French Verbs”", "deck:„French Verbs“", "deck:”French Verbs”"] {
+                model.searchText = typed
+                await model.submitSearch()
+                #expect(await model.shownFronts() == ["aller"], "\(typed)")
+                // The field shows the search that ran.
+                #expect(model.searchText == #"deck:"French Verbs""#)
+            }
+            #expect(model.recentSearches == [#"deck:"French Verbs""#])
+
+            // Within straight quotes, curly ones belong to the name.
+            await model.chooseDeck("The “Cool” Deck")
+            model.searchText += " “chouette”"
+            await model.submitSearch()
+            #expect(model.searchText == #"deck:"The “Cool” Deck" "chouette""#)
+            #expect(await model.shownFronts() == ["chouette"])
+
+            // The Filters sheet has a search field of its own.
+            await model.applyFilters([.new], query: "deck:“French Verbs”")
+            #expect(await model.shownFronts() == ["aller"])
+        }
+    }
+
     @Test("Submitted searches the core accepts are offered again, most recent first, once each")
     func recentSearches() async throws {
         let name = "BrowseChipTests.\(UUID().uuidString)"

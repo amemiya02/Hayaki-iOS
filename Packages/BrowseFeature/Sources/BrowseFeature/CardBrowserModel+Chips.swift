@@ -30,7 +30,8 @@ extension CardBrowserModel {
     /// Runs the search the learner submitted from the search field, and
     /// remembers it among the recent searches once the core accepts it.
     public func submitSearch() async {
-        let text = searchText
+        let text = SearchTerms.straightQuotes(in: searchText)
+        searchText = text
         await search()
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, state == .loaded, searchedText == text else { return }

@@ -141,6 +141,25 @@ public enum SearchTerms {
         return text.lowercased()
     }
 
+    /// The search with the curly quotes that iOS and Chinese keyboards type
+    /// made straight, as Anki's syntax needs them. Within straight quotes
+    /// they belong to the quoted text, such as a deck's name, and stay.
+    static func straightQuotes(in search: String) -> String {
+        var result = ""
+        var isQuoted = false
+        var isEscaped = false
+        for character in search {
+            if !isEscaped, !isQuoted, "“”„".contains(character) {
+                result.append("\"")
+                continue
+            }
+            if !isEscaped, character == "\"" { isQuoted.toggle() }
+            isEscaped = !isEscaped && character == "\\"
+            result.append(character)
+        }
+        return result
+    }
+
     /// Whether the chip's term limits the whole search.
     public static func isActive(_ chip: BrowseChip, in search: String) -> Bool {
         limitingTerms(in: search).contains { normalized($0.text) == chip.term }
