@@ -2,12 +2,11 @@ import HayakiAppearance
 import SwiftUI
 
 /// A table of the share of reviews passed: a row for each window of time, a
-/// column for each kind of card. The report and the largest text sizes have
-/// one labelled row for each number instead.
+/// column for each kind of card. The report, and a card too narrow for the
+/// table at the text size, have one labelled row for each number instead.
 struct TrueRetentionSection: View {
     let retention: [TrueRetention]
     @Environment(\.statisticsReportPeriod) private var reportPeriod
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// The rows opened to show the reviews behind Young and Mature.
     @State private var openWindows: Set<TrueRetention.Window> = []
 
@@ -40,21 +39,13 @@ struct TrueRetentionSection: View {
             } else if retention.allSatisfy({ $0.combined.total == 0 }) {
                 Text("No reviews", bundle: .module)
                     .foregroundStyle(SemanticColor.secondaryInk)
-            } else if dynamicTypeSize.isAccessibilitySize {
-                ForEach(retention, id: \.window) { row in
-                    if row.combined.total > 0 {
-                        block(row)
-                    } else {
-                        VStack(alignment: .leading, spacing: 8) {
-                            windowTitle(row)
-                            Text("No reviews", bundle: .module)
-                                .font(.callout)
-                                .foregroundStyle(SemanticColor.tertiaryInk)
-                        }
-                    }
-                }
             } else {
-                table
+                // The table is as wide as its longest name or count on one line,
+                // so none of them is ever broken to make room for the columns.
+                ViewThatFits(in: .horizontal) {
+                    table
+                    blocks
+                }
             }
         } header: {
             StatisticsCardHeader(title: Text("True Retention", bundle: .module), reading: reading)
@@ -200,6 +191,27 @@ struct TrueRetentionSection: View {
     }
 
     // One row for each number
+
+    /// Every window's numbers on the screen, separated like the rows of a card.
+    private var blocks: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(retention, id: \.window) { row in
+                if row.window != retention.first?.window {
+                    Divider()
+                }
+                if row.combined.total > 0 {
+                    block(row)
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        windowTitle(row)
+                        Text("No reviews", bundle: .module)
+                            .font(.callout)
+                            .foregroundStyle(SemanticColor.tertiaryInk)
+                    }
+                }
+            }
+        }
+    }
 
     private func block(_ row: TrueRetention) -> some View {
         VStack(alignment: .leading, spacing: 8) {
