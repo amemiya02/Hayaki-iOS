@@ -48,6 +48,32 @@ struct PanicRecoveryTests {
         try await core.closeCollection(.init())
     }
 
+    @Test("A backup that could not be written fails, even if the next call panics and the backend is replaced")
+    func failedBackupIsReportedAfterAPanic() async throws {
+        let collection = try TemporaryCollection()
+        let core = try await CoreClient(language: "en")
+        try await core.openCollection(collection.openRequest)
+        try await core.addBasicNotes(count: 1_000)
+        // The core cannot write in this folder.
+        let backups = collection.folder.appendingPathComponent("Backups")
+        try FileManager.default.createDirectory(at: backups, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o500])
+
+        let executor = QueueExecutor()
+        let backup = Task(executorPreference: executor) {
+            try await core.createBackupInBackground(.with { $0.backupFolder = backups.path; $0.force = true })
+        }
+        // Once the worker has begun the backup, the rest of it waits for the panic.
+        executor.queue.sync {}
+        executor.queue.suspend()
+        _ = try await core.updateSchedulingPreferences { _ in
+            core.replaceBackend()
+            executor.queue.resume()
+        }
+
+        await #expect(throws: CoreError.self) { try await backup.value }
+        try await core.closeCollection(.init())
+    }
+
     @Test("A collection that was closed stays closed")
     func closedCollectionStaysClosed() async throws {
         let collection = try TemporaryCollection()
@@ -81,6 +107,16 @@ struct PanicRecoveryTests {
         try await other.closeCollection(.init())
         #expect(try await core.deckNames() == ["Default", "Spanish"])
         try await core.closeCollection(.init())
+    }
+}
+
+/// Runs a task's steps on a queue, which a test can suspend.
+private final class QueueExecutor: TaskExecutor {
+    let queue = DispatchQueue(label: "Hayaki Test")
+
+    func enqueue(_ job: consuming ExecutorJob) {
+        let job = UnownedJob(job)
+        queue.async { job.runSynchronously(on: self.asUnownedTaskExecutor()) }
     }
 }
 

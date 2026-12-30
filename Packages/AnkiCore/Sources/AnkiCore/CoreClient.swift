@@ -103,11 +103,19 @@ public final class CoreClient: Sendable {
     /// Makes a backup without delaying other calls while its file is written:
     /// the worker only copies the collection for it. Returns once the file is
     /// complete, or false if the core sees no need for a backup yet.
+    /// Begin no other backup and do not close the collection until then: only
+    /// the first call to ask the core hears that the file could not be written.
     public func createBackupInBackground(_ request: Anki_Collection_CreateBackupRequest) async throws(CoreError) -> Bool {
         var request = request
         request.waitForCompletion = false
-        guard try await createBackup(request).val else { return false }
-        _ = try await backupWorker.run { self.call(.awaitBackupCompletion()) }.get()
+        let copying = request
+        // Only the backend that writes the file knows whether it could, and a
+        // panic in a later call replaces the client's.
+        let (begun, backend) = await worker.run {
+            (self.execute(.createBackup(copying)), self.backend.withLock { $0 })
+        }
+        guard try begun.get().val else { return false }
+        _ = try await backupWorker.run { self.call(.awaitBackupCompletion(), on: backend) }.get()
         return true
     }
 
@@ -420,7 +428,11 @@ public final class CoreClient: Sendable {
 
     /// Runs a call on the current thread.
     private func call<Response>(_ call: CoreCall<Response>) -> Result<Response, CoreError> {
-        guard let backend = backend.withLock({ $0 }) else {
+        self.call(call, on: backend.withLock { $0 })
+    }
+
+    private func call<Response>(_ call: CoreCall<Response>, on backend: Backend?) -> Result<Response, CoreError> {
+        guard let backend else {
             return .failure(CoreError(kind: .invalidInput, message: String(localized: "The core has been closed.", bundle: .module)))
         }
         return call.encodedRequest()
