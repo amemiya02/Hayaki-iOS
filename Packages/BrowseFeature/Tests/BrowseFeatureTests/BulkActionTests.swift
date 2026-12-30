@@ -256,6 +256,32 @@ struct BulkActionTests {
         }
     }
 
+    @Test("A deletion asked for among cards deletes no note once Browse lists notes")
+    func deletionKeepsItsMode() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Spanish")
+            // Anki numbers cards and notes by the clock, each on its own, so
+            // a card can have the number of another note.
+            let fields = (0..<40).map { ["front \($0)", "back \($0)"] }
+            try await store.addNotes(ofType: "Basic (and reversed card)", fields: fields, toDeck: deck)
+            let notes = Set(try await store.core.searchNotes(.with { $0.search = "" }).ids)
+            let shared = try #require(try await store.cardIDs(matching: "").first { notes.contains($0) })
+            let model = CardBrowserModel(store: store)
+            await model.search()
+            let asked = model.mode
+            #expect(await model.deletionSummary(of: [shared]) == DeletionSummary(noteCount: 1, cardCount: 2))
+
+            // A sync can bring the other mode while the alert is open.
+            await model.setMode(.notes)
+            await model.perform(.delete, on: [shared], listedIn: asked)
+            #expect(try await store.cardCount(matching: "") == 80)
+
+            await model.setMode(.cards)
+            await model.perform(.delete, on: [shared], listedIn: asked)
+            #expect(try await store.cardCount(matching: "") == 78)
+        }
+    }
+
     @Test("A flagged card that is suspended counts as suspended; a note does once all its cards are")
     func suspendedFromTheQueue() async throws {
         try await withTemporaryCollection { store in

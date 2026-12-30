@@ -114,7 +114,7 @@ public struct BrowseScreen: View {
             presenting: deletion
         ) { deletion in
             Button(role: .destructive) {
-                Task { await model.perform(.delete, on: deletion.rows) }
+                Task { await model.perform(.delete, on: deletion.rows, listedIn: deletion.mode) }
             } label: {
                 Text("Delete", bundle: .module)
             }
@@ -294,6 +294,7 @@ public struct BrowseScreen: View {
 
     private struct Deletion {
         let rows: [Int64]
+        let mode: CardBrowserModel.Mode
         let summary: DeletionSummary
     }
 
@@ -429,8 +430,9 @@ public struct BrowseScreen: View {
     }
 
     private func askToDelete(_ rows: [Int64]) {
+        let mode = model.mode
         Task {
-            deletion = await model.deletionSummary(of: rows).map { Deletion(rows: rows, summary: $0) }
+            deletion = await model.deletionSummary(of: rows).map { Deletion(rows: rows, mode: mode, summary: $0) }
         }
     }
 

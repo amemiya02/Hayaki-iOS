@@ -63,8 +63,12 @@ extension CardBrowserModel {
 
     /// Applies the action to those of these rows that are still listed,
     /// whatever is selected, as a single undoable operation.
-    public func perform(_ action: BulkAction, on rows: [Int64]) async {
-        guard !isPerformingAction else { return }
+    ///
+    /// A card and a note can have the same number. An action that waited
+    /// for the learner says in which mode its rows were listed, and does
+    /// nothing if Browse now lists the other kind.
+    public func perform(_ action: BulkAction, on rows: [Int64], listedIn listedMode: Mode? = nil) async {
+        guard !isPerformingAction, listedMode == nil || listedMode == mode else { return }
         let selected = rows.filter { rowIndices[$0] != nil }
         let mode = mode
         if case .findAndReplace(_, _, _, _, _, _, false) = action {
