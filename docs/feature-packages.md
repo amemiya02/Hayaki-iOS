@@ -34,6 +34,11 @@ Packages/
                       (the Keychain); SyncAccessory and SyncAccessoryView: the sync strip
                       (syncProgressAccessory(_:) on the tab view, syncProgressInset() on each tab's
                       content for iOS 26.0); tests sync against a real sync server, see below
+  ReminderFeature/    ReminderModel, ReminderScreen (the daily reminder); DeckReminderModel, DeckReminderScreen
+                      (reminders of one deck); ReminderSchedule (plans the local notifications)
+  ExtensionBridge/    The App Group files the app and its extensions exchange (deck snapshot, shared notes),
+                      and DeckLink, the links that widgets open
+Extensions/           Share (the share sheet) and Widgets; they never open the collection
 UITests/              UI tests of the assembled app (HayakiUITests target); see UITestLaunch in AppShell
 ```
 
@@ -58,8 +63,27 @@ Screens are created with the open `CollectionStore` (`DeckListScreen(store:)`), 
 - A model that shows collection data has a `run()` that the screen calls from `.task`: subscribe with `store.changes()` first, then load, then reload whenever a change intersects what the screen shows (see `DeckListModel.run()`). Subscribe inside `run()`, not in `init`: SwiftUI cancels and restarts `.task` when a screen disappears and reappears, and cancelling ends a stream.
 - `store.undo()` and `store.undoableAction()` undo the last operation with the core's undo and name it.
 - `store.replace { core, location in … }` closes the collection, lets the body overwrite it (a collection package import, a restore), reopens it and signals `.everything`.
-- `store.reopening { core in … }` is for a core operation that closes the open collection itself (exporting a collection package): it runs the body, then opens the collection again and signals `.everything`.
+- `store.reopening(after:)`, written `store.reopening { core in … }`, is for a core operation that closes the open collection itself (exporting a collection package): it runs the body, then opens the collection again and signals `.everything`.
 - Long operations with progress and cancel: `store.core.start(.call(request))` returns a `LongOperation`; await one that modifies the collection with `store.modify(operation)` so its change is signalled.
+
+## Checked conventions
+
+`scripts/check.py` checks these on the source, in about a second. CI runs it first and so does `scripts/test.sh`.
+
+- A module imports only what `MAY_IMPORT` in the script lists. A model never imports SwiftUI, UIKit or AppKit. An extension never imports `AnkiCore`, `AnkiProto` or `CollectionStore`.
+- Every package is listed in `project.yml`. The app and its extensions have the same version and build number.
+- `run()` subscribes before it loads, and changes to the collection go through `store.modify`, as described above.
+- Every string is looked up in its package's bundle, is in its catalog, and has finished `zh-Hans` and `ja` translations. English varies by plural where a string counts a noun.
+- Text uses system text styles: no SF Rounded, italics, letter-spacing, capitals, custom fonts or fixed sizes. Colours come from `HayakiAppearance`. A file that animates reads `accessibilityReduceMotion`. See [Ink & Signal](specs/ink-and-signal.md), sections 4 and 7.
+- The app has no `try!`, `as!`, `fatalError` or `print`. A comment above each `@unchecked Sendable` says why it is safe.
+- No `TODO`, `FIXME` or `HACK`: finish the work, or open an issue.
+
+The script reads text, not types, so review still has to catch:
+
+- a string that reaches the screen through a variable or a `String` (`key = "Flag"`), a chart's `.value("Day", …)` label, an App Shortcut phrase, a `"""` text, and a string passed to our own view as `.init("…")`;
+- a write whose call is in a variable (`core.perform(call)`), and a `core.start(…)` whose operation is never given to `store.modify`.
+
+Exceptions from before a rule existed are counted in `ALLOWED` in the script. When you fix one, lower its number. Raise one only for what belongs to card content, such as a pen colour, and say so beside it.
 
 ## Tests
 

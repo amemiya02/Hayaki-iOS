@@ -1,6 +1,6 @@
 # Building the Anki core
 
-Hayaki embeds upstream Anki's Rust core (ADR 0001). The core is built from source by one command and is never committed.
+Hayaki embeds Anki's Rust core (ADR 0001), from a fork that adds opt-in RWKV scheduling to upstream's tag (ADR 0007). The core is built from source by one command and is never committed.
 
 ## Prerequisites
 
@@ -27,8 +27,8 @@ scripts/build-core.sh
 
 The first run takes a long time (the core is compiled once per target); later runs are incremental. The script:
 
-1. checks out `vendor/anki` at the pinned tag `26.09.4` and its two translation submodules (`ftl/core-repo`, `ftl/qt-repo`);
-2. builds the bridge crate `core/bridge`, which links the unpatched core, for iOS devices, the iOS simulator on Apple silicon and macOS on Apple silicon;
+1. checks out `vendor/anki` at the pinned commit of the fork's branch `hayaki/26.09.4` (upstream's tag `26.09.4` plus Hayaki's changes) and its two translation submodules (`ftl/core-repo`, `ftl/qt-repo`);
+2. builds the bridge crate `core/bridge`, which links that core, for iOS devices, the iOS simulator on Apple silicon and macOS on Apple silicon;
 3. packages the three slices as `Packages/AnkiCore/Frameworks/HayakiBridge.xcframework`;
 4. generates the typed Swift calls from the core's own descriptor set (`Packages/AnkiCore/Sources/AnkiCore/Generated/`: `CoreMethods.swift` with the service and method numbers, `CoreCalls.swift` with a typed `CoreCall` and a typed async `CoreClient` method for every method of the core), and the Swift message types (`Packages/AnkiCore/Sources/AnkiProto/Generated/`) from the core's `.proto` files.
 5. records the embedded Anki version from `vendor/anki/.version` in `Generated/EmbeddedAnkiVersion.swift`, which About reads through `CoreClient.embeddedVersion`.
@@ -59,7 +59,7 @@ xcodebuild test -scheme AnkiCore-Package -destination 'platform=iOS Simulator,na
 
 `core/bridge` is a small Rust crate with four C functions, declared in `core/bridge/include/HayakiBridge.h`: open a backend, run a method by service and method number, free a returned buffer, close a backend. Every entry point catches panics, so a panic in the core comes back as an `anki.backend.BackendError` of kind `ANKIDROID_PANIC_ERROR` instead of aborting the app. The release profile keeps `panic = "unwind"` for this reason.
 
-Upstream Anki is used as path dependencies and is not patched. `core/Cargo.lock` was seeded from upstream's lock file, so the core builds with the exact dependency versions upstream tested. All of the core's translations, and the desktop translations the core includes by default, are compiled in.
+The fork's crates are used as path dependencies; Hayaki's changes to Anki live in the fork, never in this repository. `core/Cargo.lock` was seeded from upstream's lock file, so the core builds with the exact dependency versions upstream tested. All of the core's translations, and the desktop translations the core includes by default, are compiled in.
 
 ## The Core Client
 
@@ -80,7 +80,7 @@ The core sends `<version>,<build hash>,<os>` with every sync request, and `anki,
 
 ## Upgrading the core
 
-1. Check out the new tag in `vendor/anki` and commit the submodule change.
+1. Rebase the fork's changes onto the new upstream tag (ADR 0007), check out the result in `vendor/anki`, set `branch` in `.gitmodules`, and commit the submodule change.
 2. Update `channel` in `core/rust-toolchain.toml` to match `vendor/anki/rust-toolchain.toml`.
 3. Refresh `core/Cargo.lock` from upstream: copy `vendor/anki/Cargo.lock` over it and run `cargo metadata --manifest-path core/Cargo.toml > /dev/null`.
 4. Run `scripts/build-core.sh` and the tests. The generated Swift calls need no hand edits; if the core gains a method whose name clashes with another service's method or with a hand-written name of the Core Client, the generator stops and says so.

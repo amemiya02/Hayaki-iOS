@@ -7,10 +7,13 @@
 #   scripts/test.sh DecksFeature    # only the named packages
 #
 # A new package under Packages/ with a Tests folder is picked up automatically.
+# The conventions (scripts/check.py) are checked first: it takes a second.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT/Packages"
+
+"$ROOT/scripts/check.py"
 
 if [[ $# -gt 0 ]]; then
     packages=("$@")

@@ -20,6 +20,9 @@ jobs:
         # The Anki submodule is fetched by scripts/build-core.sh, and only when
         # the core is not already cached.
 
+      - name: Check the conventions
+        run: scripts/check.py
+
       - name: Read the pinned Anki commit
         id: anki
         run: echo "commit=$(git rev-parse HEAD:vendor/anki)" >> "$GITHUB_OUTPUT"
