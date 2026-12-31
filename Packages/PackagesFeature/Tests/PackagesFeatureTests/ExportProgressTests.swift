@@ -54,28 +54,37 @@ struct ExportProgressTests {
         }
     }
 
-    @Test("While the core writes the package, its progress shows")
-    func showsProgress() async throws {
+    /// The core is asked for its progress every tenth of a second. It is still
+    /// reading the media file then, which is enormous but takes no space on the
+    /// disk, and which is emptied once progress has shown.
+    @Test("While the core writes the package, its progress shows", arguments: [PackageKind.collectionPackage, .deckPackage])
+    func showsProgress(kind: PackageKind) async throws {
         try await withTemporaryCollection { store in
-            try await store.addLargeContent()
+            let deck = try await store.addDeck(named: "Large")
+            try await store.addNotes(ofType: "Basic", fields: [["<img src=\"large.png\">", "Answer"]], toDeck: deck)
+            let mediaFile = store.location.mediaFolder.appendingPathComponent("large.png")
+            try Data().write(to: mediaFile)
+            let media = try FileHandle(forWritingTo: mediaFile)
+            defer { try? media.close() }
+            try media.truncate(atOffset: 8 << 30)
             let exports = try TemporaryFolder()
-            let model = PackageExportModel(store: store, exportFolder: exports.url)
+            let model = PackageExportModel(
+                store: store, exportFolder: exports.url, decks: kind == .deckPackage ? [deck] : []
+            )
+            #expect(model.kind == kind)
 
             let exporting = Task { await model.export() }
-            // The core reports a new stage about every tenth of a second.
-            var seen: [String] = []
+            var shown: String?
             try await eventually(timeout: .seconds(60), "the export started") { model.isExporting }
-            while model.isExporting {
-                if case .exporting(let progress?) = model.step, seen.last != progress {
-                    seen.append(progress)
-                }
+            while shown == nil, model.isExporting {
+                if case .exporting(let progress?) = model.step { shown = progress }
                 try await Task.sleep(for: .milliseconds(2))
             }
+            try media.truncate(atOffset: 0)
             await exporting.value
 
-            #expect(model.exportedPackage != nil)
-            #expect(!seen.isEmpty)
-            print("Export progress seen: \(seen)")
+            #expect(shown?.isEmpty == false)
+            #expect(model.exportedPackage != nil, "expected a finished export, got \(model.step)")
         }
     }
 
