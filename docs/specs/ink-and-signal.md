@@ -222,9 +222,9 @@ Each component lists its job, its anatomy, and how each platform builds it.
 
 Replaces the Today card (ring, totals, queue bar, two buttons).
 
-- Line 1, `body` semibold: "36 cards left · about 14 min". Minutes come from `Scheduler.eta` on Android (already used by the study bar) and the same revlog query on iOS; if no estimate is available the line shows the count alone.
+- Line 1, `body` semibold: "36 cards left · about 14 min". Minutes come from `Scheduler.eta` on Android (already used by the study bar) and the same revlog query on iOS; if no estimate is available the line shows the count alone. On iOS the time is in hours and minutes from 60 minutes on ("about 2 hr 37 min"), also when spoken.
 - Line 2: a 6 pt / 6 dp bar in four segments: studied (`ink-3` at 40%), New, Learning, Due. Rounded ends, 2 pt gaps.
-- Line 3, `secondary`: "● 12 new  ● 4 learning  ● 20 due  · 9 studied". Dots in signal colours, words in `ink-2`; the words carry the meaning, so colour is never the only cue. "Due", not "review": the glossary keeps Review for the act of answering.
+- Line 3, `secondary`: "● 9 studied  ● 12 new  ● 4 learning  ● 20 due", in the order of the bar. Studied is left out while it is 0; a queue at 0 keeps its place with its dot at 40% and its text in `ink-3`. Dots in signal colours, words in `ink-2`; the words carry the meaning, so colour is never the only cue. "Due", not "review": the glossary keeps Review for the act of answering.
 - Nothing due: "All caught up" with "Next cards tomorrow at 04:00" or "Next card in 8 min" (from the learn-ahead queue); the bar is full in the studied tone.
 - No Cards ever studied today and nothing due: the strip hides; the list starts at the top.
 - Accessibility: one element, label "36 cards left, about 14 minutes. 12 new, 4 learning, 20 due. 9 studied."
@@ -238,7 +238,7 @@ The one primary button of the app.
 | | iOS | Android |
 | --- | --- | --- |
 | Container | iPhone, iOS 26.1 and later: the tab bar accessory (Liquid Glass, system), on every tab. iOS 26.0, where the accessory cannot be hidden, and iPad: a glass capsule floating above the Deck list (`safeAreaInset(edge: .bottom)`), on Decks only | `ExtendedFloatingActionButton`, `accent` container, bottom end |
-| Expanded | "▶ Study" + "36 cards · 14 min" | "▶ Study 36" |
+| Expanded | "▶ Study" with the Deck it starts with on a second line, + "36 cards · 14 min". VoiceOver: "Study, 36 cards, about 14 minutes, starts with {Deck}" | "▶ Study 36" |
 | Compact | Inline placement (tab bar minimized): "▶ 36" | Collapsed FAB: ▶ icon, label in `contentDescription` |
 | Nothing due, or no Decks | Accessory off (`isEnabled: false`); floating button hidden | FAB hidden |
 | Shortcuts | Context menu: Study {current Deck}, Custom Study | None by touch: `ExtendedFloatingActionButton` has no long press, and a hidden gesture would be the only way to reach them. Study {Deck} is a tap on the row; Custom Study is in the row menu and on the Finished screen. TalkBack gets both as custom actions |
@@ -248,12 +248,12 @@ On iOS the accessory already belongs to sync: `Hayaki-iOS/docs/specs/ios-ui-rede
 
 ### 5.3 Deck row
 
-- Leading slot: rotating disclosure chevron for Decks with children, a 24 pt glyph in a 44 pt wide hit area; empty otherwise. Children indent 16 pt per level.
-- Name: `body`, up to two lines, never truncated to one line. Filtered Decks add a funnel glyph after the name.
-- Current Deck: accent bookmark glyph in the leading slot of leaf Decks or after the name of parent Decks, plus semibold weight. Label adds "current Deck".
-- Counts: three tabular columns, New / Learning / Due, 44 pt (iOS) or 48 dp (Android) wide so the localized headings fit, in signal colours, no pills. Zero shows "0" in `ink-3` (4.84:1, so it still passes AA) so columns stay readable. Column headers ("New Learn Due", the headings of Anki's desktop Deck list, localized) stick to the top of the list.
+- Leading slot: rotating disclosure chevron for Decks with children, a 24 pt glyph in a 44 pt wide hit area; empty otherwise. On iOS the slot is 28 pt wide, and there is none while no Deck has children; the hit area stays 44 pt. Children indent 16 pt per level.
+- Name: `body`, up to three lines, never truncated to one line. Filtered Decks add a funnel glyph after the name.
+- Current Deck: accent bookmark glyph, on iOS after the name in every row, on Android in the leading slot of leaf Decks or after the name of parent Decks, plus semibold weight. Label adds "current Deck".
+- Counts: three tabular columns, New / Learning / Due, on iOS as wide as the heading and the longest count need and at least 28 pt, on Android 48 dp wide so the localized headings fit, in signal colours, no pills. Zero shows "0" in `ink-3` (4.84:1, so it still passes AA) so columns stay readable. Column headers ("New Learn Due", the headings of Anki's desktop Deck list, localized) stick to the top of the list.
 - Done for today: the three columns are replaced by a neutral check and "Done" in `ink-2`.
-- Row height ≥ 52 pt; at large text sizes the counts move under the name.
+- Row height ≥ 52 pt; at large text sizes the counts move under the name. On iOS they also do where the name does not fit beside them and would have less than 112 pt (growing with the text size); they stay in their columns.
 - iOS: `List` inset grouped. Android: segmented list (2 dp gaps, 20 dp outer corners).
 - Swipe and long press keep every action of today's menus. On both: Deck Options, Rename, Delete, Export, Custom Study, Create Subdeck, Reminders, and Rebuild and Empty for Filtered Decks. Android also: Unbury, Create Shortcut, Browse Cards, Edit Description, Add. iOS also: Move.
 
@@ -321,9 +321,9 @@ The gear in the bar is removed; Deck Options is in the list.
 
 1. Bar actions as today: iOS keeps `+` (Add Note) and `⋯` (Columns, Filters, Saved Searches, Select).
 2. Search field (system search bar on iOS, `SearchBar` on Android), with recent searches when empty.
-3. Chip row, scrollable: Cards | Notes (segmented), Due today, New, Learning, Flagged, Suspended, Added today, Deck ▾, Sort ▾. Each chip writes Anki search syntax the user can see in the field.
-4. Rows of 64 pt / 2 lines: Flag stripe at leading (4 pt, Flag colour), sort field (`body`), and a second line "answer preview · Deck" in `ink-2`; trailing: relative due label ("in 3d", "Today", "New", "Suspended") coloured by queue.
-5. Selection mode, Card Info, the column chooser and all row actions are unchanged.
+3. Chip row, scrollable: Cards | Notes (segmented), Deck ▾, Due today, New, Learning, Flagged, Suspended, Added today. The sort order is not a chip: it is a menu in the row below, beside the number of Cards. Each chip writes Anki search syntax the user can see in the field.
+4. Rows of 64 pt / 2 lines: Flag stripe at leading (4 pt, Flag colour), sort field (`body`, up to 2 lines, 3 at accessibility sizes), and a second line "answer preview · Deck" in `ink-2`, with the last part of the Deck name, or "Parent › Leaf" where names repeat; the Deck is left out while the list is of that very Deck; trailing: relative due label ("in 3d", "Today", "New", "Suspended") coloured by queue.
+5. While selecting, a bar at the bottom has Suspend, Flag, Move and Delete, and a menu for the rest. A row swipes to Suspend and Delete on one side and to the last chosen Flag on the other, and its menu has all three. Card Info and the column chooser are unchanged. A search without results offers Clear Filters and Search All Decks.
 
 "Card Type: Card 1" in rows becomes the Card Template name only where Cards of several templates are shown. Dates use relative or locale formats, never ISO.
 
@@ -395,7 +395,7 @@ Proposal: Deck list and study in a split view (`NavigationSplitView` on iOS, lis
 
 - Contrast: [§4.4](#44-contrast-verified). Every new pairing is in the script; CI should run it (Phase 1).
 - Targets: 44 pt / 48 dp minimum, including the Undo chip (the chip's tappable area is the whole counts slot), the Deck disclosure (44 pt wide) and every bar button.
-- Text size: every screen tested at iOS AX5 and Android 200%. Rules: Deck counts wrap under the name; Rating buttons go 2 × 2; the Today strip keeps three lines and lets the caption wrap; the Study action label drops "· 14 min" first.
+- Text size: every screen tested at iOS AX5 and Android 200%. Rules: Deck counts wrap under the name; Rating buttons go 2 × 2; the Today strip keeps three lines and lets the caption wrap; the Study action drops the Deck name first, then "· 14 min", then the count.
 - Colour is never alone: Deck counts have column headers, the study bar's counts have words, and all counts have spoken labels; Ratings have names; the Today bar has the caption; Flags have names in Browse; the accent is never the only mark of a control (§4.1 rule 6).
 - Screen readers: the Undo chip announces itself once ("Rated Good. Next review in 3 days. Double-tap to undo.") using `AccessibilityNotification.Announcement` on iOS and a polite `liveRegion` on the chip on Android, as the app already does elsewhere (`announceForAccessibility` is deprecated at API 36, the target SDK). Undo then stays reachable in the study bar.
 - Reduce Motion / Remove Animations: [§4.7](#47-space-shape-motion).
