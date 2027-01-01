@@ -1,19 +1,36 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "A backup of your previous collection was saved in the Backups folder." : {
-      "comment" : "Shown on the Sync screen after a download replaced this device's collection. Backups is the folder shown in Files.",
+    "A backup of your previous collection was saved in the %@ folder." : {
+      "comment" : "Shown on the Sync screen after a download replaced this device's collection. The placeholder is the folder name in Files, Backups or Profile Backups.",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以前のコレクションのバックアップを「Backups」フォルダに保存しました。"
+            "value" : "以前のコレクションのバックアップを「%@」フォルダに保存しました。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已将原集合的备份保存到 Backups 文件夹。"
+            "value" : "已将原集合的备份保存到 %@ 文件夹。"
+          }
+        }
+      }
+    },
+    "Account" : {
+      "comment" : "Header of the signed-in section on the Sync screen when using AnkiWeb.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アカウント"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账户"
           }
         }
       }

@@ -94,4 +94,39 @@ struct SyncStatusRow: Equatable {
             self.failure = failure
         }
     }
+
+    /// The section heading above the signed-in account: "Account" for AnkiWeb,
+    /// "Your Sync Server" only for a self-hosted server.
+    static func accountHeading(for account: SyncAccount, bundle: Bundle = .module, locale: Locale = .current) -> String {
+        if account.server == nil {
+            String(
+                localized: "Account", bundle: bundle, locale: locale,
+                comment: "Header of the signed-in section on the Sync screen when using AnkiWeb."
+            )
+        } else {
+            String(
+                localized: "Your Sync Server", bundle: bundle, locale: locale,
+                comment: "Header of the signed-in section on the Sync screen when using a self-hosted sync server."
+            )
+        }
+    }
+
+    /// The server message and, after a full download that backed up the old
+    /// collection, which folder in Files holds that backup.
+    static func collectionMessage(
+        for status: SyncModel.Status,
+        backedUpBeforeDownload: Bool,
+        backupFolderName: String,
+        bundle: Bundle = .module,
+        locale: Locale = .current
+    ) -> String? {
+        guard case .synced(let outcome) = status else { return nil }
+        let backup = outcome.kind == .downloaded && backedUpBeforeDownload
+            ? String(
+                localized: "A backup of your previous collection was saved in the \(backupFolderName) folder.",
+                bundle: bundle, locale: locale,
+                comment: "Shown on the Sync screen after a download replaced this device's collection. The placeholder is the folder name in Files, Backups or Profile Backups."
+            ) : nil
+        return [outcome.serverMessage, backup].compactMap(\.self).joined(separator: "\n").nilIfEmpty
+    }
 }

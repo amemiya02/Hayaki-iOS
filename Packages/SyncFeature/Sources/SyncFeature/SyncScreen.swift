@@ -290,7 +290,11 @@ private struct SignedInSections: View {
                 }
             }
         } header: {
-            Text("Your Sync Server", bundle: .module)
+            if account.server == nil {
+                Text("Account", bundle: .module, comment: "Header of the signed-in section on the Sync screen when using AnkiWeb.")
+            } else {
+                Text("Your Sync Server", bundle: .module, comment: "Header of the signed-in section on the Sync screen when using a self-hosted sync server.")
+            }
         }
 
         SyncStatusSection(model: model)
@@ -325,12 +329,15 @@ private struct SignedInSections: View {
 /// Retry row when it failed.
 private struct SyncStatusSection: View {
     let model: SyncModel
+    @Environment(\.locale) private var locale
 
     private var message: String? {
-        guard case .synced(let outcome) = model.status else { return nil }
-        let backup = outcome.kind == .downloaded && model.backedUpBeforeDownload
-            ? String(localized: "A backup of your previous collection was saved in the Backups folder.", bundle: .module) : nil
-        return [outcome.serverMessage, backup].compactMap(\.self).joined(separator: "\n").nilIfEmpty
+        SyncStatusRow.collectionMessage(
+            for: model.status,
+            backedUpBeforeDownload: model.backedUpBeforeDownload,
+            backupFolderName: model.backupFolderName,
+            locale: locale
+        )
     }
 
     var body: some View {

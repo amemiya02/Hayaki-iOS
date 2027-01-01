@@ -143,6 +143,16 @@ public final class SyncModel {
     /// Whether the last download kept a backup of the collection it replaced.
     public private(set) var backedUpBeforeDownload = false
     private let backupFolder: URL?
+    private let profileID: UUID?
+
+    /// The top-level folder in Files where a pre-download backup is saved:
+    /// `Backups` for the original profile, `Profile Backups` for added profiles.
+    public var backupFolderName: String {
+        if profileID != nil || backupFolder?.deletingLastPathComponent().lastPathComponent == "Profile Backups" {
+            return "Profile Backups"
+        }
+        return "Backups"
+    }
 
     /// - Parameters:
     ///   - backupFolder: Where the collection is backed up before a download replaces it. Only tests go without.
@@ -158,6 +168,7 @@ public final class SyncModel {
     ) {
         self.store = store
         self.backupFolder = backupFolder
+        self.profileID = profileID
         self.storage = storage
         self.preferences = preferences
         let keys = Self.keys(for: profileID)
