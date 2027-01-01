@@ -118,6 +118,19 @@ struct OptionSearchTests {
         }
     }
 
+    @Test("The rows of Timers and Auto Advance write a large number alike")
+    func summariesOfLargeNumbers() async throws {
+        try await withOptions { model in
+            model.maximumAnswerSeconds = 7200
+            model.secondsToShowQuestion = 7200
+            model.secondsToShowAnswer = 1234.5
+            let number = 7200.formatted()
+            #expect(number != "7200")
+            #expect(model.summary(of: .timers) == "\(number) s")
+            #expect(model.summary(of: .autoAdvance) == "Question \(number) s · Answer \(1234.5.formatted()) s")
+        }
+    }
+
     @Test("The row of Auto Advance shows the seconds as they were set, not as a Float holds them")
     func summaryOfDecimals() async throws {
         try await withOptions { model in

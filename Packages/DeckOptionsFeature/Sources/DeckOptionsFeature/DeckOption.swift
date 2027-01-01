@@ -261,8 +261,8 @@ extension DeckOptionsModel {
             String(localized: "\(maximumAnswerSeconds.formatted()) s", bundle: .module)
         case .autoAdvance:
             Self.joined([
-                secondsToShowQuestion > 0 ? String(localized: "Question \(secondsToShowQuestion.formatted(.optionDecimal)) s", bundle: .module) : nil,
-                secondsToShowAnswer > 0 ? String(localized: "Answer \(secondsToShowAnswer.formatted(.optionDecimal)) s", bundle: .module) : nil,
+                secondsToShowQuestion > 0 ? String(localized: "Question \(Self.seconds(secondsToShowQuestion)) s", bundle: .module) : nil,
+                secondsToShowAnswer > 0 ? String(localized: "Answer \(Self.seconds(secondsToShowAnswer)) s", bundle: .module) : nil,
             ])
         case .easyDays:
             Self.joined([
@@ -277,6 +277,11 @@ extension DeckOptionsModel {
     /// The weekdays that take this many reviews, such as "Sat, Sun", or nil.
     private func days(_ choice: EasyDay) -> String? {
         Self.list(zip(easyDaysPercentages, EasyDay.shortNames).filter { EasyDay($0.0) == choice }.map(\.1))
+    }
+
+    /// Grouped, such as 9,999, unlike in the field they are typed into.
+    private static func seconds(_ seconds: Float) -> String {
+        seconds.formatted(.optionDecimal.grouping(.automatic))
     }
 
     private static func list(_ parts: [String]) -> String? {
