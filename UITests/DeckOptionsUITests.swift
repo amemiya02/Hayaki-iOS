@@ -44,9 +44,12 @@ final class DeckOptionsUITests: XCTestCase {
         )
         XCTAssertFalse(app.buttons["Save"].isEnabled, "Nothing to save yet")
         attachScreen("2 deck options")
+        replaceText(of: newCards, with: "1")
+        XCTAssertTrue(app.buttons["Save"].isEnabled)
 
         // Mistyped learning steps are rejected, and Save is unavailable.
         let steps = app.textFields["learning-steps"]
+        scroll(to: steps)
         replaceText(of: steps, with: "1m nope")
         XCTAssertTrue(
             app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "“nope” is not a step")).firstMatch
@@ -56,8 +59,6 @@ final class DeckOptionsUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Save"].isEnabled)
         attachScreen("3 invalid steps")
         replaceText(of: steps, with: "1m 10m")
-
-        replaceText(of: newCards, with: "1")
         XCTAssertTrue(app.buttons["Save"].isEnabled)
         app.buttons["Save"].tap()
 
@@ -70,6 +71,14 @@ final class DeckOptionsUITests: XCTestCase {
 
     private func deckRow(_ name: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+
+    /// Scrolls down to a field, which a tap at one of its points does not do.
+    private func scroll(to field: XCUIElement) {
+        for _ in 0..<6 where !(field.exists && field.isHittable) {
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(field.isHittable)
     }
 
     /// Replaces a field's text: taps at its trailing end and deletes what is there.
