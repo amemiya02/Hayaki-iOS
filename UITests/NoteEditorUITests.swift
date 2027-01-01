@@ -38,6 +38,26 @@ final class NoteEditorUITests: XCTestCase {
         XCTAssertEqual(source.value as? String, text, "It is stored as typed")
     }
 
+    func testAToolbarButtonKeepsQuotesAndDashesStraight() {
+        app.launchEnvironment["HAYAKI_UI_TEST_QUICK_ACTION"] = "io.github.amemiya02.hayaki.add-note"
+        app.launch()
+        let front = app.descendants(matching: .any)["note-field-0"].firstMatch
+        XCTAssertTrue(front.waitForExistence(timeout: 60))
+        front.tap()
+        // At the end of a bar that scrolls sideways, which the tap does.
+        app.buttons["Add Toolbar Button"].tap()
+
+        let fields = app.alerts["Toolbar Button"].textFields
+        XCTAssertTrue(fields.element(boundBy: 2).waitForExistence(timeout: 20))
+        for (index, html) in [(1, #"<i class="word">it's "#), (2, "</i><!-- -->")] {
+            let field = fields.element(boundBy: index)
+            field.tap()
+            field.typeText(html)
+            XCTAssertEqual(field.value as? String, html)
+        }
+        attachScreen("Toolbar button")
+    }
+
     func testANoteBeingWrittenOutlivesTheApp() {
         app.launchEnvironment["HAYAKI_UI_TEST_QUICK_ACTION"] = "io.github.amemiya02.hayaki.add-note"
         app.launch()

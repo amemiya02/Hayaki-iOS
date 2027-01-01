@@ -12,6 +12,23 @@ public extension View {
             .background { SmartPunctuationOff() }
             #endif
     }
+
+    /// The same for the quotes and dashes typed into the text fields of an
+    /// alert, which UIKit makes and no background can lie behind. Goes on the
+    /// view that presents the alert, and applies while it does.
+    func codeInput(inAlert isPresented: Bool) -> some View {
+        #if os(iOS)
+        onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { notification in
+            guard isPresented, let input = notification.object as? UITextField, input.smartQuotesType != .no else { return }
+            input.smartQuotesType = .no
+            input.smartDashesType = .no
+            // The keyboard is already up and has read the old settings.
+            input.reloadInputViews()
+        }
+        #else
+        self
+        #endif
+    }
 }
 
 #if os(iOS)

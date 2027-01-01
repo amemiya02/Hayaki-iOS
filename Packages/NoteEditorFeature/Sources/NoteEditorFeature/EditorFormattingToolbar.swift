@@ -129,6 +129,8 @@ struct EditorFormattingToolbar: View {
                 .disabled(buttonName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (prefix.isEmpty && suffix.isEmpty))
             Button(role: .cancel) {}
         }
+        // The text before and after is HTML more often than not.
+        .codeInput(inAlert: isEditingButton)
     }
 
     /// One row reads as a capsule; the stacked grid needs straighter sides.
