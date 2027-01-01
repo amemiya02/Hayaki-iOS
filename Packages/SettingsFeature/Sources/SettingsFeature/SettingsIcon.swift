@@ -42,21 +42,51 @@ struct SettingsIcon: Hashable, Sendable {
 ///
 /// Rows owned by other packages (Sync, Profiles) keep their own labels; this only decides how
 /// they look here.
+///
+/// At accessibility sizes a title too wide to stand beside the icon goes under it, so that no
+/// word is broken for the sake of the icon.
 struct SettingsIconLabelStyle: LabelStyle {
+    let icon: SettingsIcon
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func makeBody(configuration: Configuration) -> some View {
+        let title = configuration.title
+            .alignmentGuide(.settingsTitle) { $0[.leading] }
+        let image = SettingsIconImage(icon: icon)
+            // Larger, the icon would leave fewer titles room beside it.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        if dynamicTypeSize.isAccessibilitySize {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    image
+                    title
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    image
+                    title
+                }
+            }
+        } else {
+            Label {
+                title
+            } icon: {
+                image
+            }
+        }
+    }
+}
+
+private struct SettingsIconImage: View {
     let icon: SettingsIcon
     /// One width for every symbol, so the row titles line up.
     @ScaledMetric(relativeTo: .body) private var width: CGFloat = 29
 
-    func makeBody(configuration: Configuration) -> some View {
-        Label {
-            configuration.title
-        } icon: {
-            Image(systemName: icon.symbol)
-                .font(.body)
-                .foregroundStyle(SemanticColor.secondaryInk)
-                .frame(width: width)
-                .accessibilityHidden(true)
-        }
+    var body: some View {
+        Image(systemName: icon.symbol)
+            .font(.body)
+            .foregroundStyle(SemanticColor.secondaryInk)
+            .frame(width: width)
+            .accessibilityHidden(true)
     }
 }
 
@@ -70,17 +100,37 @@ extension View {
 
 /// Lays out a row that pairs its label with a value (Profiles, Sync, Appearance, About) the way
 /// the system does, and gives the label the More icon: the system's own style does not pass
-/// the row's label style on to the label.
+/// the row's label style on to the label. At accessibility sizes the value stands under the
+/// title, which then has the row's width.
 struct SettingsIconLabeledContentStyle: LabeledContentStyle {
     let icon: SettingsIcon
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     func makeBody(configuration: Configuration) -> some View {
-        HStack {
-            configuration.label
-                .labelStyle(SettingsIconLabelStyle(icon: icon))
-            Spacer()
-            configuration.content
-                .foregroundStyle(SemanticColor.secondaryInk)
+        let label = configuration.label
+            .labelStyle(SettingsIconLabelStyle(icon: icon))
+        let value = configuration.content
+            .foregroundStyle(SemanticColor.secondaryInk)
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .settingsTitle, spacing: 4) {
+                label
+                value
+            }
+        } else {
+            HStack {
+                label
+                Spacer()
+                value
+            }
         }
     }
+}
+
+private extension HorizontalAlignment {
+    private enum SettingsTitle: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[.leading] }
+    }
+
+    /// The leading edge of a row's title, past its icon.
+    static let settingsTitle = HorizontalAlignment(SettingsTitle.self)
 }

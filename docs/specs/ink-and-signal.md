@@ -280,7 +280,7 @@ See [§6.3](#63-finished).
 
 ### 5.7 Lists and settings rows
 
-Monochrome icon, title, optional value at trailing in `ink-2`, chevron. Toggles at trailing. One line wherever possible; explanations go in the group footer, not under every row.
+Monochrome icon, title, optional value at trailing in `ink-2`, chevron. Toggles at trailing. One line wherever possible; explanations go in the group footer, not under every row. At iOS's accessibility sizes the value stands under the title, the icon stops growing at the largest standard size, and a title too wide to stand beside it goes under it.
 
 ## 6. Screens
 
@@ -395,7 +395,7 @@ Proposal: Deck list and study in a split view (`NavigationSplitView` on iOS, lis
 
 - Contrast: [§4.4](#44-contrast-verified). Every new pairing is in the script; CI should run it (Phase 1).
 - Targets: 44 pt / 48 dp minimum, including the Undo chip (the chip's tappable area is the whole counts slot), the Deck disclosure (44 pt wide) and every bar button.
-- Text size: every screen tested at iOS AX5 and Android 200%. Rules: Deck counts wrap under the name; Rating buttons go 2 × 2; the Today strip keeps three lines and lets the caption wrap; the Study action drops the Deck name first, then "· 14 min", then the count.
+- Text size: every screen tested at iOS AX5 and Android 200%. Rules: Deck counts wrap under the name; Rating buttons go 2 × 2; the Today strip keeps three lines and lets the caption wrap; the Study action drops the Deck name first, then "· 14 min", then the count; on iOS the value of a settings row stands under its title, and the Finished figures one per row.
 - Colour is never alone: Deck counts have column headers, the study bar's counts have words, and all counts have spoken labels; Ratings have names; the Today bar has the caption; Flags have names in Browse; the accent is never the only mark of a control (§4.1 rule 6).
 - Screen readers: the Undo chip announces itself once ("Rated Good. Next review in 3 days. Double-tap to undo.") using `AccessibilityNotification.Announcement` on iOS and a polite `liveRegion` on the chip on Android, as the app already does elsewhere (`announceForAccessibility` is deprecated at API 36, the target SDK). Undo then stays reachable in the study bar.
 - Reduce Motion / Remove Animations: [§4.7](#47-space-shape-motion).
