@@ -282,6 +282,8 @@ See [§6.3](#63-finished).
 
 Monochrome icon, title, optional value at trailing in `ink-2`, chevron. Toggles at trailing. One line wherever possible; explanations go in the group footer, not under every row. At iOS's accessibility sizes the value stands under the title, the icon stops growing at the largest standard size, and a title too wide to stand beside it goes under it.
 
+On iOS a number chosen on a slider (Reviewer) takes two lines: title and value, then the slider over the width of the row between minus and plus of 44 pt, which go to the next step. A stored value between two steps stays until the learner changes it. Card Zoom and Answer Button Size show their effect under the slider.
+
 ## 6. Screens
 
 The prototype draws 6.1 to 6.8 for both platforms in light, and Decks and the answer side in dark too. The Android Stats screen also shows the Anki Page treatment from 6.10. Sync, the other Anki Pages and large screens are specified here only. The prototype is English, left to right, at the default text size. Chinese, Japanese, RTL and 200% / AX5 layouts follow §7 and are checked in each phase's captures.
@@ -419,6 +421,7 @@ All three languages ship together. Chinese and Japanese drafts below need the ow
 | `finished_continue` | Continue with {deck} | 继续学习「{deck}」 | 「{deck}」へ進む |
 | `finished_continue` on iOS, over the Deck name | Continue | 继续 | 続ける |
 | `finished_back` | Back to Decks | 返回牌组 | デッキ一覧に戻る |
+| `reviewer_sample_text` (iOS) | Sample Text | 示例文字 | 見本の文字 |
 | `next_card_in` | Next card in {t} | 下一张卡片 {t} 后到期 | 次のカードは {t} 後 |
 | `new_day_at` | New day starts at {time} | 新的一天从 {time} 开始 | 新しい日は {time} に始まります |
 | `undo_rating` | Undo {rating} | 撤销「{rating}」 | 「{rating}」を取り消す |

@@ -53,10 +53,10 @@ public struct ReviewerSettingsScreen: View {
                     Text("Four Edges", bundle: .module).tag(ReviewerTapZones.edges)
                     Text("Nine Zones", bundle: .module).tag(ReviewerTapZones.grid)
                 }
-                LabeledContent(reviewerLocalized("Swipe Sensitivity")) {
-                    Slider(value: decimal(\.swipeSensitivity), in: 50...200, step: 5)
-                    Text(Double(preferences.swipeSensitivity) / 100, format: .percent).monospacedDigit()
-                }
+                ReviewerSliderRow(
+                    title: reviewerLocalized("Swipe Sensitivity"), value: $preferences.swipeSensitivity,
+                    steps: .swipeSensitivity, unit: .percent
+                )
                 Picker(reviewerLocalized("Card Side"), selection: $side) {
                     Text("Question", bundle: .module).tag(ReviewerSide.question)
                     Text("Answer", bundle: .module).tag(ReviewerSide.answer)
@@ -76,27 +76,31 @@ public struct ReviewerSettingsScreen: View {
             NavigationLink(reviewerLocalized("Text-to-Speech Voices")) { SpeechVoicesScreen() }
             #endif
             Section(reviewerLocalized("Accessibility")) {
-                LabeledContent(reviewerLocalized("Card Zoom")) {
-                    Slider(value: decimal(\.cardZoom), in: 10...300, step: 10)
-                    Text(Double(preferences.cardZoom) / 100, format: .percent).monospacedDigit()
+                ReviewerSliderRow(
+                    title: reviewerLocalized("Card Zoom"), value: $preferences.cardZoom, steps: .cardZoom, unit: .percent
+                ) {
+                    CardZoomPreview(zoom: Double(preferences.cardZoom) / 100)
                 }
-                LabeledContent(reviewerLocalized("Image Zoom")) {
-                    Slider(value: decimal(\.imageZoom), in: 50...300, step: 10)
-                    Text(Double(preferences.imageZoom) / 100, format: .percent).monospacedDigit()
-                }
-                LabeledContent(reviewerLocalized("Answer Button Size")) {
-                    Slider(value: decimal(\.answerButtonSize), in: 100...200, step: 10)
-                    Text(Double(preferences.answerButtonSize) / 100, format: .percent).monospacedDigit()
+                ReviewerSliderRow(
+                    title: reviewerLocalized("Image Zoom"), value: $preferences.imageZoom, steps: .imageZoom, unit: .percent
+                )
+                ReviewerSliderRow(
+                    title: reviewerLocalized("Answer Button Size"), value: $preferences.answerButtonSize,
+                    steps: .answerButtonSize, unit: .percent
+                ) {
+                    RatingButtonsPreview(
+                        scale: Double(preferences.answerButtonSize) / 100, hideHardAndEasy: preferences.hideHardAndEasy
+                    )
                 }
                 Toggle(reviewerLocalized("Reduce Card Animations"), isOn: $preferences.reducedMotion)
-                LabeledContent(reviewerLocalized("Minimum Answer Press")) {
-                    Slider(value: decimal(\.minimumPressMilliseconds), in: 0...2000, step: 10)
-                    Text("\(preferences.minimumPressMilliseconds) ms", bundle: .module).monospacedDigit()
-                }
-                LabeledContent(reviewerLocalized("Double Tap Interval")) {
-                    Slider(value: decimal(\.doubleTapMilliseconds), in: 0...1000, step: 10)
-                    Text("\(preferences.doubleTapMilliseconds) ms", bundle: .module).monospacedDigit()
-                }
+                ReviewerSliderRow(
+                    title: reviewerLocalized("Minimum Answer Press"), value: $preferences.minimumPressMilliseconds,
+                    steps: .minimumPress, unit: .milliseconds
+                )
+                ReviewerSliderRow(
+                    title: reviewerLocalized("Double Tap Interval"), value: $preferences.doubleTapMilliseconds,
+                    steps: .doubleTap, unit: .milliseconds
+                )
             }
         }
         .hayakiScrollBackground()
@@ -112,13 +116,6 @@ public struct ReviewerSettingsScreen: View {
                 }
             }
         }
-    }
-
-    private func decimal(_ key: WritableKeyPath<ReviewerPreferences, Int>) -> Binding<Double> {
-        Binding(
-            get: { Double(preferences[keyPath: key]) },
-            set: { preferences[keyPath: key] = Int($0) }
-        )
     }
 }
 

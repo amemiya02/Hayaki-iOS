@@ -1436,6 +1436,57 @@
         }
       }
     },
+    "Sample Text" : {
+      "comment" : "Reviewer settings: one line under Card Zoom that shows how large a card's text is at the chosen zoom.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見本の文字"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "示例文字"
+          }
+        }
+      }
+    },
+    "Decrease %@" : {
+      "comment" : "VoiceOver label of the minus beside a slider in Reviewer settings; the setting's name, such as \"Card Zoom\".",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を下げる"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "减小“%@”"
+          }
+        }
+      }
+    },
+    "Increase %@" : {
+      "comment" : "VoiceOver label of the plus beside a slider in Reviewer settings; the setting's name, such as \"Card Zoom\".",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を上げる"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "增大“%@”"
+          }
+        }
+      }
+    },
     "Image Zoom": {
       "localizations": {
         "ja": {

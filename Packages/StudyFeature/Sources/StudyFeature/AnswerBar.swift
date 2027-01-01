@@ -25,11 +25,7 @@ struct AnswerBar: View {
     @State private var lastPress: ContinuousClock.Instant?
     @State private var rated: RatedPress?
     @State private var revealTrigger = 0
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// A rating button's height at 100%.
-    static let ratingHeight: Double = 64
 
     var body: some View {
         // The ratings are always laid out, so the area keeps their height on
@@ -52,39 +48,8 @@ struct AnswerBar: View {
         .sensoryFeedback(trigger: rated) { _, press in press?.rating.feedback }
     }
 
-    /// One row, or at the largest text sizes two rows of two.
-    @ViewBuilder
     private var ratings: some View {
-        let shown = hideHardAndEasy ? [Rating.again, .good] : Rating.allCases
-        if Self.usesGrid(dynamicTypeSize) {
-            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                ForEach(Array(stride(from: 0, to: shown.count, by: 2)), id: \.self) { start in
-                    GridRow {
-                        ForEach(shown[start..<min(start + 2, shown.count)], id: \.self) { rating in
-                            ratingButton(rating)
-                        }
-                    }
-                }
-            }
-        } else {
-            HStack(spacing: 8) {
-                ForEach(shown, id: \.self) { rating in
-                    ratingButton(rating)
-                }
-            }
-        }
-    }
-
-    /// Whether the ratings go two by two: at AX3 and larger.
-    static func usesGrid(_ size: DynamicTypeSize) -> Bool {
-        size >= .accessibility3
-    }
-
-    private func ratingButton(_ rating: Rating) -> some View {
-        RatingButton(
-            rating: rating, interval: showsIntervals ? card.intervals[rating] : nil,
-            height: Self.ratingHeight * scale
-        ) {
+        RatingButtons(hideHardAndEasy: hideHardAndEasy, scale: scale, intervals: showsIntervals ? card.intervals : nil) { rating in
             guarded {
                 rated = RatedPress(rating: rating)
                 onRate(rating)
@@ -124,6 +89,41 @@ struct AnswerBar: View {
         guard lastPress.map({ now - $0 >= cooldown }) != false else { return }
         lastPress = now
         action()
+    }
+}
+
+/// The four ratings, or Again and Good alone: in one row, or at the largest
+/// text sizes in two rows of two.
+struct RatingButtons: View {
+    let hideHardAndEasy: Bool
+    /// The learner's answer button size, 1 at 100%.
+    let scale: Double
+    /// The interval shown on each button, or nil for none.
+    let intervals: RatingIntervals?
+    let onRate: (Rating) -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let shown = hideHardAndEasy ? [Rating.again, .good] : Rating.allCases
+        // Two by two at AX3 and larger.
+        if dynamicTypeSize >= .accessibility3 {
+            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                ForEach(Array(stride(from: 0, to: shown.count, by: 2)), id: \.self) { start in
+                    GridRow {
+                        ForEach(shown[start..<min(start + 2, shown.count)], id: \.self, content: button)
+                    }
+                }
+            }
+        } else {
+            HStack(spacing: 8) {
+                ForEach(shown, id: \.self, content: button)
+            }
+        }
+    }
+
+    private func button(_ rating: Rating) -> some View {
+        // 64 points tall at 100%.
+        RatingButton(rating: rating, interval: intervals?[rating], height: 64 * scale) { onRate(rating) }
     }
 }
 
