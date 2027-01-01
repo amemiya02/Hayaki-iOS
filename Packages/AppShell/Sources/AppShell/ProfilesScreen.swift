@@ -1,3 +1,4 @@
+import HayakiAppearance
 import SwiftUI
 
 struct ProfilesScreen: View {
@@ -52,6 +53,7 @@ struct ProfilesScreen: View {
                 }
             }
         }
+        .hayakiScrollBackground()
         .navigationTitle(Text("Profiles", bundle: .module))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -191,6 +193,7 @@ private struct ProfileNameSheet: View {
                         .foregroundStyle(.red)
                 }
             }
+            .hayakiScrollBackground()
             .navigationTitle(editor.title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

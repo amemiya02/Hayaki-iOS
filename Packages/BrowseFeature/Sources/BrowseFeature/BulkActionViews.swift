@@ -1,3 +1,4 @@
+import HayakiAppearance
 import SwiftUI
 
 /// The actions on the selected cards, in a bar at the bottom while the learner
@@ -286,6 +287,7 @@ struct MoveCardsSheet: View {
                 }
                 .foregroundStyle(.primary)
             }
+            .hayakiScrollBackground()
             .navigationTitle(model.mode == .cards
                 ? Text("Move \(model.selection.count) Cards", bundle: .module)
                 : Text("Move \(model.selection.count) Notes", bundle: .module))

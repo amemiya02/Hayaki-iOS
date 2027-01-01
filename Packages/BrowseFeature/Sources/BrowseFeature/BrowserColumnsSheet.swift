@@ -1,3 +1,4 @@
+import HayakiAppearance
 import SwiftUI
 
 struct BrowserColumnsSheet: View {
@@ -44,6 +45,7 @@ struct BrowserColumnsSheet: View {
                     Text("Available Columns", bundle: .module)
                 }
             }
+            .hayakiScrollBackground()
             .navigationTitle(Text("Columns", bundle: .module))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

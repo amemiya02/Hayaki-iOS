@@ -1,4 +1,5 @@
 import CollectionStore
+import HayakiAppearance
 import PackagesFeature
 import SwiftUI
 import SyncFeature
@@ -51,6 +52,7 @@ public struct TransferGuideScreen: View {
                 Text("Sync Between Devices", bundle: .module)
             }
         }
+        .hayakiScrollBackground()
         .navigationTitle(Text("Transfer Guide", bundle: .module))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

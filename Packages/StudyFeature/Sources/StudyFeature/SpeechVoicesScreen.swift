@@ -45,6 +45,7 @@ struct SpeechVoicesScreen: View {
                 }
             }
         }
+        .hayakiScrollBackground()
         .navigationTitle(reviewerLocalized("Text-to-Speech Voices"))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

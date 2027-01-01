@@ -1,4 +1,5 @@
 import CollectionStore
+import HayakiAppearance
 import SwiftUI
 
 public struct TextExportButton: View {
@@ -101,6 +102,7 @@ private struct TextExportForm: View {
                 }
             }
         }
+        .hayakiScrollBackground()
         .navigationTitle(Text("Export Text File", bundle: .module))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

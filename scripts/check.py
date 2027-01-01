@@ -36,7 +36,7 @@ MAY_IMPORT = {
     "SyncFeature": BASE,
     "SyncTesting": "CollectionTesting",
     "PackagesFeature": BASE,
-    "ReminderFeature": "AnkiCore AnkiProto CollectionStore",
+    "ReminderFeature": BASE,
     "NoteEditorFeature": BASE + "StudyFeature",
     "DecksFeature": BASE + "DeckOptionsFeature PackagesFeature ReminderFeature StudyFeature",
     "BrowseFeature": BASE + "DecksFeature NoteEditorFeature PackagesFeature StudyFeature",
@@ -88,6 +88,9 @@ ALLOWED = {
         "NoteEditorFeature: %lld Notes Selected": 1,
         "NoteEditorFeature: %u Notes": 1,
         "StudyFeature: You reviewed %lld cards in %lld minutes.": 1,
+    },
+    "scroll background": {
+        "Extensions/Share/ShareViewController.swift": 1,  # Share sheet extension does not link HayakiAppearance
     },
 }
 
@@ -442,6 +445,34 @@ def check_catalogs():
 # Appearance
 
 
+def missing_scroll_backgrounds(source):
+    """Every Form or List in `source` that does not set the Theme's grouped canvas."""
+    has_theme_canvas = bool(re.search(r"\bHayakiBackground\b|\.hayakiBackground\(", source.code))
+    missing = []
+    for match in re.finditer(r"(?<![.\w])(?:Form|List)\s*[({]", source.code):
+        opening = match.end() - 1
+        if source.code[opening] == "(":
+            closing = closing_bracket(source.code, opening)
+            body = re.match(r"\s*\{", source.code[closing + 1:])
+            end = closing_bracket(source.code, closing + 1 + body.end() - 1) if body else closing
+        else:
+            end = closing_bracket(source.code, opening)
+        after = source.code[end + 1:]
+        depth, limit = 0, len(after)
+        for index, character in enumerate(after):
+            depth += (character in "([{") - (character in ")]}")
+            if depth < 0:
+                limit = index
+                break
+        modifiers = after[:limit]
+        covered = ".hayakiScrollBackground()" in modifiers or (
+            has_theme_canvas and re.search(r"\.scrollContentBackground\(\s*\.hidden\s*\)", modifiers)
+        )
+        if not covered:
+            missing.append((source.path, source.line(match.start())))
+    return missing
+
+
 def check_appearance():
     style = (r"\.rounded\b(?!\()|\.italic\(|\.italicSystemFont\(|\.tracking\(|\.kerning\(|\.textCase\([^)]*\.uppercase|"
              r"\bFont\.custom\(|\.font\(\s*\.custom\(|\.custom\(\s*(?:#*\"|[^()]*\b(?:size|fixedSize):)|\bUIFont(?:\.init)?\(\s*name:")
@@ -449,7 +480,7 @@ def check_appearance():
     components = r"\.sRGB|\.displayP3|(?:red|white|hue|gray|srgbRed|displayP3Red|genericGray\w*|genericCMYK\w*)\s*:"
     colour = (rf"\b(?:UI|CG)?Color(?:\.Resolved)?(?:\s*\.init)?\(\s*(?:{components}|(?:hex\w*|colorSpace)\s*:)|"
               rf"(?<![\w)])\.init\(\s*(?:{components})")
-    fonts, motion, colours = {}, {}, {}
+    fonts, motion, colours, scroll_backgrounds = {}, {}, {}, {}
     for source in shipped:
         for place in source.places(style):
             report(*place, "No SF Rounded, italics, letter-spacing, capitals or custom fonts. "
@@ -462,12 +493,15 @@ def check_appearance():
             motion[source.name] = source.places(r"\bwithAnimation\b|\.animation\(|\.symbolEffect\(")
         if source.module != "HayakiAppearance":
             colours[source.name] = source.places(colour)
+        scroll_backgrounds[source.name] = missing_scroll_backgrounds(source)
     ratchet("fixed font", fonts, "This size ignores the learner's text size. Use a text style such as .body, "
             "or a size from @ScaledMetric.", f"{DESIGN_DOC} 4.6 and 7.1")
     ratchet("motion", motion, "This file animates and never reads accessibilityReduceMotion. "
             "When it is on, pass nil or a 150 ms fade.", f"{DESIGN_DOC} 4.7")
     ratchet("colour", colours, "Take colours from HayakiAppearance (SemanticColor or the theme), "
             "which has them for light, dark and black.", f"docs/adr/0006-ios-native-visual-design.md and {DESIGN_DOC} 4.1")
+    ratchet("scroll background", scroll_backgrounds, "This Form or List uses the system grey instead of the Theme's canvas. "
+            "Add .hayakiScrollBackground().", f"{DESIGN_DOC} 4.2")
 
 
 # Code

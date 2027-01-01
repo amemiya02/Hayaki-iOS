@@ -1,4 +1,5 @@
 import Charts
+import HayakiAppearance
 import SwiftUI
 
 struct FSRSSimulatorScreen: View {
@@ -54,6 +55,7 @@ struct FSRSSimulatorScreen: View {
                 }
                 if !runs.isEmpty { results }
             }
+            .hayakiScrollBackground()
             .navigationTitle(workload
                 ? Text("Compare Desired Retention", bundle: .module)
                 : Text("FSRS Simulator", bundle: .module))

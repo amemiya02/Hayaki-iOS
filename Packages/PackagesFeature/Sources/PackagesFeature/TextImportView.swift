@@ -1,4 +1,5 @@
 import CollectionStore
+import HayakiAppearance
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -68,6 +69,7 @@ private struct TextImportSheet: View {
                     Label(error, systemImage: "exclamationmark.triangle")
                 }
             }
+            .hayakiScrollBackground()
             .navigationTitle(Text("Import Text File", bundle: .module))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

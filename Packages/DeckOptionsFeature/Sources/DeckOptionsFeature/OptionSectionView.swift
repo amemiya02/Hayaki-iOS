@@ -122,6 +122,7 @@ struct OptionPageScreen: View {
                 )
             }
         }
+        .hayakiScrollBackground()
         .navigationTitle(Text(page.title))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -142,6 +143,7 @@ struct OptionSearchResults: View {
                 OptionSectionView(model: model, section: section, options: options, saveToSubdecks: saveToSubdecks)
             }
         }
+        .hayakiScrollBackground()
         .overlay {
             if results.isEmpty {
                 ContentUnavailableView.search(text: query)

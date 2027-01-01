@@ -1,4 +1,5 @@
 import CollectionStore
+import HayakiAppearance
 import PackagesFeature
 import SwiftUI
 import SyncFeature
@@ -98,6 +99,7 @@ struct CollectionMaintenanceScreen: View {
                 Label(error, systemImage: "exclamationmark.triangle")
             }
         }
+        .hayakiScrollBackground()
         .disabled(model.isRunning || sync.isBusy)
         .navigationTitle(Text("Manage Space", bundle: .module))
         #if os(iOS)

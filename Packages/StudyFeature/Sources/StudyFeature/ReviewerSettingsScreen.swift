@@ -144,6 +144,7 @@ private struct ToolbarActionsSettings: View {
                 preferences.toolbarVisibility = [:]
             }
         }
+        .hayakiScrollBackground()
         .navigationTitle(reviewerLocalized("Toolbar Actions"))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -389,6 +390,7 @@ private struct PhysicalInputSettings<CommandPicker: View>: View {
                 }
             }
         }
+        .hayakiScrollBackground()
         .navigationTitle(reviewerLocalized("Add Binding"))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

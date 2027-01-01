@@ -97,6 +97,7 @@ public struct SyncScreen: View {
             }
             SyncPolicySection(model: model)
         }
+        .hayakiScrollBackground()
         .navigationTitle(Text("Sync", bundle: .module))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

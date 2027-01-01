@@ -1,3 +1,4 @@
+import HayakiAppearance
 import SwiftUI
 
 extension CardRow.Flag {
@@ -58,6 +59,7 @@ struct BrowserFlagLabelsSheet: View {
                     }
                 }
             }
+            .hayakiScrollBackground()
             .navigationTitle(Text("Rename Flags", bundle: .module))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

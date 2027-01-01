@@ -198,6 +198,7 @@ private struct CardDetailList: View {
             }
             CardRetentionChart(detail: detail)
         }
+        .hayakiScrollBackground()
     }
 
     private var dueText: Text {

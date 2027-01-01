@@ -1,3 +1,4 @@
+import HayakiAppearance
 import PackagesFeature
 import SwiftUI
 import SyncFeature
@@ -59,6 +60,7 @@ struct BackupsScreen: View {
                 Text("Backups are stored in Hayaki’s Backups folder in Files. Export a collection package to include media.", bundle: .module)
             }
         }
+        .hayakiScrollBackground()
         .navigationTitle(Text("Backups", bundle: .module))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -112,6 +114,7 @@ private struct BackupRetentionScreen: View {
                 Label(error, systemImage: "exclamationmark.triangle")
             }
         }
+        .hayakiScrollBackground()
         .disabled(isSaving || sync.isBusy)
         .navigationTitle(Text("Backup Retention", bundle: .module))
         #if os(iOS)

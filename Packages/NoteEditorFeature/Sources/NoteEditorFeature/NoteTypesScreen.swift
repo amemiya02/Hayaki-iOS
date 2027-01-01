@@ -1,6 +1,7 @@
 import AnkiCore
 import AnkiProto
 import CollectionStore
+import HayakiAppearance
 import SwiftUI
 
 public struct NoteTypesScreen: View {
@@ -33,6 +34,7 @@ public struct NoteTypesScreen: View {
                             }
                         }
                     }
+                    .hayakiScrollBackground()
                 }
             } else if failure != nil {
                 ContentUnavailableView {
@@ -113,6 +115,7 @@ private struct AddNoteTypeSheet: View {
                     Text("Start From", bundle: .module)
                 }
             }
+            .hayakiScrollBackground()
             .disabled(busy)
             .navigationTitle(Text("Add Note Type", bundle: .module))
             #if os(iOS)
@@ -202,6 +205,7 @@ private struct NoteTypeDetailScreen: View {
                         Text("Card Templates", bundle: .module)
                     }
                 }
+                .hayakiScrollBackground()
                 .disabled(busy)
             } else {
                 ProgressView()

@@ -54,6 +54,7 @@ private struct SyncCertificateEditor: View {
                         .foregroundStyle(.red)
                 }
             }
+            .hayakiScrollBackground()
             .navigationTitle(Text("Custom TLS Certificate", bundle: .module))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

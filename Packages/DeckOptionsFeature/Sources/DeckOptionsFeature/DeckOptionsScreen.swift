@@ -107,6 +107,7 @@ public struct DeckOptionsScreen: View {
                 .disabled(model.isOptimizingFSRS)
             }
         }
+        .hayakiScrollBackground()
     }
 
     private func link(to page: OptionPage) -> some View {

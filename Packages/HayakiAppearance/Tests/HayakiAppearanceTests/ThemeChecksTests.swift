@@ -98,12 +98,13 @@ struct ThemeChecksTests {
 /// sRGB arithmetic for the checks, from the WCAG 2.x and OKLab definitions.
 enum SRGB {
     /// The backgrounds a screen draws behind its content: the grouped and
-    /// plain system backgrounds with the theme's tint, or the theme's own
-    /// canvas. Dark mode's system backgrounds are both black.
+    /// plain system backgrounds with the theme's tint (including dark mode's
+    /// elevated grouped background in sheets), and the theme's own canvas.
     static func screenBackgrounds(_ theme: HayakiTheme) -> [UInt32] {
         let system: [UInt32] = switch theme.appearance {
         case .light: [0xF2F2F7, 0xFFFFFF]
-        case .dark, .black: [0x000000]
+        case .dark: [0x000000, 0x1C1C1E]
+        case .black: [0x000000]
         }
         return system.map { blend(theme.accentRGB, over: $0, opacity: theme.tintOpacity) } + [theme.canvasRGB]
     }

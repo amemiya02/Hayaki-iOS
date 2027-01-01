@@ -1,4 +1,5 @@
 import AnkiCore
+import HayakiAppearance
 import SwiftUI
 
 struct NoteTypeTextEdit: Identifiable {
@@ -37,6 +38,7 @@ struct NoteTypeTextSheet: View {
                     .foregroundStyle(.secondary)
                 }
             }
+            .hayakiScrollBackground()
             .disabled(busy)
             .navigationTitle(Text(edit.title, bundle: .module))
             #if os(iOS)

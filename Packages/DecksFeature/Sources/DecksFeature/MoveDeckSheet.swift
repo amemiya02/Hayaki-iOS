@@ -1,4 +1,5 @@
 import AnkiCore
+import HayakiAppearance
 import SwiftUI
 
 /// Lets the learner pick the deck to move a deck into, or the top level.
@@ -38,6 +39,7 @@ struct MoveDeckSheet: View {
                     }
                 }
             }
+            .hayakiScrollBackground()
             .navigationTitle(Text("Move “\(deck.name)”", bundle: .module))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

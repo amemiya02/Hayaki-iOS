@@ -1,4 +1,5 @@
 import AnkiCore
+import HayakiAppearance
 import SwiftUI
 
 /// Asks for a new deck's name and where it goes, then creates it.
@@ -38,6 +39,7 @@ struct NewDeckSheet: View {
                     Text("Inside", bundle: .module)
                 }
             }
+            .hayakiScrollBackground()
             .navigationTitle(Text("New Deck", bundle: .module))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

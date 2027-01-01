@@ -1,4 +1,5 @@
 import CollectionStore
+import HayakiAppearance
 import SwiftUI
 
 public struct FilteredDeckScreen: View {
@@ -62,6 +63,7 @@ public struct FilteredDeckScreen: View {
                     Label(error, systemImage: "exclamationmark.triangle")
                 }
             }
+            .hayakiScrollBackground()
             .disabled(model.isWorking)
             .navigationTitle(newDeck ? Text("New Filtered Deck", bundle: .module) : Text("Filtered Deck Options", bundle: .module))
             #if os(iOS)

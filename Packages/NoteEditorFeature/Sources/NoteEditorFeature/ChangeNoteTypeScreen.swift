@@ -1,4 +1,5 @@
 import CollectionStore
+import HayakiAppearance
 import SwiftUI
 
 public struct ChangeNoteTypeScreen: View {
@@ -106,6 +107,7 @@ public struct ChangeNoteTypeScreen: View {
                     }
                 }
             }
+            .hayakiScrollBackground()
             .disabled(busy)
         } else if busy {
             ProgressView()

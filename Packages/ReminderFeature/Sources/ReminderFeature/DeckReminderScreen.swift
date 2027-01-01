@@ -1,4 +1,5 @@
 import CollectionStore
+import HayakiAppearance
 import SwiftUI
 
 public struct DeckReminderSettingsRow: View {
@@ -79,6 +80,7 @@ public struct DeckReminderScreen: View {
                 }
             }
         }
+        .hayakiScrollBackground()
         .navigationTitle(Text("Deck Review Reminders", bundle: .module))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -173,6 +175,7 @@ private struct DeckReminderEditor: View {
                     Text("Only If I Haven’t Studied Today", bundle: .module)
                 }
             }
+            .hayakiScrollBackground()
             .navigationTitle(Text("Review Reminder", bundle: .module))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

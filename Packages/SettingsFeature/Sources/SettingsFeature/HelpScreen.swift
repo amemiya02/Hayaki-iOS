@@ -1,3 +1,4 @@
+import HayakiAppearance
 import SwiftUI
 
 struct HelpScreen: View {
@@ -22,6 +23,7 @@ struct HelpScreen: View {
                 }
             }
         }
+        .hayakiScrollBackground()
         .navigationTitle(Text("Help", bundle: .module))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

@@ -1,4 +1,5 @@
 import CollectionStore
+import HayakiAppearance
 import StudyFeature
 import SwiftUI
 
@@ -66,6 +67,7 @@ public struct CustomStudyScreen: View {
                     Label(error, systemImage: "exclamationmark.triangle")
                 }
             }
+            .hayakiScrollBackground()
             .disabled(model.isWorking)
             .navigationTitle(Text("Custom Study", bundle: .module))
             #if os(iOS)

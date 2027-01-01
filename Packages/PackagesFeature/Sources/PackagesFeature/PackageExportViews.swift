@@ -171,6 +171,7 @@ private struct ExportChoices: View {
                 }
             }
         }
+        .hayakiScrollBackground()
         .navigationTitle(Text("Export", bundle: .module))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

@@ -159,6 +159,7 @@ private struct ChangelogScreen: View {
                     .monospacedDigit()
             }
         }
+        .hayakiScrollBackground()
         .navigationTitle(Text("Changelog", bundle: .module))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

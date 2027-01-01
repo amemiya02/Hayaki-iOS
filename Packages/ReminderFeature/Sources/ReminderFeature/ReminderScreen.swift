@@ -1,4 +1,5 @@
 import CollectionStore
+import HayakiAppearance
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -115,6 +116,7 @@ public struct ReminderScreen: View {
                 }
             }
         }
+        .hayakiScrollBackground()
         .navigationTitle(Text("Daily Reminder", bundle: .module))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

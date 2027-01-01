@@ -107,6 +107,7 @@ struct SharedDecksCatalog: View {
                 }
                 .disabled(importPackage == nil)
             }
+            .hayakiScrollBackground()
             .navigationTitle(Text("Get Shared Decks", bundle: .module))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -310,6 +311,7 @@ private struct MergeOptionsForm: View {
                 )
             }
         }
+        .hayakiScrollBackground()
         .navigationTitle(package.name)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -439,6 +441,7 @@ private struct ImportSummaryView: View {
                 }
             }
         }
+        .hayakiScrollBackground()
         .navigationTitle(Text("Import Complete", bundle: .module))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

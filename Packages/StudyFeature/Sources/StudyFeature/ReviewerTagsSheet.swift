@@ -23,6 +23,7 @@ struct ReviewerTagsSheet: View {
                     ProgressView()
                 }
             }
+            .hayakiScrollBackground()
             .navigationTitle(reviewerLocalized("Edit Tags"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

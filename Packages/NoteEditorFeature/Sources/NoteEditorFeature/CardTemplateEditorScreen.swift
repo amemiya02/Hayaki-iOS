@@ -247,6 +247,7 @@ struct CardTemplateEditorScreen: View {
                 Text("Deck Override", bundle: .module)
             }
         }
+        .hayakiScrollBackground()
         .navigationTitle(Text("Deck Override", bundle: .module))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -369,6 +370,7 @@ private struct BrowserAppearanceScreen: View {
                 Text("Leave a format blank to use the corresponding study template in Browse.", bundle: .module)
             }
         }
+        .hayakiScrollBackground()
         .disabled(busy)
         .navigationTitle(Text("Browser Appearance", bundle: .module))
         #if os(iOS)

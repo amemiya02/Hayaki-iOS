@@ -1,5 +1,6 @@
 import AnkiCore
 import CollectionStore
+import HayakiAppearance
 import SwiftUI
 
 enum BrowserActionPrompt: String, Identifiable {
@@ -114,6 +115,7 @@ struct BrowserActionSheet: View {
                     }
                 }
             }
+            .hayakiScrollBackground()
             .navigationTitle(prompt.title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

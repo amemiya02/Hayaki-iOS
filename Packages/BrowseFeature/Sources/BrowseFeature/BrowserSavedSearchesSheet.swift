@@ -1,3 +1,4 @@
+import HayakiAppearance
 import SwiftUI
 
 struct BrowserSavedSearchesSheet: View {
@@ -51,6 +52,7 @@ struct BrowserSavedSearchesSheet: View {
                     }
                 }
             }
+            .hayakiScrollBackground()
             .navigationTitle(Text("Saved Searches", bundle: .module))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

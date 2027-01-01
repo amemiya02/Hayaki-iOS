@@ -550,7 +550,6 @@ public struct BrowseScreen: View {
         case .loaded:
             ScrollViewReader { scrolling in
                 resultList
-                .hayakiScrollBackground()
                 .browseListStyle()
                 .accessibilityIdentifier("browse-results")
                 .refreshable { await model.refreshResults() }
@@ -580,6 +579,7 @@ public struct BrowseScreen: View {
             .tag(rowID)
             .accessibilityIdentifier(rowID == lastRowID ? "browse-last-result" : "browse-result")
         }
+        .hayakiScrollBackground()
     }
 
     private var listSelection: Binding<Set<Int64>>? {

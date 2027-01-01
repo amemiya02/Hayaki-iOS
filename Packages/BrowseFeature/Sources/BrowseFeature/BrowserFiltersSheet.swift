@@ -1,3 +1,4 @@
+import HayakiAppearance
 import SwiftUI
 
 struct BrowserFiltersSheet: View {
@@ -53,6 +54,7 @@ struct BrowserFiltersSheet: View {
                 }
                 .disabled(filters.isEmpty)
             }
+            .hayakiScrollBackground()
             .navigationTitle(Text("Filters", bundle: .module))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

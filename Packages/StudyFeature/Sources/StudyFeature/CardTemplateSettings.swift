@@ -1,3 +1,4 @@
+import HayakiAppearance
 import SwiftUI
 
 enum CardTemplatePreference {
@@ -51,6 +52,7 @@ private struct CardTemplateSettings: View {
                 Text("Tapping a card link can open the app registered for that link.", bundle: .module)
             }
         }
+        .hayakiScrollBackground()
         .navigationTitle(Text("Card Template Permissions", bundle: .module))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

@@ -1,3 +1,4 @@
+import HayakiAppearance
 import SwiftUI
 
 struct SyncPolicySection: View {
@@ -70,6 +71,7 @@ private struct SyncTimeoutEditor: View {
                     Text("Enter a timeout from 30 to 99,999 seconds.", bundle: .module)
                 }
             }
+            .hayakiScrollBackground()
             .navigationTitle(Text("Network Timeout", bundle: .module))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
