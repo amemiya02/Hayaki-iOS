@@ -26,6 +26,8 @@ struct OutsideRequests: ViewModifier {
                     guard let addNote, addNoteOpener.takeRequest() else { return }
                     if cover.isInPlace { openInReviewer(.addNote(homeDeckID: nil)) } else { addNote() }
                 case .options(let deckID):
+                    // A window side by side with this one may have opened them by now.
+                    guard model.deckPresentation?.deckID == deckID else { return }
                     model.deckPresentation = nil
                     openInReviewer(.deckOptions(deckID: deckID))
                 case nil:

@@ -105,6 +105,38 @@ struct OutsideRequestsTests {
         }
     }
 
+    @Test("With a session in each of two windows side by side, a screen asked for opens in one of them", arguments: [false, true])
+    func sessionsSideBySide(withANote: Bool) async throws {
+        try await withWindow { window in
+            let store = try #require(window.app.store)
+            let deck = try await store.addDeck(named: "Spanish")
+            let other = AppWindow(beside: window, phase: .active)
+            let covers = [window.cover, other.cover]
+            window.beginStudying()
+            other.beginStudying()
+            for cover in covers { cover.reviewerIsFree = false }
+            window.app.waitingDeckLink = .init(
+                link: .deck(profileID: window.app.activeProfile.id, deckID: deck, action: .options)
+            )
+            await window.app.routeWaitingDeckLink()
+            if withANote { window.opener.request() }
+            try await Task.sleep(for: .milliseconds(200))
+
+            // Both windows can open it from the same moment on.
+            for cover in covers { cover.reviewerIsFree = true }
+            try await eventually("the options asked for") {
+                covers.contains { $0.destination == .deckOptions(deckID: deck) }
+            }
+            try await Task.sleep(for: .milliseconds(200))
+            let screens = covers.compactMap(\.destination)
+            #expect(screens.filter { $0 == .deckOptions(deckID: deck) }.count == 1)
+            #expect(screens.filter { $0 == .addNote(homeDeckID: nil) }.count == (withANote ? 1 : 0))
+            #expect(window.app.deckPresentation == nil)
+            #expect(!window.opener.isRequested)
+            other.screen?.close()
+        }
+    }
+
     @Test("A link to a deck that no longer exists says so above the card")
     func missingDeckDuringASession() async throws {
         try await withWindow { window in

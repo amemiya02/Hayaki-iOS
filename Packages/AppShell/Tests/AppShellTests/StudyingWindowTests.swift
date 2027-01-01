@@ -1,3 +1,4 @@
+import AppKit
 @testable import AppShell
 import CollectionStore
 import CollectionTesting
@@ -37,6 +38,24 @@ struct StudyingWindowTests {
             try await eventually("the options over the session") { screen.sheet?.attachedSheet != nil }
             #expect(app.deckPresentation == nil)
             #expect(app.isStudying)
+        }
+    }
+
+    @Test("Side by side with a window that shows the deck list, a widget's link opens a deck's options in one of the two")
+    func optionsBesideTheDeckList() async throws {
+        try await withSession { app, screen, deck in
+            let other = try Self.window(of: app)
+            defer { other.close() }
+            // The deck list opens a deck's options only once it has loaded.
+            try await Task.sleep(for: .milliseconds(600))
+            var options: [NSWindow] { [screen.sheet?.attachedSheet, other.sheet].compactMap(\.self) }
+
+            app.waitingDeckLink = .init(link: .deck(profileID: app.activeProfile.id, deckID: deck, action: .options))
+            await app.routeWaitingDeckLink()
+            try await eventually("the options") { !options.isEmpty }
+            try await Task.sleep(for: .milliseconds(600))
+            #expect(options.count == 1)
+            #expect(app.deckPresentation == nil)
         }
     }
 
@@ -120,17 +139,23 @@ struct StudyingWindowTests {
             location: { location }, backupFolder: { backupFolder }, language: "en", extensionBridge: extensionBridge
         )
         await app.open()
-        let store = try #require(app.store), sync = try #require(app.sync), backups = try #require(app.backups)
+        let store = try #require(app.store)
         let deck = try await store.addDeck(named: "Spanish")
         try await store.addBasicNotes(count: 1, toDeck: deck)
-        let screen = HostedScreen(
-            SectionsView(store: store, sync: sync, backups: backups, model: app).environment(\.scenePhase, .active)
-        )
+        let screen = try Self.window(of: app)
         app.deckPresentation = DeckPresentation(deckID: deck, showsOptions: false)
         try await eventually("the session open") { app.isStudying && screen.sheet != nil }
         try await body(app, screen, deck)
         screen.close()
         try await store.close()
+    }
+
+    /// A window the learner is in.
+    private static func window(of app: AppModel) throws -> HostedScreen {
+        let store = try #require(app.store), sync = try #require(app.sync), backups = try #require(app.backups)
+        return HostedScreen(
+            SectionsView(store: store, sync: sync, backups: backups, model: app).environment(\.scenePhase, .active)
+        )
     }
 }
 
