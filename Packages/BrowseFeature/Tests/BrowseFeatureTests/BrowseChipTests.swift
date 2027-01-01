@@ -308,6 +308,18 @@ struct BrowseChipSearchTests {
             #expect(model.searchText == #"deck:"The “Cool” Deck" "chouette""#)
             #expect(await model.shownFronts() == ["chouette"])
 
+            // A quote that is never closed gets the explanation a straight one gets.
+            model.searchText = #"deck:"French Verbs"#
+            await model.submitSearch()
+            let explained = model.state
+            guard case .invalidSearch = explained else {
+                Issue.record("\(explained)")
+                return
+            }
+            model.searchText = "deck:“French Verbs"
+            await model.submitSearch()
+            #expect(model.state == explained)
+
             // The Filters sheet has a search field of its own.
             await model.applyFilters([.new], query: "deck:“French Verbs”")
             #expect(await model.shownFronts() == ["aller"])

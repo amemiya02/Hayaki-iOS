@@ -28,7 +28,11 @@ struct SearchSyntaxTests {
         ("-deck:“红宝书”词汇 “to go”", #"-deck:“红宝书”词汇 "to go""#),
         ("deck:他说“好”了 or 他说“好”", "deck:他说“好”了 or 他说“好”"),
         ("7” tablet or 8” tablet", "7” tablet or 8” tablet"),
-        ("“gato perro", "“gato perro"),
+        ("“gato “perro”", #"“gato "perro""#),
+        // Never closed, which the core explains.
+        ("“gato perro", #""gato perro"#),
+        ("is:new -deck:“红宝书", #"is:new -deck:"红宝书"#),
+        ("“红宝书” or 7” or „", #""红宝书" or 7” or ""#),
     ])
     func straightQuotes(typed: String, read: String) {
         #expect(SearchSyntax.straightQuotes(in: typed) == read)

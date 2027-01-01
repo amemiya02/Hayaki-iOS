@@ -7,7 +7,9 @@ public enum SearchSyntax {
     /// made straight where they begin or end quoted text, as Anki's syntax
     /// needs them; a pair may be one of each kind. Curly quotes within the
     /// text belong to it, as in a deck's name, and stay. So do those within a
-    /// word, as in deck:“红宝书”词汇, and one without a partner, as in 7”.
+    /// word, as in deck:“红宝书”词汇, and one without a partner, as in 7”. But
+    /// one that begins a term and is the last quote of all was never closed,
+    /// and becomes the straight one that the core explains.
     public static func straightQuotes(in search: String) -> String {
         let typed = Array(search)
         var result = typed
@@ -16,8 +18,8 @@ public enum SearchSyntax {
             let isStraight = typed[opening] == "\""
             guard isStraight || beginsTerm(opening, in: result) else { continue }
             guard let closing = closingQuote(of: opening, among: rest, in: typed) else {
-                // The core explains what is wrong with an unclosed straight quote.
                 if isStraight { break }
+                if rest.isEmpty { result[opening] = "\"" }
                 continue
             }
             result[opening] = "\""
