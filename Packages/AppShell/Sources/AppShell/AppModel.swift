@@ -31,6 +31,7 @@ public final class AppModel {
 
     struct LinkRequest: Identifiable, Equatable {
         let id = UUID()
+        let requestedAt = ContinuousClock.now
         let link: DeckLink
     }
 
@@ -38,6 +39,8 @@ public final class AppModel {
     var waitingDeckLink: LinkRequest?
     var decksRequested: UUID?
     var deckPresentation: DeckPresentation?
+    /// When the link that `deckPresentation` comes from was opened.
+    private(set) var deckLinkRequestedAt = ContinuousClock.now
     var deckLinkError: String?
     var packageLinkError: String?
     @ObservationIgnored private var isRouting = false
@@ -405,6 +408,7 @@ public final class AppModel {
                 guard request == waitingDeckLink else { continue }
                 if case .deck(_, let id, let action) = request.link {
                     deckPresentation = DeckPresentation(deckID: id, showsOptions: action == .options)
+                    deckLinkRequestedAt = request.requestedAt
                 } else {
                     deckPresentation = nil
                 }

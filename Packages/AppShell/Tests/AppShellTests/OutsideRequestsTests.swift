@@ -71,6 +71,40 @@ struct OutsideRequestsTests {
         }
     }
 
+    @Test("Add Note and a deck's options that wait for the same screen open one after the other, in the order they came", arguments: [true, false])
+    func severalRequestsDuringASession(noteComesFirst: Bool) async throws {
+        try await withWindow { window in
+            let store = try #require(window.app.store)
+            let deck = try await store.addDeck(named: "Spanish")
+            window.beginStudying()
+            // Such as the statistics, opened from the reviewer.
+            window.cover.reviewerIsFree = false
+            if noteComesFirst { window.opener.request() }
+            window.app.waitingDeckLink = .init(
+                link: .deck(profileID: window.app.activeProfile.id, deckID: deck, action: .options)
+            )
+            await window.app.routeWaitingDeckLink()
+            if !noteComesFirst { window.opener.request() }
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(window.cover.destination == nil)
+
+            let screens: [ReviewerDestination] = [.addNote(homeDeckID: nil), .deckOptions(deckID: deck)]
+            for screen in noteComesFirst ? screens : screens.reversed() {
+                window.cover.reviewerIsFree = true
+                try await eventually("the next screen asked for") { window.cover.destination != nil }
+                // The other one leaves it be until the reviewer has shown it.
+                try await Task.sleep(for: .milliseconds(200))
+                #expect(window.cover.takeDestination() == screen)
+                window.cover.reviewerIsFree = false
+                try await Task.sleep(for: .milliseconds(200))
+                #expect(window.cover.destination == nil)
+            }
+            #expect(!window.opener.isRequested)
+            #expect(window.app.deckPresentation == nil)
+            #expect(window.editorsOpened == 0)
+        }
+    }
+
     @Test("A link to a deck that no longer exists says so above the card")
     func missingDeckDuringASession() async throws {
         try await withWindow { window in

@@ -14,13 +14,15 @@ public final class AddNoteOpener {
     public static let quickActionType = "io.github.amemiya02.hayaki.add-note"
 
     /// The learner asked to add a note and the editor has not opened for it yet.
-    public private(set) var isRequested = false
+    public var isRequested: Bool { requestedAt != nil }
+    /// When the learner asked for that.
+    private(set) var requestedAt: ContinuousClock.Instant?
 
     public init() {}
 
     /// Opens the note editor as soon as the app can show it.
     public func request() {
-        isRequested = true
+        requestedAt = requestedAt ?? .now
     }
 
     /// Handles a Home Screen quick action. Returns whether it was one of
@@ -34,7 +36,7 @@ public final class AddNoteOpener {
 
     /// Clears the request, returning whether there was one.
     public func takeRequest() -> Bool {
-        defer { isRequested = false }
+        defer { requestedAt = nil }
         return isRequested
     }
 }
