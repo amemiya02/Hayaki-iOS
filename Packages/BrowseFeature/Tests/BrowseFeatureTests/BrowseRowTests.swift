@@ -206,6 +206,34 @@ struct BrowseRowTests {
         #expect(CardRow.plainMath(in: text) == plain)
     }
 
+    @Test("Math is found in any text where this pattern finds it")
+    nonisolated func plainMathOfRandomText() {
+        let pattern = /\\\((.*?)\\\)|\\\[(.*?)\\\]/.dotMatchesNewlines()
+        let parts = [
+            #"\("#, #"\)"#, #"\["#, #"\]"#, #"\("#, #"\)"#, #"\mathrm{"#, #"\text{"#, "\\", "(", ")", "[", "]", "{", "}",
+            "a", " ", "\n", "\r\n", "\u{301}", "\u{200D}", "🔉", "好",
+        ]
+        var random = RepeatableRandom()
+        for _ in 0..<5000 {
+            let text = (0..<Int.random(in: 0...16, using: &random)).map { _ in parts.randomElement(using: &random)! }.joined()
+            let plain = text.replacing(pattern) { math in
+                CardRow.withoutTextCommands(math.1 ?? math.2 ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            #expect(CardRow.plainMath(in: text) == plain, "\(text.debugDescription)")
+        }
+    }
+
+    @Test("A long text with many math marks that are never closed takes no longer than one with few")
+    nonisolated func plainMathOfUnclosedMarks() {
+        func time(marks: Int) -> Duration {
+            let text = String(repeating: #"\( "# + String(repeating: "word ", count: 40_000 / marks), count: marks)
+            return (0..<3).map { _ in
+                ContinuousClock().measure { #expect(CardRow.plainMath(in: text) == text) }
+            }.min()!
+        }
+        #expect(time(marks: 100) < time(marks: 2) * 8)
+    }
+
     @Test("A long answer leaves the Deck and the Card Template in sight, and room that they do not need is the answer's")
     func sharedLine() {
         // All of it fits.
@@ -218,6 +246,19 @@ struct BrowseRowTests {
         // A short answer gives its room to a long Deck.
         #expect(SharedLine.widths([30, 300], in: 200) == [30, 170])
         #expect(SharedLine.widths([300], in: 200) == [200])
+    }
+}
+
+/// The same numbers in every run (SplitMix64).
+private struct RepeatableRandom: RandomNumberGenerator {
+    private var state: UInt64 = 20_270_101
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var number = state
+        number = (number ^ (number >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        number = (number ^ (number >> 27)) &* 0x94D0_49BB_1331_11EB
+        return number ^ (number >> 31)
     }
 }
 

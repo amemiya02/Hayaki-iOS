@@ -121,16 +121,46 @@ public struct CardRow: Identifiable, Equatable, Sendable {
 
     /// The text with the math in it, between \( and \) or \[ and \], as plain
     /// text: without those marks, and with x for \mathrm{x} and \text{x}. Other
-    /// commands stay as they are.
+    /// commands stay as they are. Scanned by hand, since a regex looks for the
+    /// closing mark anew from each opening one that has none.
     static func plainMath(in text: String) -> String {
-        text.replacing(/\\\((.*?)\\\)|\\\[(.*?)\\\]/.dotMatchesNewlines()) { math in
-            withoutTextCommands(math.1 ?? math.2 ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        var plain = "", rest = text[...], searched = text.startIndex
+        // The closing marks that the text has no more of.
+        var missing: Set<Character> = []
+        while let mark = text[searched...].firstIndex(of: "\\") {
+            searched = text.index(after: mark)
+            let closing: Character? = switch text[searched...].first {
+            case "(": ")"
+            case "[": "]"
+            default: nil
+            }
+            guard let closing, !missing.contains(closing) else { continue }
+            let math = text[text.index(after: searched)...]
+            guard let end = firstMark(closing, in: math) else {
+                missing.insert(closing)
+                continue
+            }
+            plain += rest[..<mark]
+            plain += withoutTextCommands(math[..<end]).trimmingCharacters(in: .whitespacesAndNewlines)
+            rest = math[end...].dropFirst(2)
+            searched = rest.startIndex
         }
+        return plain + rest
+    }
+
+    /// Where the first backslash is that this character follows.
+    private static func firstMark(_ character: Character, in text: Substring) -> String.Index? {
+        var rest = text
+        while let mark = rest.firstIndex(of: "\\") {
+            rest = rest[mark...].dropFirst()
+            if rest.first == character { return mark }
+        }
+        return nil
     }
 
     /// Math with x for \mathrm{x} and \text{x}, where x may have braces of its
     /// own. Scanned by hand, which takes half the time of a regex.
-    private static func withoutTextCommands(_ math: Substring) -> String {
+    static func withoutTextCommands(_ math: Substring) -> String {
         var plain = "", rest = math
         // For each brace that is open, whether it goes with its command.
         var goes: [Bool] = []
