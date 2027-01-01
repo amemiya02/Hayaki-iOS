@@ -135,7 +135,7 @@ The 0.4.2 icon ("Index Fold") is a paper Card (#FAF8F4) with a terracotta bookma
 
 Dark mode inverts the accent to paper: the Study action is a pale pill on a near-black canvas. Lightness and chroma separate it from the signals, not luminance contrast. Paper is near-white and almost grey (OKLab lightness 0.95, chroma 0.01); the dark signals sit at lightness 0.82–0.84 with chroma 0.07–0.12. Its OKLab distance to the nearest signal (Learning) is 0.134. 0.4.2's mint was 0.059 from Due on Android.
 
-On iOS, canvas and surfaces may stay on the system grouped backgrounds with the Theme's existing tint (4% in light mode, 6% in dark, none in black); the values above are the reference and what Android uses.
+On iOS, canvas and surfaces may stay on the system grouped backgrounds with the Theme's existing tint (4% in light mode, 6% in dark, none in black); the values above are the reference and what Android uses. Every `Form` and `List` in the iOS app (pushed screens and sheets included) applies `.hayakiScrollBackground()` so the Theme's canvas never falls back to system grey.
 
 ### 4.3 Signal colours (all Themes)
 
@@ -311,7 +311,7 @@ Shown when the session's Deck has nothing left.
 1. Neutral check glyph, headline "{Deck} is done for today".
 2. When next: "Next card in 8 min" (learning Cards pending) or "New day starts at 04:00" (rollover hour from preferences).
 3. Session summary in one surface: Cards studied, time, % answered Good or Easy, and a thin bar of Again/Hard/Good/Easy shares. At iOS's accessibility sizes the three figures stand one per row.
-4. Primary button: "Continue with {next Deck} · 4" when another Deck in list order has Cards due; else "Back to Decks". On iOS it is pinned at the bottom in the place, height and margins of Show Answer (§5.5), on the opaque canvas, and the list scrolls clear of it: "Continue" over the Deck name on a line of its own, cut in its middle when long, with the count always whole at trailing; VoiceOver reads "Continue with {next Deck}". It takes no tap or Return in the first 400 ms after it appears, nor after the next Deck is found or changes, so a press meant for the last Card cannot press it.
+4. Primary button: "Continue with {next Deck} · 4" when another Deck in list order has Cards due; else "Back to Decks". On iOS it is pinned at the bottom in the place, height and margins of Show Answer (§5.5), on the opaque canvas, and the list scrolls clear of it: "Continue" over the Deck name on a line of its own, cut in its middle when long, with the count always whole at trailing (at accessibility sizes the count sits beside "Continue" so the Deck name gets the full width below and "Continue" never truncates); VoiceOver reads "Continue with {next Deck}". It takes no tap or Return in the first 400 ms after it appears, nor after the next Deck is found or changes, so a press meant for the last Card cannot press it.
 5. Secondary actions as a list: Custom Study, Deck Options, and when relevant Unbury ("3 buried Cards"), Rebuild and Empty for Filtered Decks.
 6. Deck description, if any, collapsed under "About this Deck".
 
@@ -346,8 +346,8 @@ Native on iOS. On Android, Stats is an Anki Page and gets Harmonisation only: Th
 
 1. Scope chip: "All Decks" by default; tap to choose a Deck or enter a search (iOS's existing search scope).
 2. Today tiles: Reviews, Time, Correct %, Days studied (last 30 days, "18 of 30"). No streak, per DESIGN.md ([decision 2](#10-decisions-for-the-owner)).
-3. Period control (1 month, 3 months, 1 year, Deck life) above the charts it affects, below Today.
-4. Charts, all of today's in today's order: Future Due (30 days by default), Calendar, Reviews, Card Counts, Intervals, Ease/Difficulty, True Retention, Hourly, Buttons, Added. Chart-level options (cumulative, include suspended) move into each chart's `⋯`.
+3. Period control (1 month, 3 months, 1 year, Deck life) pinned below the navigation bar above the charts it affects, below Today.
+4. Charts, all of today's in today's order: Future Due (starts at Today, with Overdue summed into one bar before it, average over coming days, and Overdue listed as its own row), Calendar (five quantile-based levels, Less…More legend, compact year stepper in the header when more than one year exists), Reviews (legend shows only series with reviews; Days Studied row removed; Average on Days Studied shown only when it differs from the period average), Card Counts (quiet zeros in `ink-3` without a percentage, dots at 30%), Intervals, Ease/Difficulty (one-line summary when every card falls in a single bin), True Retention (compact Young | Mature | All table with expandable review counts, falling back to stacked blocks at accessibility sizes), Hourly (two aligned plots: Correct % over Reviews, with localized hour labels matching the reading), Buttons, Added. Day axes label both ends ("30 days ago", "Today"); running totals draw a smooth line with a light area fill. Chart-level options (cumulative, include suspended, Show Backlog) move into each chart's `⋯`.
 5. Copy fixes: "1 day" / "{n} days" plurals; "About 0 cards" becomes "No cards"; "By kind" sentence becomes a labelled list.
 
 The bar's `⋯` keeps Export PDF. First day of the week moves to More → App → General. Android keeps the Statistics Deck filter and PDF export ([ADR-0007](https://github.com/amemiya02/Hayaki/blob/main/docs/adr/0007-shared-hayaki-product.md)).
@@ -379,11 +379,13 @@ No FAB, no Study action, no Sync badge until an account exists.
 
 ### 6.9 Sync
 
-Status lives in one place per screen: the Decks bar button (idle, syncing with progress ring, error dot) and the More account card. Errors open a sheet with the message and the action (Retry, Sign in, Full sync choice) instead of a toast. On iPhone the sync strip (progress, Cancel, the failure reason and Retry) keeps its 0.4.2 place in the tab bar accessory on every tab, and replaces the Study action while it shows. On iPad it stays at the foot of the sidebar.
+Status lives in one place per screen: the Decks bar button (idle, syncing with progress ring, error dot) and the More account card. Errors open a sheet with the message and the action (Retry, Sign in, Full sync choice) instead of a toast. On iPhone the sync strip (progress, Cancel, the failure reason and Retry) keeps its 0.4.2 place in the tab bar accessory on every tab, and replaces the Study action while it shows. On iPad it stays at the foot of the sidebar. On the iOS Sync screen, the signed-in section heading reads "Account" for AnkiWeb and "Your Sync Server" only when a self-hosted server is set; after a full download that backed up the previous collection, the status message names the actual Files folder (`Backups` for the original profile, `Profile Backups` for added profiles).
 
 ### 6.10 Deck Options and other Anki Pages
 
-Harmonisation only: Theme accent for controls inside the page, the app's canvas colour behind the WebView, the native bar above it. Content and layout stay Anki's.
+On Android, Anki Pages get Harmonisation only: Theme accent for controls inside the page, the app's canvas colour behind the WebView, the native bar above it; content and layout stay Anki's.
+
+On iOS, Deck Options is native: a searchable form whose first page keeps Preset, Daily Limits (showing active "This deck" and "Today only" override numbers), New Cards, Lapses and FSRS, while less-used groups (FSRS Parameters, Display Order, Burying, Audio, Timers, Auto Advance, Easy Days and Advanced) open from summary rows. Numeric rows place their units after the field, and Easy Days uses a 7-column day grid at standard text sizes.
 
 ### 6.11 Large screens (Phase 5)
 
@@ -434,6 +436,11 @@ All three languages ship together. Chinese and Japanese drafts below need the ow
 | `stats_days_studied` | Days studied | 学习天数 | 学習日数 |
 
 "Sync with AnkiWeb" and "Transfer with a file" reuse the existing strings (`paper_welcome_sync` and `paper_sync_from_ankiweb` on Android). Plurals use ICU / `.stringsdict` / `<plurals>` (English "1 card", "2 cards"); Chinese and Japanese have one form. Rating names, Deck, Card, Note and Custom Study come from the Engine's existing translations, never re-translated.
+
+Shared Anki state and action terms stay uniform across every iOS string catalog (enforced by `TerminologyCatalogTests`):
+
+- **简体中文**: Bury = 搁置, Unbury = 取消搁置, Buried = 已搁置; Suspend = 暂停; Mature = 已熟练, Young = 欠熟练; New count/queue = 未学习 ("New Cards" stays 新卡片).
+- **日本語**: Suspend = 休止, Suspended = 休止中, Unsuspend = 休止を解除; Bury / Buried = 今日の学習から除外, Unbury = 今日の学習に戻す (Deck Options sibling burying keeps the Engine's 出題を分ける / 同じ日に表示しない); Mature = 定着, Young = 定着前; New = 新規.
 
 ## 8. Platform implementation notes
 

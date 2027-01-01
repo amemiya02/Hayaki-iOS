@@ -7,8 +7,8 @@ Packages/
   AnkiCore/           Core Client (typed async calls into Anki's core)
   CollectionStore/    CollectionStore library, with SearchSyntax: what every field that takes an Anki search
                       does about curly quotes; CollectionTesting library for tests only
-  HayakiAppearance/   Themes and tokens (HayakiTheme, hayakiBackground, hayakiNumeric); StatusViews:
-                      inlineErrorBanner(_:) with InlineErrorBanner, and loadingPlaceholder()
+  HayakiAppearance/   Themes and tokens (HayakiTheme, hayakiBackground, hayakiScrollBackground, hayakiNumeric);
+                      StatusViews: inlineErrorBanner(_:) with InlineErrorBanner, and loadingPlaceholder()
   AppShell/           AppModel (opens the collection at launch), RootView, SectionsView (tabs / sidebar),
                       WelcomeScreen; HayakiCommands (the app's menu commands: AddNoteCommands and
                       StudyCommands); AddNoteOpener (the Home Screen quick action and App Shortcut ask for
@@ -16,9 +16,9 @@ Packages/
                       app: Add Note, a deck's options, an import)
   DecksFeature/       DeckListModel, DeckListScreen, DecksSection
   DeckOptionsFeature/ DeckOptionsModel (edits the core's own deck options messages in place), DeckOptionsScreen
-                      (a sheet, opened from a deck's Options menu item)
+                      (a searchable sheet with summary rows for less-used pages, opened from a deck's Options menu)
   BrowseFeature/      CardBrowserModel (search, rows fetched a page at a time, quick filters, selection,
-                      undoable bulk actions), BrowseScreen, CardDetailModel, CardDetailScreen
+                      undoable bulk actions), BrowseScreen, CardDetailModel, CardInfoScreen
   StatisticsFeature/  StatisticsModel and native views for today, card counts and ratings
   SettingsFeature/    SettingsScreen: one row per area
   PackagesFeature/    PackageImportModel, the import sheets (packageImport(_:)), ImportPackageButton;
@@ -39,7 +39,8 @@ Packages/
                       (syncProgressAccessory(_:) on the tab view, syncProgressInset() on each tab's
                       content for iOS 26.0); tests sync against a real sync server, see below
   ReminderFeature/    ReminderModel, ReminderScreen (the daily reminder); DeckReminderModel, DeckReminderScreen
-                      (reminders of one deck); ReminderSchedule (plans the local notifications)
+                      (reminders of one deck); ReminderSchedule (plans the local notifications). Depends on
+                      AnkiCore, CollectionStore and HayakiAppearance
   ExtensionBridge/    The App Group files the app and its extensions exchange (deck snapshot, shared notes),
                       and DeckLink, the links that widgets open
 Extensions/           Share (the share sheet) and Widgets; they never open the collection
@@ -78,7 +79,7 @@ Screens are created with the open `CollectionStore` (`DeckListScreen(store:)`), 
 - Every package is listed in `project.yml`. The app and its extensions have the same version and build number.
 - `run()` subscribes before it loads, and changes to the collection go through `store.modify`, as described above.
 - Every string is looked up in its package's bundle, is in its catalog, and has finished `zh-Hans` and `ja` translations. English varies by plural where a string counts a noun.
-- Text uses system text styles: no SF Rounded, italics, letter-spacing, capitals, custom fonts or fixed sizes. Colours come from `HayakiAppearance`. A file that animates reads `accessibilityReduceMotion`. See [Ink & Signal](specs/ink-and-signal.md), sections 4 and 7.
+- Text uses system text styles: no SF Rounded, italics, letter-spacing, capitals, custom fonts or fixed sizes. Colours come from `HayakiAppearance`. Every `Form` and `List` sets `.hayakiScrollBackground()` (or hides the scroll background over a custom `HayakiBackground`; the Share extension is the only allow-listed exception). A file that animates reads `accessibilityReduceMotion`. See [Ink & Signal](specs/ink-and-signal.md), sections 4 and 7.
 - The app has no `try!`, `as!`, `fatalError` or `print`. A comment above each `@unchecked Sendable` says why it is safe.
 - No `TODO`, `FIXME` or `HACK`: finish the work, or open an issue.
 
