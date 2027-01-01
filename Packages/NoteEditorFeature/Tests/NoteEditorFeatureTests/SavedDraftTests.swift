@@ -126,6 +126,24 @@ struct SavedDraftTests {
 
     enum Content: CaseIterable { case field, tag, typedTag, image }
 
+    @Test("A note that came back with only a tag is no longer called restored once the tag is removed", arguments: [false, true])
+    func removesTheOnlyTag(hasText: Bool) async throws {
+        try await withTemporaryCollection { store in
+            try await leaveEditor(of: store) { editor in
+                editor.addTags("verbs")
+                if hasText { editor.setText("tener", ofField: 0) }
+            }
+            let editor = NoteEditorModel(keepingDraftIn: store)
+            await editor.load()
+            #expect(editor.showsRestoredDraft)
+
+            editor.removeTag("verbs")
+
+            #expect(editor.hasChanges == hasText)
+            #expect(editor.showsRestoredDraft == hasText)
+        }
+    }
+
     @Test("Starting over goes back to the note type and deck a new editor opens with")
     func startsOver() async throws {
         try await withTemporaryCollection { store in

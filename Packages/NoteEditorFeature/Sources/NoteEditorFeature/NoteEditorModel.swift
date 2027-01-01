@@ -113,8 +113,9 @@ public final class NoteEditorModel {
     /// Where the note being added is kept while the app is away, if at all.
     @ObservationIgnored private var draftFile: DraftFile?
     private var restoredFields: [EditableField]?
-    /// Whether the editor opened with a note begun earlier, still as it was.
-    public var showsRestoredDraft: Bool { restoredFields != nil && restoredFields == fields }
+    /// Whether the editor opened with a note begun earlier, its fields still as
+    /// they were. Without its only tag, nothing of it is left.
+    public var showsRestoredDraft: Bool { restoredFields != nil && restoredFields == fields && hasChanges }
     public var isImageOcclusion: Bool { occlusionFields != nil }
 
     public init(store: CollectionStore, editingNoteID: Int64? = nil, homeDeckID: Int64? = nil) {
