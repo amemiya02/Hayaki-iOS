@@ -34,20 +34,30 @@ struct StudySessionTests {
             try await store.addBasicNotes(count: 3, toDeck: spanish)
             let session = StudySessionModel(store: store, deckID: spanish)
 
-            // The minutes at the moment the first card is shown.
+            let bundle = try #require(Bundle.module.url(forResource: "en", withExtension: "lproj").flatMap(Bundle.init(url:)))
+            let english = Locale(identifier: "en_US")
+
+            // The minutes at the moment the first card is shown, and what
+            // VoiceOver reads then.
             let minutesWithFirstCard = Mutex<Int?>(-1)
+            let spokenWithFirstCard = Mutex("")
             withObservationTracking { _ = session.state } onChange: {
                 MainActor.assumeIsolated {
                     let minutes: Int? = session.remainingMinutes
                     minutesWithFirstCard.withLock { $0 = minutes }
+                    let spoken = session.barCounts.accessibilityLabel(bundle: bundle, locale: english)
+                    spokenWithFirstCard.withLock { $0 = spoken }
                 }
             }
             await session.start()
 
             #expect(session.state.question != nil)
             #expect(minutesWithFirstCard.withLock { $0 } == nil)
+            #expect(spokenWithFirstCard.withLock { $0 } == "3 new, 0 learning, 0 due, current: new.")
             // 3 × 20 s, without history.
             #expect(session.remainingMinutes == 1)
+            #expect(session.barCounts.accessibilityLabel(bundle: bundle, locale: english)
+                == "3 new, 0 learning, 0 due, current: new, about 1 minute.")
         }
     }
 

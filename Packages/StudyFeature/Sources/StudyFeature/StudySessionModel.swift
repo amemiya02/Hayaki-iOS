@@ -138,10 +138,7 @@ public final class StudySessionModel {
     /// The study bar's counts with their words, the current queue and the
     /// remaining time.
     var barCounts: StudyBarCounts {
-        StudyBarCounts(
-            counts: counts, current: activeQueue,
-            minutes: (estimate ?? StudyEstimate()).remainingMinutes(for: counts)
-        )
+        StudyBarCounts(counts: counts, current: activeQueue, minutes: remainingMinutes)
     }
 
     public enum LeechFeedback: Equatable, Sendable {

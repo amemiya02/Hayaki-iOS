@@ -47,6 +47,25 @@ struct StudyBarTests {
         #expect(StudyBarCounts.minutesText(9, bundle: bundle, locale: locale) == minutes)
     }
 
+    @Test(
+        "From 60 minutes on the time is in hours and minutes, as in the deck list",
+        arguments: [
+            ("en", 59, "59 min", "about 59 minutes."), ("en", 60, "1 hr", "about 1 hour."),
+            ("en", 157, "2 hr 37 min", "about 2 hours, 37 minutes."),
+            ("zh-Hans", 59, "59 分钟", "约 59 分钟。"), ("zh-Hans", 157, "2小时37分钟", "约 2小时37分钟。"),
+            ("ja", 59, "59分", "約59分。"), ("ja", 157, "2時間37分", "約2時間 37分。"),
+        ]
+    )
+    func hours(language: String, minutes: Int, text: String, spoken: String) throws {
+        let bundle = try bundle(language)
+        let locale = Locale(identifier: language)
+        #expect(StudyBarCounts.minutesText(minutes, bundle: bundle, locale: locale) == text)
+        for current in [StudyBarCounts.Queue.due, nil] {
+            let status = StudyBarCounts(counts: StudyCounts(new: 8, learning: 1, due: 12), current: current, minutes: minutes)
+            #expect(status.accessibilityLabel(bundle: bundle, locale: locale).hasSuffix(spoken))
+        }
+    }
+
     @Test("Without review history each card takes 20 seconds and none fails")
     func estimateWithoutHistory() {
         let estimate = StudyEstimate()

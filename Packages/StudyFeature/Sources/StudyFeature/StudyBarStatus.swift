@@ -119,8 +119,9 @@ struct StudyBarCounts: Equatable {
     let counts: StudyCounts
     /// The queue the card on screen came from.
     let current: Queue?
-    /// About how many minutes the cards left will take.
-    let minutes: Int
+    /// About how many minutes the cards left will take; nil until the
+    /// averages are read.
+    let minutes: Int?
 
     struct Segment: Equatable, Identifiable {
         let queue: Queue
@@ -158,26 +159,54 @@ struct StudyBarCounts: Equatable {
     }
 
     /// What VoiceOver reads, whether or not the words fit on screen:
-    /// "8 new, 1 learning, 12 due, current: due, about 9 minutes."
+    /// "8 new, 1 learning, 12 due, current: due, about 9 minutes." The time
+    /// is left out while it is not known, as on screen.
     func accessibilityLabel(bundle: Bundle = .module, locale: Locale = .current) -> String {
         let (new, learning, due) = (counts.new, counts.learning, counts.due)
-        guard let current else {
-            return String(
-                localized: "\(new) new, \(learning) learning, \(due) due, about \(minutes) minutes.",
+        let queue = current.map { Self.word(for: $0, bundle: bundle, locale: locale) }
+        let time = minutes.map { Self.spokenMinutes($0, bundle: bundle, locale: locale) }
+        return switch (queue, time) {
+        case (let queue?, let time?):
+            String(
+                localized: "\(new) new, \(learning) learning, \(due) due, current: \(queue), about \(time).",
                 bundle: bundle, locale: locale,
-                comment: "VoiceOver label of the study bar's counts when no card is shown."
+                comment: "VoiceOver label of the study bar's counts: the cards left in each queue, the queue of the card on screen (one of the words new, learning, due) and about how long they take, such as \"9 minutes\" or \"2 hours, 37 minutes\"."
+            )
+        case (let queue?, nil):
+            String(
+                localized: "\(new) new, \(learning) learning, \(due) due, current: \(queue).",
+                bundle: bundle, locale: locale,
+                comment: "VoiceOver label of the study bar's counts until the time left is known: the cards left in each queue and the queue of the card on screen (one of the words new, learning, due)."
+            )
+        case (nil, let time?):
+            String(
+                localized: "\(new) new, \(learning) learning, \(due) due, about \(time).",
+                bundle: bundle, locale: locale,
+                comment: "VoiceOver label of the study bar's counts when no card is shown: the cards left in each queue and about how long they take, such as \"9 minutes\"."
+            )
+        case (nil, nil):
+            String(
+                localized: "\(new) new, \(learning) learning, \(due) due.",
+                bundle: bundle, locale: locale,
+                comment: "VoiceOver label of the study bar's counts when no card is shown and the time left is not known."
             )
         }
-        let queue = Self.word(for: current, bundle: bundle, locale: locale)
-        return String(
-            localized: "\(new) new, \(learning) learning, \(due) due, current: \(queue), about \(minutes) minutes.",
-            bundle: bundle, locale: locale,
-            comment: "VoiceOver label of the study bar's counts: the cards left in each queue, the queue of the card on screen (one of the words new, learning, due) and the minutes left."
-        )
     }
 
-    /// The remaining time after the deck's name: "9 min".
+    /// The remaining time after the deck's name: "9 min", and from an hour on
+    /// "2 hr 37 min", as Decks writes it.
     static func minutesText(_ minutes: Int, bundle: Bundle = .module, locale: Locale = .current) -> String {
-        String(localized: "\(minutes) min", bundle: bundle, locale: locale, comment: "Study bar: the minutes the cards left will take, after the deck's name, as in \"N3 · 9 min\".")
+        guard minutes < 60 else { return duration(minutes, width: .condensedAbbreviated, locale: locale) }
+        return String(localized: "\(minutes) min", bundle: bundle, locale: locale, comment: "Study bar: the minutes the cards left will take when they are under an hour, after the deck's name, as in \"N3 · 9 min\".")
+    }
+
+    /// The same time in words: "9 minutes", "2 hours, 37 minutes".
+    private static func spokenMinutes(_ minutes: Int, bundle: Bundle, locale: Locale) -> String {
+        guard minutes < 60 else { return duration(minutes, width: .wide, locale: locale) }
+        return String(localized: "\(minutes) minutes", bundle: bundle, locale: locale, comment: "VoiceOver label of the study bar's counts: how long the cards left take when that is under an hour, as in \"about 9 minutes\".")
+    }
+
+    private static func duration(_ minutes: Int, width: Duration.UnitsFormatStyle.UnitWidth, locale: Locale) -> String {
+        Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: width).locale(locale))
     }
 }

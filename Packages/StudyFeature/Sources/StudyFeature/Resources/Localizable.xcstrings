@@ -53,7 +53,7 @@
       }
     },
     "%lld min" : {
-      "comment" : "Study bar: the minutes the cards left will take, after the deck's name, as in \"N3 · 9 min\".",
+      "comment" : "Study bar: the minutes the cards left will take when they are under an hour, after the deck's name, as in \"N3 · 9 min\".",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -69,32 +69,22 @@
         }
       }
     },
-    "%lld new, %lld learning, %lld due, current: %@, about %lld minutes." : {
-      "comment" : "VoiceOver label of the study bar's counts: the cards left in each queue, the queue of the card on screen (one of the words new, learning, due) and the minutes left.",
+    "%lld minutes" : {
+      "comment" : "VoiceOver label of the study bar's counts: how long the cards left take when that is under an hour, as in \"about 9 minutes\".",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld new, %2$lld learning, %3$lld due, current: %4$@, about %#@minutes@."
-          },
-          "substitutions" : {
-            "minutes" : {
-              "argNum" : 5,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg minute"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg minutes"
-                    }
-                  }
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minute"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minutes"
                 }
               }
             }
@@ -103,58 +93,81 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新規%1$lld枚、学習中%2$lld枚、復習待ち%3$lld枚、現在：%4$@、約%5$lld分。"
+            "value" : "%lld分"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新卡片 %1$lld 张，学习中 %2$lld 张，待复习 %3$lld 张，当前：%4$@，约 %5$lld 分钟。"
+            "value" : "%lld 分钟"
           }
         }
       }
     },
-    "%lld new, %lld learning, %lld due, about %lld minutes." : {
-      "comment" : "VoiceOver label of the study bar's counts when no card is shown.",
+    "%lld new, %lld learning, %lld due, current: %@, about %@." : {
+      "comment" : "VoiceOver label of the study bar's counts: the cards left in each queue, the queue of the card on screen (one of the words new, learning, due) and about how long they take, such as \"9 minutes\" or \"2 hours, 37 minutes\".",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld new, %2$lld learning, %3$lld due, about %#@minutes@."
-          },
-          "substitutions" : {
-            "minutes" : {
-              "argNum" : 4,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg minute"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg minutes"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新規%1$lld枚、学習中%2$lld枚、復習待ち%3$lld枚、約%4$lld分。"
+            "value" : "新規%1$lld枚、学習中%2$lld枚、復習待ち%3$lld枚、現在：%4$@、約%5$@。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新卡片 %1$lld 张，学习中 %2$lld 张，待复习 %3$lld 张，约 %4$lld 分钟。"
+            "value" : "新卡片 %1$lld 张，学习中 %2$lld 张，待复习 %3$lld 张，当前：%4$@，约 %5$@。"
+          }
+        }
+      }
+    },
+    "%lld new, %lld learning, %lld due, current: %@." : {
+      "comment" : "VoiceOver label of the study bar's counts until the time left is known: the cards left in each queue and the queue of the card on screen (one of the words new, learning, due).",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新規%1$lld枚、学習中%2$lld枚、復習待ち%3$lld枚、現在：%4$@。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新卡片 %1$lld 张，学习中 %2$lld 张，待复习 %3$lld 张，当前：%4$@。"
+          }
+        }
+      }
+    },
+    "%lld new, %lld learning, %lld due, about %@." : {
+      "comment" : "VoiceOver label of the study bar's counts when no card is shown: the cards left in each queue and about how long they take, such as \"9 minutes\".",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新規%1$lld枚、学習中%2$lld枚、復習待ち%3$lld枚、約%4$@。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新卡片 %1$lld 张，学习中 %2$lld 张，待复习 %3$lld 张，约 %4$@。"
+          }
+        }
+      }
+    },
+    "%lld new, %lld learning, %lld due." : {
+      "comment" : "VoiceOver label of the study bar's counts when no card is shown and the time left is not known.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新規%1$lld枚、学習中%2$lld枚、復習待ち%3$lld枚。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新卡片 %1$lld 张，学习中 %2$lld 张，待复习 %3$lld 张。"
           }
         }
       }
