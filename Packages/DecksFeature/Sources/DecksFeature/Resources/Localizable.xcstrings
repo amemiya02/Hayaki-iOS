@@ -833,7 +833,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新卡片 %lld 张，学习中 %lld 张，待复习 %lld 张"
+            "value" : "未学习 %lld 张，学习中 %lld 张，待复习 %lld 张"
           }
         }
       }
@@ -1714,7 +1714,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新卡片 %lld"
+            "value" : "未学习 %lld"
           }
         }
       }
@@ -1845,7 +1845,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新卡片 %lld 张，学习中 %lld 张，待复习 %lld 张。"
+            "value" : "未学习 %lld 张，学习中 %lld 张，待复习 %lld 张。"
           }
         }
       }

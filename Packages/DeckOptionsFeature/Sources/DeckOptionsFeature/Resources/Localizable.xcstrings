@@ -158,7 +158,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "日をまたぐ学習中の兄弟カードを延期"
+            "value" : "日をまたぐ学習中の関連カードを同じ日に表示しない"
           }
         },
         "zh-Hans" : {
@@ -175,7 +175,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新規の兄弟カードを延期"
+            "value" : "新規の関連カードを同じ日に表示しない"
           }
         },
         "zh-Hans" : {
@@ -192,7 +192,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "復習中の兄弟カードを延期"
+            "value" : "復習の関連カードを同じ日に表示しない"
           }
         },
         "zh-Hans" : {
@@ -209,7 +209,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "延期"
+            "value" : "出題を分ける"
           }
         },
         "zh-Hans" : {
@@ -1246,7 +1246,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カードを学習すると、同じノートから作られた他のカードは翌日まで延期されます。"
+            "value" : "カードを学習すると、同じノートから作られた他のカードは今日の学習から除外され、翌日に回されます。"
           }
         },
         "zh-Hans" : {
@@ -1535,13 +1535,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カードを保留"
+            "value" : "カードを今日の学習から除外"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暂缓卡片"
+            "value" : "搁置卡片"
           }
         }
       }
@@ -3023,7 +3023,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カードを対象外にする"
+            "value" : "カードを休止"
           }
         },
         "zh-Hans" : {
@@ -3039,7 +3039,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "苦手カードを保留"
+            "value" : "苦手カードを休止"
           }
         },
         "zh-Hans" : {
@@ -3367,7 +3367,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新卡片 %lld"
+            "value" : "未学习 %lld"
           }
         }
       }
@@ -3604,7 +3604,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新卡片"
+            "value" : "未学习"
           }
         }
       }

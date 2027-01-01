@@ -445,7 +445,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "延期中"
+            "value" : "今日の学習から除外"
           }
         },
         "zh-Hans" : {
@@ -1744,7 +1744,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保留中"
+            "value" : "休止中"
           }
         },
         "zh-Hans" : {
@@ -1779,7 +1779,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld枚のカードを保留しました"
+            "value" : "%lld枚のカードを休止しました"
           }
         },
         "zh-Hans" : {
@@ -1950,7 +1950,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld枚のカードの保留を解除しました"
+            "value" : "%lld枚のカードの休止を解除しました"
           }
         },
         "zh-Hans" : {
@@ -2710,7 +2710,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新卡片"
+            "value" : "未学习"
           }
         }
       }
@@ -3376,7 +3376,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一時保留を切り替える"
+            "value" : "今日の学習から除外を切り替え"
           }
         },
         "zh-Hans" : {

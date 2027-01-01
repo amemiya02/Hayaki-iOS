@@ -687,7 +687,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "延期中"
+            "value" : "今日の学習から除外"
           }
         },
         "zh-Hans" : {
@@ -939,13 +939,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "熟成"
+            "value" : "定着"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "熟练"
+            "value" : "已熟练"
           }
         }
       }
@@ -956,13 +956,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "熟成カードの正解率"
+            "value" : "定着カードの正解率"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "熟练卡片正确率"
+            "value" : "已熟练卡片正确率"
           }
         }
       }
@@ -979,7 +979,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新卡片"
+            "value" : "未学习"
           }
         }
       }
@@ -1143,7 +1143,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保留中"
+            "value" : "休止中"
           }
         },
         "zh-Hans" : {
@@ -1262,13 +1262,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未熟"
+            "value" : "定着前"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未熟练"
+            "value" : "欠熟练"
           }
         }
       }
@@ -2222,7 +2222,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保留中と延期中のカードを分ける"
+            "value" : "休止中と今日の学習から除外されたカードを分ける"
           }
         },
         "zh-Hans" : {
@@ -2451,13 +2451,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カード%1$@枚、うち%2$@が成熟"
+            "value" : "カード%1$@枚、うち%2$@が定着"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共 %1$@ 张卡片，其中 %2$@ 已成熟"
+            "value" : "共 %1$@ 张卡片，其中 %2$@ 已熟练"
           }
         }
       }

@@ -13,7 +13,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新卡片"
+            "value" : "未学习"
           }
         }
       }
@@ -116,7 +116,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新卡片 %1$lld 张，学习中 %2$lld 张，待复习 %3$lld 张，当前：%4$@，约 %5$@。"
+            "value" : "未学习 %1$lld 张，学习中 %2$lld 张，待复习 %3$lld 张，当前：%4$@，约 %5$@。"
           }
         }
       }
@@ -133,7 +133,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新卡片 %1$lld 张，学习中 %2$lld 张，待复习 %3$lld 张，当前：%4$@。"
+            "value" : "未学习 %1$lld 张，学习中 %2$lld 张，待复习 %3$lld 张，当前：%4$@。"
           }
         }
       }
@@ -150,7 +150,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新卡片 %1$lld 张，学习中 %2$lld 张，待复习 %3$lld 张，约 %4$@。"
+            "value" : "未学习 %1$lld 张，学习中 %2$lld 张，待复习 %3$lld 张，约 %4$@。"
           }
         }
       }
@@ -167,7 +167,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新卡片 %1$lld 张，学习中 %2$lld 张，待复习 %3$lld 张。"
+            "value" : "未学习 %1$lld 张，学习中 %2$lld 张，待复习 %3$lld 张。"
           }
         }
       }
@@ -424,13 +424,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保留中のカード %lld 枚"
+            "value" : "今日の学習から除外されたカード %lld 枚"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 张卡片已暂缓"
+            "value" : "%lld 张卡片已搁置"
           }
         }
       }
@@ -689,7 +689,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "苦手カードのため、一時停止しました。"
+            "value" : "苦手カードのため、休止しました。"
           }
         },
         "zh-Hans" : {
@@ -1192,22 +1192,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "双击间隔"
-          }
-        }
-      }
-    },
-    "Toolbar": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ツールバー"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "工具栏"
           }
         }
       }
@@ -2665,13 +2649,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保留"
+            "value" : "今日の学習から除外"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暂缓"
+            "value" : "搁置"
           }
         }
       }
@@ -2681,13 +2665,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カードを保留"
+            "value" : "カードを今日の学習から除外"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暂缓卡片"
+            "value" : "搁置卡片"
           }
         }
       }
@@ -2697,13 +2681,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ノートを保留"
+            "value" : "ノートを今日の学習から除外"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暂缓笔记"
+            "value" : "搁置笔记"
           }
         }
       }
@@ -2713,7 +2697,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "対象外"
+            "value" : "休止"
           }
         },
         "zh-Hans" : {
@@ -2729,7 +2713,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カードを対象外にする"
+            "value" : "カードを休止"
           }
         },
         "zh-Hans" : {
@@ -2745,7 +2729,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ノートを対象外にする"
+            "value" : "ノートを休止"
           }
         },
         "zh-Hans" : {
@@ -2761,13 +2745,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カードの保留を解除"
+            "value" : "カードを今日の学習に戻す"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取消暂缓卡片"
+            "value" : "取消搁置卡片"
           }
         }
       }
