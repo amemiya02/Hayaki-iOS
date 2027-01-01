@@ -333,26 +333,19 @@ private struct ActionRow: View {
 }
 
 /// The session in one surface: cards studied, the time, the share answered
-/// Good or Easy, and a thin bar of the ratings' shares in their colours.
+/// Good or Easy, and a thin bar of the ratings' shares in their colours. The
+/// three figures stand side by side, at accessibility sizes one per row.
 private struct SessionSummaryCard: View {
     let summary: SessionSummary
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
-                GridRow {
-                    figure(Text(summary.reviewed, format: .number)) {
-                        Text("Studied unit for \(summary.reviewed) cards", bundle: .module, comment: "Under the number of cards studied in the session, in the form that number takes: \"card studied\", \"cards studied\". Only the words: the number is shown larger above.")
-                    }
-                    .accessibilityIdentifier("finished-studied")
-                    figure(Text(verbatim: FinishedText.duration(summary.timeSpent))) {
-                        Text("Time", bundle: .module, comment: "Under the time spent studying in the session.")
-                    }
-                    if let percent = summary.ratings.goodOrEasyPercent {
-                        figure(Text(Double(percent) / 100, format: .percent.precision(.fractionLength(0)))) {
-                            Text(verbatim: String(localized: "\(Rating.good.name) or \(Rating.easy.name)", bundle: .module, comment: "Under the share of the session's reviews answered Good or Easy: the two ratings' names."))
-                        }
-                    }
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) { figures }
+            } else {
+                Grid(alignment: .topLeading, horizontalSpacing: 8, verticalSpacing: 8) {
+                    GridRow { figures }
                 }
             }
             RatingSharesBar(ratings: summary.ratings)
@@ -360,16 +353,50 @@ private struct SessionSummaryCard: View {
         .padding(.vertical, 6)
     }
 
-    private func figure(_ value: Text, @ViewBuilder label: () -> Text) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            value
-                .font(.title2.weight(.semibold))
-                .hayakiNumeric()
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            label()
-                .font(.footnote)
-                .foregroundStyle(SemanticColor.secondaryInk)
+    @ViewBuilder
+    private var figures: some View {
+        figure(Text(summary.reviewed, format: .number)) {
+            Text("Studied unit for \(summary.reviewed) cards", bundle: .module, comment: "Under the number of cards studied in the session, in the form that number takes: \"card studied\", \"cards studied\". Only the words: the number is shown larger above.")
+        }
+        .accessibilityIdentifier("finished-studied")
+        figure(Text(verbatim: FinishedText.duration(summary.timeSpent))) {
+            Text("Time", bundle: .module, comment: "Under the time spent studying in the session.")
+        }
+        if let percent = summary.ratings.goodOrEasyPercent {
+            figure(Text(Double(percent) / 100, format: .percent.precision(.fractionLength(0)))) {
+                Text(verbatim: String(localized: "\(Rating.good.name) or \(Rating.easy.name)", bundle: .module, comment: "Under the share of the session's reviews answered Good or Easy: the two ratings' names."))
+            }
+        }
+    }
+
+    private func figure(_ value: Text, label: () -> Text) -> some View {
+        let value = value
+            .font(.title2.weight(.semibold))
+            .hayakiNumeric()
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+        let label = label()
+            .font(.footnote)
+            .foregroundStyle(SemanticColor.secondaryInk)
+        return Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 0) {
+                        label
+                        Spacer(minLength: 12)
+                        value
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        label
+                        value
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    value
+                    label
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
