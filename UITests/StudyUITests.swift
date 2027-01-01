@@ -185,7 +185,7 @@ final class StudyUITests: XCTestCase {
         let next = app.buttons["finished-continue"]
         XCTAssertTrue(next.waitForExistence(timeout: 10))
         let nextDeck = try XCTUnwrap(next.label.components(separatedBy: "Continue with ").last)
-        next.tap()
+        next.tapPastPressGuard()
         XCTAssertTrue(app.buttons["show-answer"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.navigationBars.firstMatch.staticTexts[nextDeck].waitForExistence(timeout: 10), nextDeck)
         XCTAssertTrue(app.navigationBars.firstMatch.descendants(matching: .any)["study-counts"].exists)
@@ -294,5 +294,12 @@ extension XCUIElement {
     func waitForEnabled(timeout: TimeInterval) -> Bool {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND isEnabled == true"), object: self)
         return XCTWaiter().wait(for: [ready], timeout: timeout) == .completed
+    }
+
+    /// Taps the finished screen's main button, which takes no press in the
+    /// first 400 ms after it comes up or changes.
+    func tapPastPressGuard() {
+        Thread.sleep(forTimeInterval: 0.5)
+        tap()
     }
 }

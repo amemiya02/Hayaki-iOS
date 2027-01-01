@@ -32,7 +32,7 @@ final class StudyPerformanceUITests: XCTestCase {
         continuing.isInverted = true
         finishDeck()
         XCTAssertFalse(app.webViews.staticTexts.firstMatch.exists, "Nothing of the last card is left")
-        app.buttons["finished-continue"].tap()
+        app.buttons["finished-continue"].tapPastPressGuard()
         XCTAssertTrue(app.buttons["show-answer"].waitForEnabled(timeout: 60))
         wait(for: [continuing], timeout: 1)
     }
@@ -52,7 +52,7 @@ final class StudyPerformanceUITests: XCTestCase {
         measure(metrics: [firstCard]) {
             openGeography()
             XCTAssertTrue(app.buttons["finished-continue"].waitForExistence(timeout: 20))
-            app.buttons["finished-continue"].tap()
+            app.buttons["finished-continue"].tapPastPressGuard()
             XCTAssertTrue(app.buttons["show-answer"].waitForEnabled(timeout: 60))
             close()
         }

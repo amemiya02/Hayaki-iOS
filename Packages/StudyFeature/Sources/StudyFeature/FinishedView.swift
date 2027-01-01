@@ -28,6 +28,7 @@ struct FinishedView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var appeared = false
+    @State private var pressGuard = PressGuard()
 
     var body: some View {
         List {
@@ -116,7 +117,7 @@ struct FinishedView: View {
         Group {
             if let next = nextDeck {
                 Button {
-                    onContinue(next.deck)
+                    press { onContinue(next.deck) }
                 } label: {
                     ContinueLabel(next: next)
                         .mainButtonLabel(scale: buttonScale)
@@ -125,7 +126,9 @@ struct FinishedView: View {
                 .accessibilityValue(Text(verbatim: String(localized: "\(next.count) cards", bundle: .module, comment: "How many cards a deck has left today.")))
                 .accessibilityIdentifier("finished-continue")
             } else {
-                Button(action: onBack) {
+                Button {
+                    press(onBack)
+                } label: {
                     Text("Back to Decks", bundle: .module, comment: "Finished screen's main button when no other deck has cards left: closes the study screen.")
                         .mainButtonLabel(scale: buttonScale)
                 }
@@ -135,6 +138,12 @@ struct FinishedView: View {
         .buttonStyle(AccentFillButtonStyle())
         .hayakiProminentLabel()
         .keyboardShortcut(.defaultAction)
+        .onChange(of: nextDeck, initial: true) { pressGuard.buttonChanged() }
+    }
+
+    /// A tap or Return on the main button.
+    private func press(_ action: () -> Void) {
+        if pressGuard.accepts() { action() }
     }
 
     /// Custom Study, Deck Options, and when they apply Unbury, Rebuild and
@@ -175,6 +184,27 @@ struct FinishedView: View {
             })
         }
         return actions
+    }
+}
+
+/// Keeps a press meant for what was on screen a moment ago from the finished
+/// screen's main button. The button comes up where the learner was rating
+/// cards, and Continue can take the place of Back to Decks much later, when
+/// the next deck is found.
+struct PressGuard {
+    static let pause = Duration.milliseconds(400)
+
+    private var changedAt: ContinuousClock.Instant?
+
+    /// The button came up, or does something else now.
+    mutating func buttonChanged(at now: ContinuousClock.Instant = .now) {
+        changedAt = now
+    }
+
+    /// Whether the button takes a press now.
+    func accepts(at now: ContinuousClock.Instant = .now) -> Bool {
+        guard let changedAt else { return false }
+        return now - changedAt >= Self.pause
     }
 }
 

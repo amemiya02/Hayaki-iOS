@@ -309,7 +309,7 @@ Shown when the session's Deck has nothing left.
 1. Neutral check glyph, headline "{Deck} is done for today".
 2. When next: "Next card in 8 min" (learning Cards pending) or "New day starts at 04:00" (rollover hour from preferences).
 3. Session summary in one surface: Cards studied, time, % answered Good or Easy, and a thin bar of Again/Hard/Good/Easy shares.
-4. Primary button: "Continue with {next Deck} · 4" when another Deck in list order has Cards due; else "Back to Decks". On iOS it is pinned at the bottom in the place, height and margins of Show Answer (§5.5), on the opaque canvas, and the list scrolls clear of it: "Continue" over the Deck name on a line of its own, cut in its middle when long, with the count always whole at trailing; VoiceOver reads "Continue with {next Deck}".
+4. Primary button: "Continue with {next Deck} · 4" when another Deck in list order has Cards due; else "Back to Decks". On iOS it is pinned at the bottom in the place, height and margins of Show Answer (§5.5), on the opaque canvas, and the list scrolls clear of it: "Continue" over the Deck name on a line of its own, cut in its middle when long, with the count always whole at trailing; VoiceOver reads "Continue with {next Deck}". It takes no tap or Return in the first 400 ms after it appears, nor after the next Deck is found or changes, so a press meant for the last Card cannot press it.
 5. Secondary actions as a list: Custom Study, Deck Options, and when relevant Unbury ("3 buried Cards"), Rebuild and Empty for Filtered Decks.
 6. Deck description, if any, collapsed under "About this Deck".
 
