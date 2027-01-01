@@ -76,6 +76,8 @@ public struct DeckOptionsScreen: View {
             .disabled(isSaving)
             #if os(iOS)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search Deck Options", bundle: .module))
+            // Save and Cancel stay in reach while options are searched and changed.
+            .searchPresentationToolbarBehavior(.avoidHidingContent)
             #else
             .searchable(text: $query, prompt: Text("Search Deck Options", bundle: .module))
             #endif
