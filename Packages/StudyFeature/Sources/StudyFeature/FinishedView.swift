@@ -219,22 +219,62 @@ private struct ContinueLabel: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Continue", bundle: .module, comment: "Main button of the finished screen, over the name of the deck it goes on to, and button of the timebox notice: goes on studying.")
-                Text(verbatim: next.deck.name)
-                    .font(.footnote)
-                    .truncationMode(.middle)
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                // Keep the count beside "Continue" so the deck name gets the
+                // full width below and "Continue" never truncates on narrow
+                // screens at the largest accessibility sizes.
+                VStack(alignment: .leading, spacing: 2) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            title.fixedSize()
+                            Spacer(minLength: 0)
+                            count.fixedSize()
+                        }
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            title
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.5)
+                            Spacer(minLength: 0)
+                            count
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.5)
+                        }
+                    }
+                    deckName
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        title
+                        deckName
+                    }
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    count.fixedSize()
+                }
             }
-            .lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text(next.count, format: .number)
-                .font(.body)
-                .hayakiNumeric()
-                .fixedSize()
         }
         // The taller the button, the further its round ends reach in.
         .padding(.horizontal, dynamicTypeSize.isAccessibilitySize ? 8 : 0)
+    }
+
+    private var title: some View {
+        Text("Continue", bundle: .module, comment: "Main button of the finished screen, over the name of the deck it goes on to, and button of the timebox notice: goes on studying.")
+    }
+
+    private var deckName: some View {
+        Text(verbatim: next.deck.name)
+            .font(.footnote)
+            .lineLimit(1)
+            .truncationMode(.middle)
+    }
+
+    private var count: some View {
+        Text(next.count, format: .number)
+            .font(.body)
+            .hayakiNumeric()
     }
 }
 
