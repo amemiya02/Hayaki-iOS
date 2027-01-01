@@ -190,7 +190,7 @@
       }
     },
     "Continue with %@" : {
-      "comment" : "Finished screen's main button: studies the next deck with cards left today.",
+      "comment" : "VoiceOver label of the finished screen's main button: studies the next deck with cards left today.",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -1581,6 +1581,7 @@
       }
     },
     "Continue": {
+      "comment": "Main button of the finished screen, over the name of the deck it goes on to, and button of the timebox notice: goes on studying.",
       "localizations": {
         "ja": {
           "stringUnit": {

@@ -309,7 +309,7 @@ Shown when the session's Deck has nothing left.
 1. Neutral check glyph, headline "{Deck} is done for today".
 2. When next: "Next card in 8 min" (learning Cards pending) or "New day starts at 04:00" (rollover hour from preferences).
 3. Session summary in one surface: Cards studied, time, % answered Good or Easy, and a thin bar of Again/Hard/Good/Easy shares.
-4. Primary button: "Continue with {next Deck} · 4" when another Deck in list order has Cards due; else "Back to Decks".
+4. Primary button: "Continue with {next Deck} · 4" when another Deck in list order has Cards due; else "Back to Decks". On iOS it is pinned at the bottom in the place, height and margins of Show Answer (§5.5), on the opaque canvas, and the list scrolls clear of it: "Continue" over the Deck name on a line of its own, cut in its middle when long, with the count always whole at trailing; VoiceOver reads "Continue with {next Deck}".
 5. Secondary actions as a list: Custom Study, Deck Options, and when relevant Unbury ("3 buried Cards"), Rebuild and Empty for Filtered Decks.
 6. Deck description, if any, collapsed under "About this Deck".
 
@@ -417,6 +417,7 @@ All three languages ship together. Chinese and Japanese drafts below need the ow
 | `study_deck` | Study {deck} | 学习「{deck}」 | 「{deck}」を学習 |
 | `finished_title` | {deck} is done for today | 「{deck}」今天已完成 | 「{deck}」は今日の分が完了 |
 | `finished_continue` | Continue with {deck} | 继续学习「{deck}」 | 「{deck}」へ進む |
+| `finished_continue` on iOS, over the Deck name | Continue | 继续 | 続ける |
 | `finished_back` | Back to Decks | 返回牌组 | デッキ一覧に戻る |
 | `next_card_in` | Next card in {t} | 下一张卡片 {t} 后到期 | 次のカードは {t} 後 |
 | `new_day_at` | New day starts at {time} | 新的一天从 {time} 开始 | 新しい日は {time} に始まります |

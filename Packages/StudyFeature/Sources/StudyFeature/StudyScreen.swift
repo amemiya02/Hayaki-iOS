@@ -738,6 +738,7 @@ public struct StudyScreen: View {
                 deckName: deckName,
                 summary: summary,
                 nextDeck: model.nextDeck,
+                buttonScale: Double(preferences.answerButtonSize) / 100,
                 onContinue: { switchSession(to: $0) },
                 onBack: { dismiss() },
                 onStudyNow: { Task { await model.showNextCard() } },
@@ -867,10 +868,7 @@ public struct StudyScreen: View {
                 } onRate: { rating in
                     dispatch(rating.reviewerCommand)
                 }
-                .frame(maxWidth: 640)
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 8)
+                .answerBarPlacement()
             }
         }
     }

@@ -3,14 +3,18 @@ import SwiftUI
 
 /// The end of the session, or a deck with nothing left today: a neutral
 /// check and "{Deck} is done for today", when studying can go on, the
-/// session in one surface, then the way on (the next deck with cards left,
-/// or back to the deck list) and the actions that apply.
+/// session in one surface and the actions that apply. The way on (the next
+/// deck with cards left, or back to the deck list) stays at the bottom, in
+/// the place of Show Answer.
 struct FinishedView: View {
     /// The name of the deck the session studied.
     let deckName: String
     let summary: SessionSummary
     /// The deck Continue goes on to, once found.
     let nextDeck: NextStudyDeck?
+    /// The learner's answer button size, 1 at 100%: the main button is as
+    /// tall as Show Answer.
+    let buttonScale: Double
     let onContinue: (StudyDeck) -> Void
     let onBack: () -> Void
     /// Studies the learning cards that have come due.
@@ -39,12 +43,6 @@ struct FinishedView: View {
                 }
             }
 
-            Section {
-                primaryButton
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-
             if !actions.isEmpty {
                 Section {
                     ForEach(actions) { action in
@@ -70,6 +68,12 @@ struct FinishedView: View {
         .listStyle(.insetGrouped)
         #endif
         .scrollContentBackground(.hidden)
+        // The list ends above the button, and scrolls out of sight behind it.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            mainButton
+                .answerBarPlacement()
+                .background { HayakiBackground(.grouped).ignoresSafeArea(edges: [.horizontal, .bottom]) }
+        }
         // On iPad, the same centered readable column as the study card.
         .frame(maxWidth: horizontalSizeClass == .regular ? StudyScreen.readableCardWidth : .infinity)
         .frame(maxWidth: .infinity)
@@ -105,26 +109,25 @@ struct FinishedView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// "Continue with {deck} · 4" once another deck with cards left today is
-    /// found, until then and otherwise "Back to Decks".
-    private var primaryButton: some View {
+    /// Continue, with the deck's name and its cards left, once another deck
+    /// with cards left today is found; until then and otherwise "Back to
+    /// Decks".
+    private var mainButton: some View {
         Group {
             if let next = nextDeck {
-                let name = String(localized: "Continue with \(next.deck.name)", bundle: .module, comment: "Finished screen's main button: studies the next deck with cards left today.")
                 Button {
                     onContinue(next.deck)
                 } label: {
-                    Text(verbatim: "\(name) · \(next.count.formatted())")
-                        .hayakiNumeric()
-                        .primaryLabel()
+                    ContinueLabel(next: next)
+                        .mainButtonLabel(scale: buttonScale)
                 }
-                .accessibilityLabel(Text(verbatim: name))
+                .accessibilityLabel(Text(verbatim: String(localized: "Continue with \(next.deck.name)", bundle: .module, comment: "VoiceOver label of the finished screen's main button: studies the next deck with cards left today.")))
                 .accessibilityValue(Text(verbatim: String(localized: "\(next.count) cards", bundle: .module, comment: "How many cards a deck has left today.")))
                 .accessibilityIdentifier("finished-continue")
             } else {
                 Button(action: onBack) {
                     Text("Back to Decks", bundle: .module, comment: "Finished screen's main button when no other deck has cards left: closes the study screen.")
-                        .primaryLabel()
+                        .mainButtonLabel(scale: buttonScale)
                 }
                 .accessibilityIdentifier("finished-back")
             }
@@ -175,14 +178,29 @@ struct FinishedView: View {
     }
 }
 
-private extension View {
-    /// The primary button's label: centred, full width, 56 points tall.
-    func primaryLabel() -> some View {
-        font(.body.weight(.semibold))
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 56)
+/// "Continue" over the name of the deck it goes on to, and the cards that
+/// deck has left. A long name is cut in its middle, the count never.
+private struct ContinueLabel: View {
+    let next: NextStudyDeck
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Continue", bundle: .module, comment: "Main button of the finished screen, over the name of the deck it goes on to, and button of the timebox notice: goes on studying.")
+                Text(verbatim: next.deck.name)
+                    .font(.footnote)
+                    .truncationMode(.middle)
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(next.count, format: .number)
+                .font(.body)
+                .hayakiNumeric()
+                .fixedSize()
+        }
+        // The taller the button, the further its round ends reach in.
+        .padding(.horizontal, dynamicTypeSize.isAccessibilitySize ? 8 : 0)
     }
 }
 

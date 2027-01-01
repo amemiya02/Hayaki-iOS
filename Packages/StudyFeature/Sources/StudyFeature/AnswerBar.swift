@@ -28,8 +28,6 @@ struct AnswerBar: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Show Answer's height at 100%.
-    static let showAnswerHeight: Double = 56
     /// A rating button's height at 100%.
     static let ratingHeight: Double = 64
 
@@ -113,11 +111,7 @@ struct AnswerBar: View {
                     Text("Loading", bundle: .module, comment: "Show Answer while the card's question is still being drawn; it cannot be pressed yet.")
                 }
             }
-            .font(.body.weight(.semibold))
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: Self.showAnswerHeight * scale)
+            .mainButtonLabel(scale: scale)
         }
         .buttonStyle(AccentFillButtonStyle())
         .hayakiProminentLabel()
@@ -133,8 +127,30 @@ struct AnswerBar: View {
     }
 }
 
+extension View {
+    /// The label of the study screen's main button, Show Answer and then the
+    /// finished screen's: as wide as its place and 56 points tall at the
+    /// answer button size of 100%.
+    func mainButtonLabel(scale: Double) -> some View {
+        font(.body.weight(.semibold))
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 56 * scale)
+    }
+
+    /// The place of the answer bar at the bottom of the study screen, and of
+    /// the finished screen's main button after it.
+    func answerBarPlacement() -> some View {
+        frame(maxWidth: 640)
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+    }
+}
+
 /// A full-width button filled with the theme's accent, its label in the
-/// theme's `onAccent`: Show Answer and the finished screen's primary button.
+/// theme's `onAccent`: Show Answer and the finished screen's main button.
 /// Opaque, so it reads the same over any card.
 struct AccentFillButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
