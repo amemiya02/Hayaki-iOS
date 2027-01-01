@@ -53,6 +53,29 @@ struct FinishedPressTests {
         }
         Issue.record("This Mac was too busy to press within 400 ms")
     }
+
+    /// A sync that ends while the screen is open can change the next deck to
+    /// another one, when its cards were studied on another device.
+    @Test("Return and a click open the deck the button shows, each time the next deck changes to another", arguments: Press.allCases)
+    func anotherNextDeck(press: Press) async throws {
+        let screen = FinishedScreen()
+        defer { screen.close() }
+        for (id, name) in [(2, "Verbs"), (3, "Nouns"), (4, "Adverbs")] as [(Int64, String)] {
+            screen.find(NextStudyDeck(deck: StudyDeck(id: id, name: name), count: 4))
+            try await Task.sleep(for: .milliseconds(600))
+            screen.press(press)
+            #expect(screen.presses.last == name)
+        }
+        // Everything else was studied there.
+        screen.find(nil)
+        try await Task.sleep(for: .milliseconds(600))
+        screen.press(press)
+        #expect(screen.presses == ["Verbs", "Nouns", "Adverbs", "back"])
+    }
+
+    enum Press: CaseIterable {
+        case returnKey, click
+    }
 }
 
 /// The finished screen in a window outside every display.
@@ -101,9 +124,28 @@ private final class FinishedScreen {
         window.orderBack(nil)
     }
 
-    func find(_ deck: NextStudyDeck) {
+    func find(_ deck: NextStudyDeck?) {
         changed = .now
         lookup.nextDeck = deck
+    }
+
+    func press(_ press: FinishedPressTests.Press) {
+        switch press {
+        case .returnKey: pressReturn()
+        case .click: click()
+        }
+    }
+
+    /// Clicks the middle of the button, which is 56 points tall and 8 points
+    /// above the bottom edge.
+    private func click() {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            guard let event = NSEvent.mouseEvent(
+                with: type, location: NSPoint(x: 200, y: 36), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1
+            ) else { return }
+            window.sendEvent(event)
+        }
     }
 
     func pressReturn() {

@@ -29,6 +29,8 @@ struct FinishedView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var appeared = false
     @State private var pressGuard = PressGuard()
+    /// The deck the main button shows and opens, or nil for Back to Decks.
+    @State private var shownDeck: StudyDeck?
 
     var body: some View {
         List {
@@ -116,9 +118,7 @@ struct FinishedView: View {
     private var mainButton: some View {
         Group {
             if let next = nextDeck {
-                Button {
-                    press { onContinue(next.deck) }
-                } label: {
+                Button(action: press) {
                     ContinueLabel(next: next)
                         .mainButtonLabel(scale: buttonScale)
                 }
@@ -126,9 +126,7 @@ struct FinishedView: View {
                 .accessibilityValue(Text(verbatim: String(localized: "\(next.count) cards", bundle: .module, comment: "How many cards a deck has left today.")))
                 .accessibilityIdentifier("finished-continue")
             } else {
-                Button {
-                    press(onBack)
-                } label: {
+                Button(action: press) {
                     Text("Back to Decks", bundle: .module, comment: "Finished screen's main button when no other deck has cards left: closes the study screen.")
                         .mainButtonLabel(scale: buttonScale)
                 }
@@ -138,12 +136,18 @@ struct FinishedView: View {
         .buttonStyle(AccentFillButtonStyle())
         .hayakiProminentLabel()
         .keyboardShortcut(.defaultAction)
-        .onChange(of: nextDeck, initial: true) { pressGuard.buttonChanged() }
+        .onChange(of: nextDeck, initial: true) {
+            shownDeck = nextDeck?.deck
+            pressGuard.buttonChanged()
+        }
     }
 
-    /// A tap or Return on the main button.
-    private func press(_ action: () -> Void) {
-        if pressGuard.accepts() { action() }
+    /// A tap or Return on the main button. The deck comes from the state, not
+    /// from the button's closure: when the next deck changes to another,
+    /// SwiftUI goes on running the first closure for Return.
+    private func press() {
+        guard pressGuard.accepts() else { return }
+        if let shownDeck { onContinue(shownDeck) } else { onBack() }
     }
 
     /// Custom Study, Deck Options, and when they apply Unbury, Rebuild and
