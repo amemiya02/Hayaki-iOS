@@ -159,19 +159,8 @@ public struct SettingsScreen<ProfileEntry: View>: View {
         _ title: LocalizedStringKey, icon: SettingsIcon, @ViewBuilder content: () -> Content
     ) -> some View {
         Menu(content: content) {
-            HStack {
-                label(title, icon: icon)
-                    .labelStyle(SettingsIconLabelStyle(icon: icon))
-                Spacer()
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-            }
-            .contentShape(.rect)
+            SettingsMenuLabel(icon: icon) { label(title, icon: icon) }
         }
-        // A row like the others, not an accent-coloured button.
-        .foregroundStyle(.primary)
         .accessibilityIdentifier(icon == .importing ? "more-import" : "more-export")
     }
 

@@ -126,6 +126,28 @@ struct SettingsIconLabeledContentStyle: LabeledContentStyle {
     }
 }
 
+/// The label of a row that opens a menu (Import, Export): a row like the others, not an
+/// accent-coloured button. The colour is set on the label itself, and as `Color.primary`: a menu
+/// draws its label in the accent, which `.primary` alone would only repeat.
+struct SettingsMenuLabel<Title: View>: View {
+    let icon: SettingsIcon
+    @ViewBuilder let title: Title
+
+    var body: some View {
+        HStack {
+            title
+                .labelStyle(SettingsIconLabelStyle(icon: icon))
+            Spacer()
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .foregroundStyle(Color.primary)
+        .contentShape(.rect)
+    }
+}
+
 private extension HorizontalAlignment {
     private enum SettingsTitle: AlignmentID {
         static func defaultValue(in context: ViewDimensions) -> CGFloat { context[.leading] }
