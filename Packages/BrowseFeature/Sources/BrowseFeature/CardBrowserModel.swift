@@ -112,6 +112,8 @@ public final class CardBrowserModel {
     /// Why the last bulk action or undo failed, in the core's words.
     public var failure: String?
     public internal(set) var isPerformingAction = false
+    /// The actions that came while another one ran, in order.
+    @ObservationIgnored var waitingActions: [CheckedContinuation<Void, Never>] = []
 
     public internal(set) var savedSearches: [SavedBrowserSearch] = []
     public internal(set) var flagNames: [CardRow.Flag: String] = [:]
@@ -206,9 +208,7 @@ public final class CardBrowserModel {
                 let notes = try await store.core.getConfigBool(.with { $0.key = .browserTableShowNotesMode }).val
                 guard thisSearch == searchCount, !Task.isCancelled else { return }
                 let savedMode: Mode = notes ? .notes : .cards
-                // A card and a note may have the same ID.
-                if savedMode != mode { rows.removeAll() }
-                mode = savedMode
+                if savedMode != mode { emptyList(for: savedMode) }
                 hasLoadedMode = true
             }
             let mode = mode
@@ -298,16 +298,7 @@ public final class CardBrowserModel {
         searchCount += 1
         let change = searchCount
         hasLoadedMode = true
-        mode = newMode
-        sort = sorts[newMode] ?? .default
-        availableColumns = []
-        sortColumns = []
-        state = .loading
-        rowIDs = []
-        rowIndices = [:]
-        rows.removeAll()
-        selection = []
-        generation += 1
+        emptyList(for: newMode)
 
         do {
             _ = try await store.core.setConfigBool(.with {
@@ -321,6 +312,22 @@ public final class CardBrowserModel {
         }
         guard change == searchCount else { return }
         await refreshResults()
+    }
+
+    /// Changes the mode and lists nothing until the next search. The rows go
+    /// together with their mode, because a card and a note can have the same
+    /// ID: read in the new mode, a row would be another note.
+    private func emptyList(for newMode: Mode) {
+        mode = newMode
+        sort = sorts[newMode] ?? .default
+        availableColumns = []
+        sortColumns = []
+        state = .loading
+        rowIDs = []
+        rowIndices = [:]
+        rows.removeAll()
+        selection = []
+        generation += 1
     }
 
     /// Sets the displayed columns, in the learner's chosen order.

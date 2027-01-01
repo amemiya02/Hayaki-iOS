@@ -62,34 +62,33 @@ extension CardBrowserModel {
     }
 
     /// Applies the action to those of these rows that are still listed,
-    /// whatever is selected, as a single undoable operation.
+    /// whatever is selected, as a single undoable operation. It waits for
+    /// the actions that came before it.
     ///
-    /// A card and a note can have the same number. An action that waited
-    /// for the learner says in which mode its rows were listed, and does
+    /// A card and a note can have the same number. An action on rows that
+    /// were shown earlier says in which mode they were listed, and does
     /// nothing if Browse now lists the other kind.
     public func perform(_ action: BulkAction, on rows: [Int64], listedIn listedMode: Mode? = nil) async {
-        guard !isPerformingAction, listedMode == nil || listedMode == mode else { return }
+        let listedMode = listedMode ?? mode
+        // A link to another profile waits for the action as it does for an
+        // editor: the sheet that asked for it is already gone.
+        let work = OpenScreen()
+        work.open(in: store.openEditors)
+        defer { work.close() }
+        await beginAction()
+        defer { endAction() }
+        guard listedMode == mode else { return }
         let selected = rows.filter { rowIndices[$0] != nil }
-        let mode = mode
         if case .findAndReplace(_, _, _, _, _, _, false) = action {
             // The unscoped Find and Replace action searches all notes.
         } else if selected.isEmpty {
             return
         }
-        isPerformingAction = true
         failure = nil
         completedAction = nil
-        // A link to another profile waits for the action as it does for an
-        // editor: the sheet that asked for it is already gone.
-        let work = OpenScreen()
-        work.open(in: store.openEditors)
-        defer {
-            work.close()
-            isPerformingAction = false
-        }
         do {
             let undoBefore = try await store.core.getUndoStatus()
-            let result = try await apply(action, selected: selected, mode: mode)
+            let result = try await apply(action, selected: selected, mode: listedMode)
             let undo = try await store.core.getUndoStatus()
             if !CollectionChange(result.changes).isEmpty, !undo.undo.isEmpty, undo.lastStep == undoBefore.lastStep &+ 1 {
                 completedAction = CompletedAction(
@@ -100,6 +99,25 @@ extension CardBrowserModel {
             failure = error.message
         }
         await refreshResults()
+    }
+
+    /// Waits for the actions before this one. Each call needs an `endAction()`.
+    private func beginAction() async {
+        if isPerformingAction {
+            await withCheckedContinuation { waitingActions.append($0) }
+        } else {
+            isPerformingAction = true
+        }
+    }
+
+    /// Lets the next action run. Browse counts as performing all along, so
+    /// that nothing comes between them.
+    private func endAction() {
+        if waitingActions.isEmpty {
+            isPerformingAction = false
+        } else {
+            waitingActions.removeFirst().resume()
+        }
     }
 
     private func apply(_ action: BulkAction, selected: [Int64], mode: Mode) async throws(CoreError)
@@ -263,10 +281,13 @@ extension CardBrowserModel {
         await deletionSummary(of: selectedRows)
     }
 
-    /// How many notes and cards deleting these rows would remove.
-    func deletionSummary(of rows: [Int64]) async -> DeletionSummary? {
+    /// How many notes and cards deleting these rows would remove; nil if
+    /// Browse now lists the other kind.
+    func deletionSummary(of rows: [Int64], listedIn listedMode: Mode? = nil) async -> DeletionSummary? {
+        let listedMode = listedMode ?? mode
+        guard listedMode == mode else { return nil }
         do {
-            let notes = try await noteIDs(for: rows, mode: mode)
+            let notes = try await noteIDs(for: rows, mode: listedMode)
             guard !notes.isEmpty else { return nil }
             return DeletionSummary(noteCount: notes.count, cardCount: try await cardIDs(for: notes, mode: .notes).count)
         } catch {
@@ -292,7 +313,7 @@ extension CardBrowserModel {
     private func undo(step: UInt32) async -> Bool {
         guard !isPerformingAction else { return false }
         isPerformingAction = true
-        defer { isPerformingAction = false }
+        defer { endAction() }
         completedAction = nil
         failure = nil
         let applied: Bool
@@ -321,8 +342,9 @@ extension CardBrowserModel {
         }
     }
 
-    func cardID(forRow id: Int64) async -> Int64? {
-        if mode == .cards { return id }
+    /// The card of a row that was listed in this mode: of a note, its first.
+    func cardID(forRow id: Int64, listedIn listedMode: Mode) async -> Int64? {
+        if listedMode == .cards { return id }
         do {
             return try await store.core.cardsOfNote(.with { $0.nid = id }).cids.first
         } catch {

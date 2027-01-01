@@ -282,6 +282,94 @@ struct BulkActionTests {
         }
     }
 
+    @Test("A sync that switches Browse to notes takes the rows of cards away at once, so none is acted on as a note")
+    func syncSwitchesTheMode() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Spanish")
+            let fields = (0..<40).map { ["front \($0)", "back \($0)"] }
+            try await store.addNotes(ofType: "Basic (and reversed card)", fields: fields, toDeck: deck)
+            let shared = try #require(try await store.cardNumberedLikeAnotherNote())
+            let model = CardBrowserModel(store: store)
+            let running = Task { await model.run() }
+            defer { running.cancel() }
+            try await eventually(timeout: .seconds(20), "the cards listed") { model.state == .loaded && model.rowIDs.count == 80 }
+            model.selection = [shared]
+
+            // The learner taps Delete as soon as the mode has changed, which
+            // is before the notes are found.
+            let tap = Task {
+                for await mode in Observations({ model.mode }) where mode == .notes { break }
+                let listed = (rows: model.rowIDs, selection: model.selection)
+                await model.perform(.delete, on: [shared])
+                return listed
+            }
+            await Task.yield()
+            _ = try await store.core.setConfigBool(.with {
+                $0.key = .browserTableShowNotesMode
+                $0.value = true
+            })
+            store.signal(.everything)
+
+            let listed = await tap.value
+            #expect(listed.rows.isEmpty)
+            #expect(listed.selection.isEmpty)
+            #expect(try await store.cardCount(matching: "") == 80)
+            try await eventually(timeout: .seconds(20), "the notes listed") { model.state == .loaded && model.rowIDs.count == 40 }
+        }
+    }
+
+    @Test("A menu left open on a card still means that card once Browse lists notes")
+    func rowKeepsItsMode() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Spanish")
+            let fields = (0..<40).map { ["front \($0)", "back \($0)"] }
+            try await store.addNotes(ofType: "Basic (and reversed card)", fields: fields, toDeck: deck)
+            let shared = try #require(try await store.cardNumberedLikeAnotherNote())
+            let model = CardBrowserModel(store: store)
+            await model.setMode(.notes)
+            #expect(model.rowIDs.contains(shared))
+
+            #expect(await model.cardID(forRow: shared, listedIn: .cards) == shared)
+            #expect(await model.cardID(forRow: shared, listedIn: .notes) != shared)
+            // No question about a deletion that would then not be done.
+            #expect(await model.deletionSummary(of: [shared], listedIn: .cards) == nil)
+            await model.perform(.suspend, on: [shared], listedIn: .cards)
+            #expect(try await store.cardCount(matching: "is:suspended") == 0)
+        }
+    }
+
+    @Test("Actions asked for while another one runs are all done, in the order they came")
+    func actionsInTurn() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Spanish")
+            let perro = try await store.addBasicCard(front: "perro", back: "dog", inDeck: deck)
+            let gato = try await store.addBasicCard(front: "gato", back: "cat", inDeck: deck)
+            let rojo = try await store.addBasicCard(front: "rojo", back: "red", inDeck: deck)
+            let model = CardBrowserModel(store: store)
+            await model.search()
+
+            let actions: [(BulkAction, Int64)] = [
+                (.flag(.red), perro), (.suspend, gato), (.delete, rojo), (.flag(.blue), perro), (.flag(.green), rojo),
+            ]
+            let tasks = actions.map { action, row in Task { await model.perform(action, on: [row]) } }
+            for task in tasks { await task.value }
+
+            #expect(await model.shownMarks() == ["gato: suspended", "perro: blue flag"])
+            #expect(!model.isPerformingAction)
+            // The last action found its card deleted, and left the offer to
+            // undo the one before it.
+            #expect(model.completedAction?.action == .flag(.blue))
+
+            // An action that comes during an undo follows it.
+            let undone = Task { await model.undoLastAction() }
+            let suspended = Task { await model.perform(.suspend, on: [perro]) }
+            #expect(await undone.value)
+            await suspended.value
+            #expect(try await store.cardCount(matching: "is:suspended") == 2)
+            #expect(model.completedAction?.action == .suspend)
+        }
+    }
+
     @Test("A flagged card that is suspended counts as suspended; a note does once all its cards are")
     func suspendedFromTheQueue() async throws {
         try await withTemporaryCollection { store in
@@ -339,6 +427,17 @@ struct BulkActionTests {
             model.selection = [cards[0], cards[1]]
             #expect(model.selectionSuspendAction == .toggleSuspend)
         }
+    }
+}
+
+private extension CollectionStore {
+    /// A card that has the number of a note it does not belong to.
+    func cardNumberedLikeAnotherNote() async throws -> Int64? {
+        let notes = Set(try await core.searchNotes(.with { $0.search = "" }).ids)
+        for card in try await cardIDs(matching: "") where notes.contains(card) {
+            if try await core.getCard(.with { $0.cid = card }).noteID != card { return card }
+        }
+        return nil
     }
 }
 

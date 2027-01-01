@@ -269,7 +269,7 @@ struct CardBrowserModelTests {
 
             await CardBrowserModel(store: store).setMode(.notes)
             store.signal(.everything)
-            try await eventually("the note listed") { model.mode == .notes && model.generation > 1 }
+            try await eventually("the note listed") { model.mode == .notes && model.state == .loaded }
             #expect(model.rowIDs == [note])
             #expect(model.row(for: note) == nil)
         }

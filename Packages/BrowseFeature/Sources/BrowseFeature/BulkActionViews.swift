@@ -132,6 +132,8 @@ private struct FlagMenu: View {
 struct CardRowActions<Commands: View>: ViewModifier {
     let model: CardBrowserModel
     let rowID: Int64
+    /// What the row is. A menu can stay open while Browse changes its mode.
+    let mode: CardBrowserModel.Mode
     let onDelete: () -> Void
     /// The menu's first commands, which open something.
     @ViewBuilder let commands: Commands
@@ -152,7 +154,7 @@ struct CardRowActions<Commands: View>: ViewModifier {
             // No full swipes: one careless swipe must not change a card.
             .swipeActions(edge: .leading, allowsFullSwipe: false) {
                 // A list of notes shows no Flags.
-                if model.mode == .cards { flagButton }
+                if mode == .cards { flagButton }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 // Not a destructive role: the row stays until the learner
@@ -194,7 +196,7 @@ struct CardRowActions<Commands: View>: ViewModifier {
     }
 
     private func perform(_ action: BulkAction) {
-        Task { await model.perform(action, on: [rowID]) }
+        Task { await model.perform(action, on: [rowID], listedIn: mode) }
     }
 }
 

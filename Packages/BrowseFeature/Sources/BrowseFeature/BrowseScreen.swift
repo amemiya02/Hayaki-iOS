@@ -149,6 +149,7 @@ public struct BrowseScreen: View {
                 .onChange(of: model.rowIDs) { _, rowIDs in
                     if let focusedRow, !rowIDs.contains(focusedRow) { self.focusedRow = nil }
                 }
+                .onChange(of: model.mode) { focusedRow = nil }
     }
 
     private func cardInfo(_ link: CardLink) -> some View {
@@ -263,7 +264,7 @@ public struct BrowseScreen: View {
                     Text("Done", bundle: .module)
                 }
             }
-            BulkActionBar(model: model, onMove: { isMoving = true }, onDelete: { askToDelete(model.selectedRows) }) {
+            BulkActionBar(model: model, onMove: { isMoving = true }, onDelete: { askToDelete(model.selectedRows, listedIn: model.mode) }) {
                 BulkActionMenu(
                     model: model,
                     prompt: $actionPrompt,
@@ -393,12 +394,12 @@ public struct BrowseScreen: View {
 
     private func openFirstSelection(asInfo: Bool) {
         guard let row = model.rowIDs.first(where: model.selection.contains) else { return }
-        open(row, asInfo: asInfo)
+        open(row, listedIn: model.mode, asInfo: asInfo)
     }
 
-    private func open(_ rowID: Int64, asInfo: Bool) {
+    private func open(_ rowID: Int64, listedIn mode: CardBrowserModel.Mode, asInfo: Bool) {
         Task {
-            guard let cardID = await model.cardID(forRow: rowID) else { return }
+            guard let cardID = await model.cardID(forRow: rowID, listedIn: mode) else { return }
             if asInfo {
                 inspectedCard = CardLink(cardID: cardID)
             } else {
@@ -429,10 +430,10 @@ public struct BrowseScreen: View {
         sheet = asPackage ? .packageExport(selection) : .textExport(selection)
     }
 
-    private func askToDelete(_ rows: [Int64]) {
-        let mode = model.mode
+    private func askToDelete(_ rows: [Int64], listedIn mode: CardBrowserModel.Mode) {
         Task {
-            deletion = await model.deletionSummary(of: rows).map { Deletion(rows: rows, mode: mode, summary: $0) }
+            deletion = await model.deletionSummary(of: rows, listedIn: mode)
+                .map { Deletion(rows: rows, mode: mode, summary: $0) }
         }
     }
 
@@ -594,37 +595,41 @@ public struct BrowseScreen: View {
     @ViewBuilder
     private func row(_ rowID: Int64) -> some View {
         let row = CardRowView(model: model, cardID: rowID, truncates: truncatesRows)
+        let mode = model.mode
         if isSelecting {
             row
         } else {
             Group {
                 if showsDetailColumn {
                     row
-                } else if model.mode == .cards {
+                } else if mode == .cards {
                     // The due label takes the trailing edge; the row still
                     // opens its card.
                     NavigationLink(value: CardLink(cardID: rowID)) { row }
                         .navigationLinkIndicatorVisibility(.hidden)
                 } else {
                     Button {
-                        open(rowID, asInfo: false)
+                        open(rowID, listedIn: mode, asInfo: false)
                     } label: { row }
                     .buttonStyle(.plain)
                 }
             }
-            .modifier(CardRowActions(model: model, rowID: rowID, onDelete: { askToDelete([rowID]) }) { rowMenu(rowID) })
+            .modifier(CardRowActions(model: model, rowID: rowID, mode: mode, onDelete: { askToDelete([rowID], listedIn: mode) }) {
+                rowMenu(rowID, mode: mode)
+            })
         }
     }
 
     @ViewBuilder
-    private func rowMenu(_ rowID: Int64) -> some View {
-        Button { open(rowID, asInfo: false) } label: {
+    private func rowMenu(_ rowID: Int64, mode: CardBrowserModel.Mode) -> some View {
+        Button { open(rowID, listedIn: mode, asInfo: false) } label: {
             Text("Edit Note", bundle: .module)
         }
-        Button { open(rowID, asInfo: true) } label: {
+        Button { open(rowID, listedIn: mode, asInfo: true) } label: {
             Text("Card Info", bundle: .module)
         }
         Button {
+            guard mode == model.mode else { return }
             model.selection = [rowID]
             isSelecting = true
         } label: {
@@ -951,7 +956,7 @@ private struct BrowseDetailPane: View {
                 cardID = nil
                 return
             }
-            let resolved = await model.cardID(forRow: rowID)
+            let resolved = await model.cardID(forRow: rowID, listedIn: model.mode)
             if !Task.isCancelled { cardID = resolved }
         }
     }
