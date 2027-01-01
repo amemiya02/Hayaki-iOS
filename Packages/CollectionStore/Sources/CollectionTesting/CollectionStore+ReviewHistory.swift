@@ -9,11 +9,16 @@ extension CollectionStore {
     /// Answers one particular card with `rating`, as the study screen does,
     /// but recorded as if it happened `daysAgo` days ago and took `seconds`.
     /// The card is answered from whatever state it is in now.
+    ///
+    /// Anki names a review after its millisecond. One in a millisecond that is
+    /// taken goes to the end of the whole history, whatever its day, so a
+    /// history of many cards gives each review its own `now`.
     public func review(
         _ cardID: Int64,
         rating: Anki_Scheduler_CardAnswer.Rating,
         daysAgo: Int = 0,
-        seconds: Int = 3
+        seconds: Int = 3,
+        now: Date = Date()
     ) async throws {
         let states = try await core.getSchedulingStates(.with { $0.cid = cardID })
         let newState: Anki_Scheduler_SchedulingState = switch rating {
@@ -24,7 +29,7 @@ extension CollectionStore {
         case .UNRECOGNIZED: states.current
         }
         // The core records the review at the time it was answered.
-        let answeredAt = Date().addingTimeInterval(-Double(daysAgo) * 86_400)
+        let answeredAt = now.addingTimeInterval(-Double(daysAgo) * 86_400)
         try await modify(.answerCard(.with {
             $0.cardID = cardID
             $0.currentState = states.current

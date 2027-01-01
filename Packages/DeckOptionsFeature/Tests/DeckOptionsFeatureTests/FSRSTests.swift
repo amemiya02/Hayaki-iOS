@@ -2,6 +2,7 @@ import AnkiProto
 import CollectionStore
 import CollectionTesting
 import DeckOptionsFeature
+import Foundation
 import Testing
 
 @MainActor
@@ -56,16 +57,24 @@ struct FSRSTests {
                 $0.search = #"preset:"Default" -is:suspended"#
                 $0.currentParams = poorParameters
                 $0.numOfRelearningSteps = 1
+                $0.healthCheck = true
             })
-            #expect(expected.fsrsItems > 0)
+            // Three reviews of each card come days after the one before.
+            #expect(expected.fsrsItems == 480)
+            // Of more than 300 such reviews, the core says whether FSRS fits them.
+            try #require(expected.hasHealthCheckPassed)
 
+            #expect(model.fsrsHealthCheck, "Anki checks unless told not to")
             await model.optimizeFSRS()
-            #expect(model.fsrsOutcome == .optimized(healthCheckPassed: nil))
+            #expect(model.fsrsOutcome == .optimized(healthCheckPassed: expected.healthCheckPassed))
             #expect(model.fsrsParameters == expected.params)
             #expect(model.fsrsParameters.count == 21)
             #expect(model.fsrsParameters != poorParameters)
             #expect(await openOptions(store, deck: deck).fsrsParameters.isEmpty)
             let optimized = model.fsrsParameters
+            model.fsrsHealthCheck = false
+            await model.optimizeFSRS()
+            #expect(model.fsrsOutcome == .alreadyOptimal(healthCheckPassed: nil))
             #expect(await model.save())
             #expect(await openOptions(store, deck: deck).fsrsParameters == optimized)
         }
@@ -156,12 +165,14 @@ private extension CollectionStore {
 
     func addFSRSHistory(to deck: Int64, cardCount: Int) async throws {
         try await addBasicNotes(count: cardCount, toDeck: deck)
+        let start = Date()
         for (index, card) in try await cardIDs().enumerated() {
-            try await review(card, rating: .good, daysAgo: 40)
-            try await review(card, rating: .good, daysAgo: 40)
-            try await review(card, rating: index.isMultiple(of: 4) ? .again : .good, daysAgo: 34)
-            try await review(card, rating: index.isMultiple(of: 3) ? .again : .good, daysAgo: 25)
-            try await review(card, rating: .good, daysAgo: 5)
+            let now = start + Double(index) / 100
+            try await review(card, rating: .good, daysAgo: 40, now: now)
+            try await review(card, rating: .good, daysAgo: 40, now: now + 0.005)
+            try await review(card, rating: index.isMultiple(of: 4) ? .again : .good, daysAgo: 34, now: now)
+            try await review(card, rating: index.isMultiple(of: 3) ? .again : .good, daysAgo: 25, now: now)
+            try await review(card, rating: .good, daysAgo: 5, now: now)
         }
     }
 }
