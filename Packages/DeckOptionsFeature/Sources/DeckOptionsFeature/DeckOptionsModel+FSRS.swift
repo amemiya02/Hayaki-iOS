@@ -1,5 +1,6 @@
 import AnkiCore
 import AnkiProto
+import CollectionStore
 import Foundation
 
 extension DeckOptionsModel {
@@ -89,9 +90,18 @@ extension DeckOptionsModel {
         return weights
     }
 
+    /// The search as its field shows it, with the quotes as typed until it is
+    /// used. The preset holds it as Anki reads it.
     public var fsrsParameterSearch: String {
-        get { selectedConfig.paramSearch }
-        set { selectedConfig.paramSearch = newValue }
+        get { fsrsSearchDrafts[selectedID] ?? SearchSyntax.quotingCurlyTerms(in: selectedConfig.paramSearch) }
+        set {
+            guard newValue != fsrsParameterSearch else { return }
+            fsrsSearchDrafts[selectedID] = newValue
+            // Set back to what was shown at first, it is the saved search again.
+            let saved = selectedIndex.flatMap { entries[$0].saved?.config.paramSearch } ?? ""
+            let isAsSaved = newValue == SearchSyntax.quotingCurlyTerms(in: saved)
+            selectedConfig.paramSearch = isAsSaved ? saved : SearchSyntax.straightQuotes(in: newValue)
+        }
     }
 
     var defaultFSRSParameterSearch: String {
@@ -119,6 +129,7 @@ extension DeckOptionsModel {
     public func optimizeFSRS() async {
         guard canOptimizeFSRS else { return }
         let preset = selectedID
+        fsrsSearchDrafts[preset] = nil
         let params = fsrsParameters
         let request = Anki_Scheduler_ComputeFsrsParamsRequest.with {
             $0.search = effectiveFSRSParameterSearch
@@ -157,6 +168,7 @@ extension DeckOptionsModel {
 
     func evaluateFSRS() async {
         guard canOptimizeFSRS, canEvaluateFSRS else { return }
+        fsrsSearchDrafts[selectedID] = nil
         let request = Anki_Scheduler_EvaluateParamsLegacyRequest.with {
             $0.search = effectiveFSRSParameterSearch
             $0.params = fsrsParameters
@@ -216,7 +228,7 @@ extension DeckOptionsModel {
     }
 
     private var effectiveFSRSParameterSearch: String {
-        let search = fsrsParameterSearch.trimmingCharacters(in: .whitespacesAndNewlines)
+        let search = selectedConfig.paramSearch.trimmingCharacters(in: .whitespacesAndNewlines)
         return search.isEmpty ? defaultFSRSParameterSearch : search
     }
 

@@ -203,6 +203,9 @@ public struct StatisticsScreen: View {
             // Ready to type when "Custom Search" was just chosen.
             .onAppear { searchFocused = appliedSearch.isEmpty }
             .autocorrectionDisabled()
+            #if os(iOS)
+            .textInputAutocapitalization(.never)
+            #endif
             .onSubmit(applySearch)
             .accessibilityIdentifier("statistics-search")
             Button(action: applySearch) {
@@ -217,8 +220,8 @@ public struct StatisticsScreen: View {
     }
 
     private func applySearch() {
-        appliedSearch = draftSearch.trimmingCharacters(in: .whitespacesAndNewlines)
-        model.scope = .search(appliedSearch)
+        appliedSearch = model.chooseSearch(draftSearch)
+        draftSearch = appliedSearch
     }
 
     private func failure(_ message: String) -> some View {

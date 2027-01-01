@@ -70,6 +70,7 @@ public final class DeckOptionsModel {
     /// Text being typed into a steps field, kept while the learner edits it.
     var stepsDrafts: [StepsDraftKey: String] = [:]
     var fsrsParameterDrafts: [PresetID: String] = [:]
+    var fsrsSearchDrafts: [PresetID: String] = [:]
 
     @ObservationIgnored let store: CollectionStore
     @ObservationIgnored private var loadedSettings = Anki_DeckConfig_DeckConfigsForUpdate()
@@ -105,6 +106,7 @@ public final class DeckOptionsModel {
             removedConfigIDs = []
             stepsDrafts = [:]
             fsrsParameterDrafts = [:]
+            fsrsSearchDrafts = [:]
             deckName = loaded.currentDeck.name
             saveError = nil
             fsrsReschedule = false
@@ -198,6 +200,7 @@ public final class DeckOptionsModel {
         }
         stepsDrafts = stepsDrafts.filter { $0.key.preset != entry.id }
         fsrsParameterDrafts[entry.id] = nil
+        fsrsSearchDrafts[entry.id] = nil
         selectedPresetID = entries.first { $0.id.rawValue == Self.defaultConfigID }?.id ?? entries[0].id
     }
 

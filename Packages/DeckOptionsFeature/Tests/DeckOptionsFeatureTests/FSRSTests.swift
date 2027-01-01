@@ -80,6 +80,28 @@ struct FSRSTests {
         }
     }
 
+    @Test("The search for the reviews to learn from reads the curly quotes a keyboard types as Anki's own")
+    func curlyQuotesInParameterSearch() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "French Verbs")
+            try await store.addFSRSHistory(to: deck, cardCount: 4)
+            let model = await openOptions(store, deck: deck)
+            model.fsrsEnabled = true
+
+            model.fsrsParameterSearch = "deck:“French Verbs”"
+            // The field is not changed under the learner's fingers.
+            #expect(model.fsrsParameterSearch == "deck:“French Verbs”")
+            await model.optimizeFSRS()
+            #expect(model.fsrsOutcome != .insufficientHistory)
+            #expect(model.fsrsParameterSearch == #"deck:"French Verbs""#)
+
+            model.fsrsParameterSearch = "deck:“French Verbs” is:review"
+            #expect(await model.save())
+            let reopened = await openOptions(store, deck: deck)
+            #expect(reopened.fsrsParameterSearch == #"deck:"French Verbs" is:review"#)
+        }
+    }
+
     @Test("Cancelling an in-flight optimization keeps the draft and stored weights")
     func cancellationKeepsParameters() async throws {
         try await withTemporaryCollection { store in

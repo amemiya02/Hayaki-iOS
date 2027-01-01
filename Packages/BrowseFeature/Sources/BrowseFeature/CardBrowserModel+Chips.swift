@@ -1,5 +1,6 @@
 import AnkiCore
 import AnkiProto
+import CollectionStore
 import Foundation
 
 extension CardBrowserModel {
@@ -43,13 +44,13 @@ extension CardBrowserModel {
     /// Puts a search that the learner did not type in the search field, in a
     /// form whose curly quotes `submitSearch()` does not take for typed ones.
     func showWrittenSearch(_ search: String) {
-        searchText = SearchTerms.quotingCurlyTerms(in: search)
+        searchText = SearchSyntax.quotingCurlyTerms(in: search)
     }
 
     /// Runs the search the learner submitted from the search field, and
     /// remembers it among the recent searches once the core accepts it.
     public func submitSearch() async {
-        let text = SearchTerms.straightQuotes(in: searchText)
+        let text = SearchSyntax.straightQuotes(in: searchText)
         searchText = text
         await search()
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)

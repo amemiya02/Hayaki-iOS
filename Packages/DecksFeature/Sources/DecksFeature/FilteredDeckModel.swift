@@ -18,7 +18,13 @@ public struct FilteredDeckFilter: Equatable, Sendable {
     }
 
     init(_ term: Anki_Decks_Deck.Filtered.SearchTerm) {
-        self.init(search: term.search, limit: term.limit, order: term.order)
+        self.init(search: SearchSyntax.quotingCurlyTerms(in: term.search), limit: term.limit, order: term.order)
+    }
+
+    /// Reads the search as typed: with the curly quotes of iOS and Chinese
+    /// keyboards as Anki's own.
+    mutating func straightenQuotes() {
+        search = SearchSyntax.straightQuotes(in: search)
     }
 
     var proto: Anki_Decks_Deck.Filtered.SearchTerm {
@@ -68,7 +74,7 @@ public final class FilteredDeckModel {
             reschedule = saved.config.reschedule
             primary = saved.config.searchTerms.first.map(FilteredDeckFilter.init) ?? FilteredDeckFilter()
             if deckID == nil, let initialSearch {
-                primary.search = initialSearch
+                primary.search = SearchSyntax.quotingCurlyTerms(in: initialSearch)
             }
             secondary = saved.config.searchTerms.dropFirst().first.map(FilteredDeckFilter.init)
             previewAgainSeconds = saved.config.previewAgainSecs
@@ -81,6 +87,8 @@ public final class FilteredDeckModel {
     @discardableResult
     public func build() async -> Int64? {
         guard canBuild, var updated = request else { return nil }
+        primary.straightenQuotes()
+        secondary?.straightenQuotes()
         updated.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         updated.config.searchTerms = [primary.proto] + (secondary.map { [$0.proto] } ?? [])
         updated.config.reschedule = reschedule

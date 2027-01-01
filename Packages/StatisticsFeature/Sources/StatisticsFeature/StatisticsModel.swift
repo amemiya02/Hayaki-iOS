@@ -54,6 +54,14 @@ public final class StatisticsModel {
         self.store = store
     }
 
+    /// Chooses the cards that a typed search finds, and returns the search as
+    /// Anki reads it.
+    public func chooseSearch(_ typed: String) -> String {
+        let search = SearchSyntax.straightQuotes(in: typed).trimmingCharacters(in: .whitespacesAndNewlines)
+        scope = .search(search)
+        return search
+    }
+
     /// Updates just one graph option, preserving changes made by other clients.
     public func setPreference(_ change: StatisticsPreferences.Change) async {
         let previous = preferenceWrite

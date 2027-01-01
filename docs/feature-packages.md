@@ -5,7 +5,8 @@ Nearly all of Hayaki's code lives in local Swift packages under `Packages/`. The
 ```
 Packages/
   AnkiCore/           Core Client (typed async calls into Anki's core)
-  CollectionStore/    CollectionStore library; CollectionTesting library for tests only
+  CollectionStore/    CollectionStore library, with SearchSyntax: what every field that takes an Anki search
+                      does about curly quotes; CollectionTesting library for tests only
   HayakiAppearance/   Themes and tokens (HayakiTheme, hayakiBackground, hayakiNumeric); StatusViews:
                       inlineErrorBanner(_:) with InlineErrorBanner, and loadingPlaceholder()
   AppShell/           AppModel (opens the collection at launch), RootView, SectionsView (tabs / sidebar),

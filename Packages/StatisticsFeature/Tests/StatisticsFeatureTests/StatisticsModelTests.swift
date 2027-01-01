@@ -224,6 +224,18 @@ struct StatisticsModelTests {
         }
     }
 
+    @Test("A search typed with a keyboard's curly quotes finds the deck")
+    func curlyQuotesInSearch() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Spanish Verbs")
+            try await store.addBasicNotes(count: 2, toDeck: deck)
+            let model = StatisticsModel(store: store)
+            #expect(model.chooseSearch(" deck:“Spanish Verbs” ") == #"deck:"Spanish Verbs""#)
+            await model.refresh()
+            #expect(model.graphs?.cardCounts.total == 2)
+        }
+    }
+
     @Test("Calendar weekday, inactive cards and forecast backlog preferences are saved in the collection")
     func chartPreferences() async throws {
         try await withTemporaryCollection { store in

@@ -48,7 +48,7 @@ extension DeckOptionsModel {
     var fsrsCutoffEstimateRequest: FSRSCutoffEstimateRequest? {
         let date = selectedConfig.ignoreRevlogsBeforeDate
         guard state == .loaded, !isOptimizingFSRS, !date.isEmpty, date != "1970-01-01" else { return nil }
-        let search = fsrsParameterSearch.trimmingCharacters(in: .whitespacesAndNewlines)
+        let search = selectedConfig.paramSearch.trimmingCharacters(in: .whitespacesAndNewlines)
         return FSRSCutoffEstimateRequest(search: search.isEmpty ? savedPresetSearch : search, date: date)
     }
 

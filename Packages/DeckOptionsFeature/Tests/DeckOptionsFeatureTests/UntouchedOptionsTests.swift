@@ -26,6 +26,21 @@ struct UntouchedOptionsTests {
         }
     }
 
+    @Test("A saved search with a name in curly quotes stays as it is, also typed back after a change")
+    func searchWithCurlyName() async throws {
+        try await withTemporaryCollection { store in
+            let deck = try await store.addDeck(named: "Spanish", preset: { $0.paramSearch = "deck:“Cool” is:review" })
+            let model = await openOptions(store, deck: deck)
+            let shown = model.fsrsParameterSearch
+            #expect(shown == #""deck:“Cool”" is:review"#)
+
+            for text in [shown, shown + " tag:verbs", shown] {
+                model.fsrsParameterSearch = text
+                #expect(model.hasChanges == (text != shown))
+            }
+        }
+    }
+
     @Test("Showing a number larger than its field accepts does not change it")
     func largeNumbersFromDesktop() async throws {
         try await withTemporaryCollection { store in

@@ -98,6 +98,10 @@ private struct FilterFields: View {
         TextField(text: $filter.search) {
             Text("Search", bundle: .module)
         }
+        .autocorrectionDisabled()
+        #if os(iOS)
+        .textInputAutocapitalization(.never)
+        #endif
         TextField(value: $filter.limit, format: .number.grouping(.never)) {
             Text("Card Limit", bundle: .module)
         }

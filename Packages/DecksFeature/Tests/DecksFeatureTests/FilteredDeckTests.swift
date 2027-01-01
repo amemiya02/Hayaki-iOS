@@ -34,6 +34,33 @@ struct FilteredDeckTests {
             #expect(try await store.reviewCount() == 0)
         }
     }
+
+    @Test("Searches typed with a keyboard's curly quotes find the deck; a name that has them stays that name")
+    func curlyQuotes() async throws {
+        try await withTemporaryCollection { store in
+            let verbs = try await store.addDeck(named: "Spanish Verbs")
+            let cool = try await store.addDeck(named: "“Cool”")
+            let verb = try #require(try await store.addBasicNotes(count: 1, toDeck: verbs).first)
+            let word = try #require(try await store.addBasicNotes(count: 1, toDeck: cool).first)
+            let written = try await store.core.buildSearchString(.with { $0.deck = "“Cool”" }).val
+            #expect(written == "deck:“Cool”")
+
+            let model = FilteredDeckModel(store: store)
+            await model.load(initialSearch: written)
+            model.name = "Today"
+            model.secondary = FilteredDeckFilter(search: "deck:“Spanish Verbs”")
+            let filtered = try #require(await model.build(), "\(model.error ?? "")")
+            #expect(Set(try await store.cardIDs(matching: "deck:Today")) == [verb, word])
+
+            // Opened again and built without a change, it finds the same cards.
+            let reopened = FilteredDeckModel(store: store, deckID: filtered)
+            await reopened.load()
+            #expect(reopened.primary.search == #""deck:“Cool”""#)
+            #expect(reopened.secondary?.search == #""deck:Spanish Verbs""#)
+            #expect(await reopened.build() == filtered)
+            #expect(Set(try await store.cardIDs(matching: "deck:Today")) == [verb, word])
+        }
+    }
 }
 
 extension FilteredDeckTests {
