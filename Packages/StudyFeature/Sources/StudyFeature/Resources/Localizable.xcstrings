@@ -1212,6 +1212,23 @@
         }
       }
     },
+    "Buttons and Toolbar" : {
+      "comment" : "Reviewer settings: the group with the answer buttons and the reviewer's toolbar.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ボタンとツールバー"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按钮和工具栏"
+          }
+        }
+      }
+    },
     "Position": {
       "localizations": {
         "ja": {
@@ -1535,18 +1552,36 @@
         }
       }
     },
-    "Collection": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コレクション"
+    "Whole Collection" : {
+      "comment" : "Reviewer settings: the first of the groups whose settings are stored in the collection, not on this device.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コレクション全体"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "集合"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "整个集合"
+          }
+        }
+      }
+    },
+    "These settings, Scheduling and RWKV Scheduling apply to every deck. They are stored in the collection and sync with it." : {
+      "comment" : "Reviewer settings: under Whole Collection. Scheduling and RWKV Scheduling are the names of the groups that follow.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここの設定と「スケジュール」「RWKV スケジュール」は、すべてのデッキに適用されます。コレクションに保存され、コレクションと一緒に同期されます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这些设置以及“排程”和“RWKV 排程”适用于所有牌组。它们保存在集合中，并随集合同步。"
           }
         }
       }

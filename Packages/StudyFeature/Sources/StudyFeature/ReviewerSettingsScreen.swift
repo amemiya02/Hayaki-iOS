@@ -17,36 +17,25 @@ public struct ReviewerSettingsScreen: View {
 
     public var body: some View {
         Form {
-            if let store {
-                SchedulingPreferenceSection(store: store)
-                RwkvSchedulingSection(store: store)
-                ReviewerCollectionSettings(store: store)
-            }
             Section(reviewerLocalized("Studying")) {
                 Toggle(reviewerLocalized("Keep Screen On"), isOn: $preferences.keepScreenOn)
                 Toggle(reviewerLocalized("Center Card Vertically"), isOn: $preferences.centerVertically)
                 Toggle(reviewerLocalized("Show Current Card’s Deck"), isOn: $preferences.showDeckTitle)
                 Toggle(reviewerLocalized("Show Study Progress"), isOn: $preferences.showProgress)
                 Toggle(reviewerLocalized("Show Rating Feedback"), isOn: $preferences.showFeedback)
-                Toggle(reviewerLocalized("Show Answer Buttons"), isOn: $preferences.showAnswerButtons)
-                Toggle(reviewerLocalized("Hide Hard and Easy"), isOn: $preferences.hideHardAndEasy)
                 Toggle(reviewerLocalized("Show Card Frame"), isOn: $preferences.cardFrame)
                 Toggle(reviewerLocalized("Hide Status Bar"), isOn: $preferences.hideStatusBar)
                 Toggle(reviewerLocalized("Prefer Hidden Home Indicator"), isOn: $preferences.hideHomeIndicator)
             }
             Section {
-                CardGlyphStylePicker()
-            } footer: {
-                Text(
-                    "Sets how Han characters on cards are drawn. Fonts chosen by a card’s template are kept.",
-                    bundle: .module
-                )
-            }
-            Section(reviewerLocalized("Toolbar")) {
+                Toggle(reviewerLocalized("Show Answer Buttons"), isOn: $preferences.showAnswerButtons)
+                Toggle(reviewerLocalized("Hide Hard and Easy"), isOn: $preferences.hideHardAndEasy)
                 Picker(reviewerLocalized("Layout"), selection: $preferences.toolbarStyle) {
                     ForEach(ReviewerToolbarStyle.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 NavigationLink(reviewerLocalized("Toolbar Actions")) { ToolbarActionsSettings(preferences: $preferences) }
+            } header: {
+                Text("Buttons and Toolbar", bundle: .module, comment: "Reviewer settings: the group with the answer buttons and the reviewer's toolbar.")
             }
             Section(reviewerLocalized("Controls")) {
                 Picker(reviewerLocalized("Tap Zones"), selection: $preferences.tapZones) {
@@ -66,15 +55,12 @@ public struct ReviewerSettingsScreen: View {
                 }
                 Button(reviewerLocalized("Add Binding"), systemImage: "plus") { selectingInput = true }
                 Button(reviewerLocalized("Restore Default Bindings")) { preferences.bindings = ReviewerPreferences.defaultBindings }
+                NavigationLink {
+                    PreviewControlSettings(tapZones: preferences.tapZones)
+                } label: {
+                    Text("Preview Controls", bundle: .module)
+                }
             }
-            NavigationLink {
-                PreviewControlSettings(tapZones: preferences.tapZones)
-            } label: {
-                Text("Preview Controls", bundle: .module)
-            }
-            #if os(iOS)
-            NavigationLink(reviewerLocalized("Text-to-Speech Voices")) { SpeechVoicesScreen() }
-            #endif
             Section(reviewerLocalized("Accessibility")) {
                 ReviewerSliderRow(
                     title: reviewerLocalized("Card Zoom"), value: $preferences.cardZoom, steps: .cardZoom, unit: .percent
@@ -101,6 +87,24 @@ public struct ReviewerSettingsScreen: View {
                     title: reviewerLocalized("Double Tap Interval"), value: $preferences.doubleTapMilliseconds,
                     steps: .doubleTap, unit: .milliseconds
                 )
+                #if os(iOS)
+                NavigationLink(reviewerLocalized("Text-to-Speech Voices")) { SpeechVoicesScreen() }
+                #endif
+            }
+            Section {
+                CardGlyphStylePicker()
+            } footer: {
+                Text(
+                    "Sets how Han characters on cards are drawn. Fonts chosen by a card’s template are kept.",
+                    bundle: .module
+                )
+            }
+            // What is stored in the collection, and not on this device, comes
+            // last and says so.
+            if let store {
+                ReviewerCollectionSettings(store: store)
+                SchedulingPreferenceSection(store: store)
+                RwkvSchedulingSection(store: store)
             }
         }
         .hayakiScrollBackground()
@@ -222,7 +226,7 @@ private struct ReviewerCollectionSettings: View {
     @State private var saveError: String?
 
     var body: some View {
-        Section(reviewerLocalized("Collection")) {
+        Section {
             if let reviewing {
                 Toggle(reviewerLocalized("Show Remaining Counts"), isOn: preference(\.showRemainingDueCounts, reviewing))
                 Toggle(reviewerLocalized("Show Next Review on Buttons"), isOn: preference(\.showIntervalsOnButtons, reviewing))
@@ -255,6 +259,10 @@ private struct ReviewerCollectionSettings: View {
                     }
                 }
             }
+        } header: {
+            Text("Whole Collection", bundle: .module, comment: "Reviewer settings: the first of the groups whose settings are stored in the collection, not on this device.")
+        } footer: {
+            Text("These settings, Scheduling and RWKV Scheduling apply to every deck. They are stored in the collection and sync with it.", bundle: .module, comment: "Reviewer settings: under Whole Collection. Scheduling and RWKV Scheduling are the names of the groups that follow.")
         }
         .task {
             reviewing = try? await store.core.getPreferences().reviewing

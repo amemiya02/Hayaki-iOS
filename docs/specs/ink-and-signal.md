@@ -357,7 +357,7 @@ The bar's `⋯` keeps Export PDF. First day of the week moves to More → App �
 Same five groups on both platforms. On Android, Settings stops being a separate first level: its pages become More's rows.
 
 1. Account card: profile name, AnkiWeb account or "Not signed in", last sync time, Sync button. Tap → Profiles and Sync settings.
-2. **Study**: Reviewer, Reminders, Note Types (Android also keeps Controls here).
+2. **Study**: Reviewer, Reminders, Note Types (Android also keeps Controls here). Reviewer on iOS has what belongs to this device first (Studying, Buttons and Toolbar, Controls, Accessibility, Han characters) and what is stored in the collection last (Whole Collection, Scheduling, RWKV Scheduling), with a footer that says those sync.
 3. **Collection**: Import, Export, Backups, Manage Space, Transfer Guide.
 4. **App**: Appearance, Accessibility, General, Advanced.
 5. **Help**: Help, About. Developer Options as today (Debug builds on iOS, enable switch on Android).
@@ -421,6 +421,8 @@ All three languages ship together. Chinese and Japanese drafts below need the ow
 | `finished_continue` | Continue with {deck} | 继续学习「{deck}」 | 「{deck}」へ進む |
 | `finished_continue` on iOS, over the Deck name | Continue | 继续 | 続ける |
 | `finished_back` | Back to Decks | 返回牌组 | デッキ一覧に戻る |
+| `reviewer_buttons_toolbar` (iOS) | Buttons and Toolbar | 按钮和工具栏 | ボタンとツールバー |
+| `reviewer_whole_collection` (iOS) | Whole Collection | 整个集合 | コレクション全体 |
 | `reviewer_sample_text` (iOS) | Sample Text | 示例文字 | 見本の文字 |
 | `next_card_in` | Next card in {t} | 下一张卡片 {t} 后到期 | 次のカードは {t} 後 |
 | `new_day_at` | New day starts at {time} | 新的一天从 {time} 开始 | 新しい日は {time} に始まります |
