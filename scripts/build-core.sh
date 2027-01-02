@@ -17,7 +17,8 @@
 # Prerequisites and the reasons behind the choices are in docs/building-the-core.md.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# Without symbolic links, as the compilers write it into the library.
+ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
 PACKAGE="$ROOT/Packages/AnkiCore"
 BUILD="$ROOT/build/core"
 FRAMEWORK_NAME="HayakiBridge"
@@ -52,8 +53,13 @@ export IPHONEOS_DEPLOYMENT_TARGET="$IOS_MIN"
 export MACOSX_DEPLOYMENT_TARGET="$MACOS_MIN"
 # Keep the builder's absolute paths out of the library (panic locations and
 # debug strings): the checkout becomes "hayaki/" and Cargo's home "cargo/".
+# With rustup's rust-src component installed, rustc names the standard library's
+# sources by their place in the toolchain; they get back the "/rustc/<commit>"
+# they have without it.
 CARGO_HOME_DIR="${CARGO_HOME:-$HOME/.cargo}"
-export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$ROOT=hayaki --remap-path-prefix=$CARGO_HOME_DIR=cargo"
+RUST_SOURCES="$(rustc --print sysroot)/lib/rustlib/src/rust"
+RUST_COMMIT="$(rustc -vV | sed -n 's/^commit-hash: //p')"
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$ROOT=hayaki --remap-path-prefix=$CARGO_HOME_DIR=cargo --remap-path-prefix=$RUST_SOURCES=/rustc/$RUST_COMMIT"
 export CFLAGS="${CFLAGS:-} -ffile-prefix-map=$ROOT=hayaki -ffile-prefix-map=$CARGO_HOME_DIR=cargo"
 
 # The core names its build in every sync request it sends ("<version>,<build
@@ -108,10 +114,15 @@ for target in "${TARGETS[@]}"; do
     step "Building the core for $target"
     # The install name is set at link time so the linker's code signature stays
     # valid (no install_name_tool afterwards), and the binary is never stripped.
+    # -S leaves out the debug map, which lists every object file by its full path.
     cargo rustc --locked --release --package hayaki_bridge --target "$target" \
-        --crate-type cdylib -- -C "link-arg=-Wl,-install_name,$install_name"
+        --crate-type cdylib -- -C "link-arg=-Wl,-install_name,$install_name" -C "link-arg=-Wl,-S"
 
     dylib="$CARGO_TARGET_DIR/$target/release/libhayaki_bridge.dylib"
+    # Every copy of the app carries this file, so no path may name the builder.
+    # "strings -" reads the whole file, the symbol table's strings too.
+    leaks="$(strings - "$dylib" | grep -F -e "$HOME/" -e "$ROOT/" | sort -u || true)"
+    [[ -z "$leaks" ]] || fail "the library for $target names folders of this Mac, such as:"$'\n'"$(head -3 <<< "$leaks" | cut -c1-200)"
     fw="$FRAMEWORKS/$target/$FRAMEWORK_NAME.framework"
     case "$target" in
         aarch64-apple-ios)
