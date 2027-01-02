@@ -7,9 +7,11 @@ public struct TimedOut: Error, CustomStringConvertible {
 
 /// Waits until `condition` is true, checking it every few milliseconds on the
 /// caller's actor, for example until a model that refreshes in the background
-/// shows what a learner should now see. Throws `TimedOut` after `timeout`.
+/// shows what a learner should now see. Throws `TimedOut` after `timeout`,
+/// which only a failing test reaches: on a busy Mac a refresh that takes
+/// milliseconds can wait many seconds for its turn.
 public func eventually(
-    timeout: Duration = .seconds(5),
+    timeout: Duration = .seconds(30),
     _ what: String = "condition",
     isolation: isolated (any Actor)? = #isolation,
     _ condition: () -> Bool

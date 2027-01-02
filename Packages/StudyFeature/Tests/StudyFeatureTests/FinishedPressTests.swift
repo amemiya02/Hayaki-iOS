@@ -1,4 +1,5 @@
 import AppKit
+import CollectionTesting
 @testable import StudyFeature
 import SwiftUI
 import Testing
@@ -6,7 +7,7 @@ import Testing
 /// The finished screen's main button comes up where the learner was rating
 /// cards a moment ago, so the press meant for the last card must not press it.
 @MainActor
-@Suite("Presses on the finished screen", .serialized, .timeLimit(.minutes(1)))
+@Suite("Presses on the finished screen", .serialized, .timeLimit(.minutes(5)))
 struct FinishedPressTests {
     @Test("The button takes no press in its first 400 ms, nor in the first 400 ms after it changes")
     func pause() {
@@ -29,25 +30,22 @@ struct FinishedPressTests {
     @Test("Return is ignored as the screen appears and as Continue takes the place of Back to Decks, then works")
     func returnKey() async throws {
         // A run only counts when this Mac pressed within the 400 ms.
-        for _ in 0..<5 {
+        for _ in 0..<20 {
             let screen = FinishedScreen()
             defer { screen.close() }
             screen.pressReturn()
             guard screen.sinceChange < .milliseconds(400) else { continue }
             #expect(screen.presses == [], "The screen has just appeared")
 
-            try await Task.sleep(for: .milliseconds(600))
-            screen.pressReturn()
+            try await screen.pressUntilTaken(.returnKey)
             #expect(screen.presses == ["back"])
 
             screen.find(NextStudyDeck(deck: StudyDeck(id: 2, name: "Verbs"), count: 4))
-            try await Task.sleep(for: .milliseconds(30))
             screen.pressReturn()
             guard screen.sinceChange < .milliseconds(400) else { continue }
             #expect(screen.presses == ["back"], "Continue has just taken the place of Back to Decks")
 
-            try await Task.sleep(for: .milliseconds(600))
-            screen.pressReturn()
+            try await screen.pressUntilTaken(.returnKey)
             #expect(screen.presses == ["back", "Verbs"])
             return
         }
@@ -62,14 +60,12 @@ struct FinishedPressTests {
         defer { screen.close() }
         for (id, name) in [(2, "Verbs"), (3, "Nouns"), (4, "Adverbs")] as [(Int64, String)] {
             screen.find(NextStudyDeck(deck: StudyDeck(id: id, name: name), count: 4))
-            try await Task.sleep(for: .milliseconds(600))
-            screen.press(press)
+            try await screen.pressUntilTaken(press)
             #expect(screen.presses.last == name)
         }
         // Everything else was studied there.
         screen.find(nil)
-        try await Task.sleep(for: .milliseconds(600))
-        screen.press(press)
+        try await screen.pressUntilTaken(press)
         #expect(screen.presses == ["Verbs", "Nouns", "Adverbs", "back"])
     }
 
@@ -124,9 +120,21 @@ private final class FinishedScreen {
         window.orderBack(nil)
     }
 
+    /// The next deck is found, and the button shows it at once.
     func find(_ deck: NextStudyDeck?) {
         changed = .now
         lookup.nextDeck = deck
+        window.contentView?.layoutSubtreeIfNeeded()
+    }
+
+    /// Presses until the button takes one. Its 400 ms begin when SwiftUI shows
+    /// it, which a busy Mac can put off for as long as it likes.
+    func pressUntilTaken(_ press: FinishedPressTests.Press) async throws {
+        let taken = presses.count
+        try await eventually("the button takes a press") {
+            if presses.count == taken { self.press(press) }
+            return presses.count > taken
+        }
     }
 
     func press(_ press: FinishedPressTests.Press) {

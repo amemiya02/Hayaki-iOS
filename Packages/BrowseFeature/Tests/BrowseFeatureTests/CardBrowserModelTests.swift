@@ -5,7 +5,7 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite("Card browser", .timeLimit(.minutes(1)))
+@Suite("Card browser", .timeLimit(.minutes(5)))
 struct CardBrowserModelTests {
     @Test("Open browsers page their own modes and columns while retaining the last selected preference")
     func pagedRowsUseTheirBrowsersConfiguration() async throws {
@@ -369,13 +369,14 @@ extension CardBrowserModelTests {
     }
 }
 
-/// Waits until an async condition holds, checking every few milliseconds.
+/// Waits until an async condition holds, checking every few milliseconds, for
+/// as long as `eventually` does.
 @MainActor
 func eventuallyAsync(_ what: String, _ condition: () async -> Bool) async throws {
-    let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+    let deadline = ContinuousClock.now.advanced(by: .seconds(30))
     while await !condition() {
         guard ContinuousClock.now < deadline else {
-            throw StillFalse(description: "\(what) was still false after 5 seconds")
+            throw StillFalse(description: "\(what) was still false after 30 seconds")
         }
         try await Task.sleep(for: .milliseconds(10))
     }

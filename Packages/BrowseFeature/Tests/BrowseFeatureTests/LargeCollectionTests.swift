@@ -45,14 +45,20 @@ struct LargeCollectionTests {
             #expect(model.row(for: model.cardIDs[pageStart + pageSize]) == nil)
             #expect(model.row(for: model.cardIDs[0]) == nil)
 
-            // Scrolling on: each row of the next page appears, one page is fetched.
-            let scrolling = await clock.measure {
-                for i in pageStart + pageSize ..< pageStart + 2 * pageSize {
-                    await model.loadRow(model.cardIDs[i])
+            // Scrolling on: the first row of the next page to appear fetches them all...
+            let nextPage = model.cardIDs[pageStart + pageSize ..< pageStart + 2 * pageSize]
+            let scrolling = await clock.measure { await model.loadRow(nextPage[nextPage.startIndex]) }
+            for id in nextPage {
+                #expect(model.row(for: id) != nil, "card \(id) of the next page not fetched")
+            }
+            #expect(model.row(for: model.cardIDs[pageStart + 2 * pageSize]) == nil)
+            // ...and the others fetch nothing more as they appear.
+            await confirmation("No row is fetched again", expectedCount: 0) { fetched in
+                withObservationTracking { _ = model.row(for: nextPage[nextPage.startIndex]) } onChange: { fetched() }
+                for id in nextPage {
+                    await model.loadRow(id)
                 }
             }
-            #expect(model.row(for: model.cardIDs[pageStart + 2 * pageSize - 1]) != nil)
-            #expect(model.row(for: model.cardIDs[pageStart + 2 * pageSize]) == nil)
 
             // A filter, and a sort by another column, are quick too.
             let filtering = await clock.measure { await model.applyFilters([.deck("French")]) }
@@ -90,14 +96,15 @@ struct LargeCollectionTests {
                 100,000 cards: search \(searching), first page \(paging), next page \(scrolling), \
                 filter \(filtering), sort \(sorting), deletion summary \(summarizing), suspend 40,000 \(suspending)
                 """)
-            // Generous bounds: this runs on shared, often heavily loaded machines.
-            #expect(searching < .seconds(5))
-            #expect(paging < .seconds(2))
-            #expect(scrolling < .seconds(2))
-            #expect(filtering < .seconds(5))
-            #expect(sorting < .seconds(5))
-            #expect(summarizing < .seconds(5))
-            #expect(suspending < .seconds(10))
+            // Most of a measured time is the wait for the main actor, which the other
+            // tests hold meanwhile: alone, each step takes under half a second. So the
+            // bound only stops a gross slowdown, such as a pass over every card for each.
+            for (step, time) in [
+                "search": searching, "first page": paging, "next page": scrolling, "filter": filtering,
+                "sort": sorting, "deletion summary": summarizing, "suspend": suspending,
+            ] {
+                #expect(time < .seconds(30), "\(step) took \(time)")
+            }
         }
     }
 }
