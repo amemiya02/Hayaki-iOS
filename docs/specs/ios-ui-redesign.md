@@ -207,7 +207,7 @@ These are smaller follow-on passes under the same rules:
   - The formatting toolbar as a keyboard accessory in a glass capsule.
   - The note type and deck pickers as menu rows.
 - **Deck options:** keep the native form, and use rounded number readouts for limits and steps.
-- **Welcome screen:** the mascot app icon as the brand mark (not an illustration), a large title, a short value line, and two glass buttons, Import or Sync. Text Import, Shared Decks and Start Empty stay as secondary links.
+- **Welcome screen:** the app icon as the brand mark (not an illustration), a large title, a short value line, and two glass buttons, Import or Sync. Text Import, Shared Decks and Start Empty stay as secondary links.
 - **Loading:** `redacted(reason: .placeholder)` placeholders on lists and charts instead of a lone spinner.
 - **Errors:** inline banner rows instead of alerts wherever the user can keep working.
 - **App icon:** light, dark and tinted variants ship in the asset catalog. The Clear mode needs an Icon Composer icon and is tracked in #59.

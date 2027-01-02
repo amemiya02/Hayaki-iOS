@@ -117,7 +117,7 @@ Rules:
 
 ### 4.2 Default theme "Hayaki", re-derived from the icon
 
-The 0.4.2 icon ("Index Fold") is a paper Card (#FAF8F4) with a terracotta bookmark (#D37253), in front of a slate-blue Card (#3D5A8A), on mist (#E8EDF3). The default Theme takes its ink from the slate Card and its canvas from the mist. The terracotta stays in the icon only; in the interface it would read as Learning red.
+The 0.4.2 icon ("Index Fold") is a paper Card (#FAF8F4) with a terracotta bookmark (#D37253), in front of a slate-blue Card (#3D5A8A), on mist (#E8EDF3). The default Theme takes its ink from the slate Card and its canvas from the mist. The terracotta stays in the icon only; in the interface it would read as Learning red. Since January 2027 the icon is the kana は in ink (#22324F) on paper (#FDFCFA to #F1EEE8) with a vermilion seal (#E9643E); the tokens below did not change with it.
 
 | Token | Light | Dark | Black |
 | --- | --- | --- | --- |

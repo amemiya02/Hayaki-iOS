@@ -34,7 +34,7 @@ public enum Theme: String, CaseIterable, Identifiable, Sendable {
     /// never be mistaken for New, Learning, Due or a Rating: in light mode a
     /// deep ink of the theme's hue (OKLab lightness 0.36–0.42), in dark and
     /// black mode a paper tinted with it (lightness 0.93–0.95). Hayaki's is
-    /// the slate Card of the app icon. `ThemeChecksTests` holds every theme
+    /// the slate Card of the 0.4.2 app icon. `ThemeChecksTests` holds every theme
     /// to the spec's separation and contrast checks.
     public var palette: ThemePalette {
         switch self {
